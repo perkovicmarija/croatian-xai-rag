@@ -12,6 +12,7 @@
 | 16 Nov 2026 | At least 2–3 LLMs from different families, not one | Conclusions must hold across models; biggest effect on acceptance |
 | 17 Nov 2026 | Models: Qwen3.5-9B, Gemma 4 12B-it, EuroLLM-9B-Instruct-2512 (replacing Qwen3-14B / Gemma 3 / EuroLLM-9B) | Newer generations; all three fit one A100 40 GB in bf16; same-size comparison |
 | 17 Nov 2026 | vLLM pinned to v0.32.0-cu129 | Supek driver 565; v0.33+ needs CUDA 13 and driver 580+ |
+| 17 Nov 2026 | Disable torchcodec on Supek with a Python shim (`scripts/supek/shims/torchcodec`, passed via `PYTHONPATH` in every PBS script) instead of changing the image | The cu129 image ships a CUDA 13 torchcodec that makes `import vllm` crash with OSError on driver 565; we need text only, and the container must not be modified (CLAUDE.md rule 4) |
 | 17 Nov 2026 | Embedder BGE-M3 (main), multilingual-e5-large (comparison); reranker bge-reranker-v2-m3 only if it improves recall@5 in the pilot | Topić et al. 2026: cross-encoder weaker on specialised text |
 | 17 Nov 2026 | The supervisor chooses the journal | She is the corresponding author; the choice does not change the experiments |
 | 17 Nov 2026 | Repository content in English | Paper and code will be read internationally |
