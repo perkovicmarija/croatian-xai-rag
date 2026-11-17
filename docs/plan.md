@@ -101,8 +101,8 @@ provided the test was fair and pre-specified. Then the main contributions are th
 Full details, numbers and data rules: `docs/data_sources.md`.
 
 **Primary dataset: NPOO "Komercijalizacija inovacija".** About 320 official questions with official
-answers and answer dates (5 categories). 319 are already parsed in the old repository (to be merged,
-see `docs/merge_old_repo.md`), grouped into 286 topics. The size matches the supervisor's target of
+answers and answer dates (5 categories). 319 are already parsed (parser merged from the old repository
+on 17 Nov 2026, `src/croer/ingestion/qa_parser.py`), grouped into 286 topics. The size matches the supervisor's target of
 about 300 base questions.
 
 **Corpus:** Guidelines for applicants (UzP) and Annexes 1–7 in the "2nd amendment" version, dated

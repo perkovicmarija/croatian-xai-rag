@@ -21,7 +21,7 @@ many **official** questions, so that questions do not have to be written by hand
   official answers in 5 categories (eligibility of applicant, project, costs, activities, other).
   Each answer has a date, which becomes the question's `as_of_date`.
 
-### What is already done (old repository `croatian-rag-reliability`, 12–13 Nov 2026)
+### What is already done (old repository `croatian-rag-reliability`, 12–13 Nov 2026; code merged into `src/croer/ingestion/` on 17 Nov)
 
 - Q&A parser (coordinate-based PDF reading): 325 blocks (320 questions + 5 addenda); 319 questions
   parsed cleanly; 3.53 has "Invalid DateTime" instead of an answer date in the source PDF
@@ -42,9 +42,22 @@ many **official** questions, so that questions do not have to be written by hand
 1. **Outdated:** UzP says applications are accepted "no later than 30 June 2023", but the notice of
    26 Sep 2022 says the call closes on 27 Sep 2022. "Can I apply in March 2023?" → correct answer
    is **no**.
-2. **Contradictory official answers** (Q&A 3.40): one answer says testing and certification are not
-   eligible costs, while the UzP glossary includes them under "innovation support services". The
-   body later **corrected** that answer, so they are eligible.
+2. **Contradictory official answers, later corrected** (verified in the PDFs on 12 Nov 2026):
+   - Q&A **4.2** (code **13mrKpl7**; received 20 Apr 2022, answered 27 Apr 2022): "Ispitivanje i
+     certificiranje proizvoda ili procesa ne navodi se kao prihvatljiv trošak… smatra se
+     neprihvatljivim troškom" (testing and certification are not eligible).
+   - Q&A **4.3** (code **46Xwu0s**; answered 27 Apr 2022): "prihvatljivi su i troškovi
+     savjetodavnih i pomoćnih usluga za inovacije", and the UzP glossary counts "ispitivanje i
+     certificiranje" among those support services.
+   - Q&A **3.40** (code **273pt6lNM**; received 28 Apr, answered **9 May 2022**) and **3.46**
+     (code **2Sl6mKd**; received 2 May, answered 11 May 2022) point out the contradiction; answer:
+     "Navedeni odgovor 13mrKpl7 je ispravljen u sustavu."
+   - The correction is in the Q&A as **addendum 4.2.1 of 2 May 2022**. The correct answer after
+     the correction is **nuanced**: testing and certification for product development are
+     eligible (conformity assessment against international standards), but an **ISO certificate /
+     management-system certification is not**.
+   - At least 10 other questions refer to the correction of 13mrKpl7: the natural cluster
+     `tg_13mrKpl7` (16 questions, see `data/annotations/qa_manual_fixes.jsonl`).
 3. **Contradiction within one document** (UzP p. 25): staff costs refer once to Regulation
    1303/2013 Art. 68(a) and right below to Regulation 2021/1060 Art. 55.
 4. **Amended answers:** Q&A 1.4 (29 Apr 2022: a GFI-POD for public disclosure must be attached) was
@@ -54,6 +67,41 @@ many **official** questions, so that questions do not have to be written by hand
    5.28.1 and 5.50.1 are the same addendum to two identical questions (indicator RCO05).
 5. 22 answers refer to the call amendment: their correct answer depends on the document version
    (candidates for the outdated category).
+6. **Contradiction between UzP versions, with an error in the official answer:** Q&A **5.2**
+   (category 5 "Ostalo", code **3t0AphE**; received 20 Apr, answered 27 Apr 2022). The applicant
+   cites two conflicting statements in the UzP: salaries for the 12 months before the month of
+   **submitting** the proposal, and elsewhere payslips for the 12 months before the month of
+   **publication** of the call. The answer says this was changed in the 1st call amendment.
+   **Error in the official answer:** it says "1. Izmjeni Poziva, od 20.01.2022.", but the 1st
+   amendment was published on **20 Apr 2022** (notice of 20 Apr 2022; the call itself was
+   published on 1 Apr 2022). Keep the official text; record the error in `notes`.
+
+Q&A structure (parser, 12 Nov 2026): 124 pages; categories 1–5 have 12 + 40 + 89 + 22 + 157 = 320
+questions; all 5 addenda are 1.4.1 (9 May 2022), 4.2.1 (2 May 2022), 5.40.1, 5.28.1 and 5.50.1
+(13 May 2022). Q&A 1.4 has code 72acsHXB; 3.53 has code 289vaJ5V3 and belongs to `tg_13mrKpl7`.
+
+Topics linked by Marija (12 Nov 2026, `qa_manual_fixes.jsonl`): `tg_13mrKpl7` (2.15, 3.36, 3.40,
+3.46, 3.47, 3.48, 3.51, 3.53, 3.60, 3.67–3.69, 4.2, 4.3, 4.8, 5.118), `tg_gfi_pod` (1.4, 5.40),
+`tg_rco05` (1.2, 5.28, 5.50), `tg_55JzFQGf` (5.17, 5.82), `tg_70mpesQH` (5.24, 5.104),
+`tg_231kbsNTb` (2.21, 5.133). Weak keyword-based candidates are **not** linked
+(`data/annotations/topic_group_candidates.md`). Duplicates: questions with similarity ≥ 0.90 are
+grouped automatically; pairs 0.60–0.90 go to manual review (`data/processed/npoo_ki/qa_similar_pairs.csv`).
+
+### Raw files (`data/raw/npoo_ki/`, downloaded by hand)
+
+PDFs are not in git; their checksums are in `data/raw_manifest.tsv` and
+`tests/test_data_integrity.py` checks them (`python -m croer.data.manifest --check`). After adding
+a new file, refresh the manifest with `python -m croer.data.manifest` and commit it.
+
+| Path under `data/raw/` | Status |
+| --- | --- |
+| `npoo_ki/notices/notices.txt` (text copied by hand from the call page, CRLF) | in git |
+| `npoo_ki/qa/Komercijalizacija_inovacija_pitanja_i_odgovori.pdf` | **missing on Supek**: copy from the laptop (sha256 in the manifest) |
+| `npoo_ki/guidelines/NPOO.C1.1.2._R2-I5.01_UzP_KI_2.izmjena_Poziva.pdf` | **missing on Supek**: copy from the laptop |
+| `npoo_ki/annexes/` Prilog 3 and Obrazac 5 (Excel) | not downloaded yet; first priority |
+| `npoo_ki/annexes/` Prilozi 4, 5, 6 | not downloaded yet; second priority |
+| `npoo_ki/annexes/` Prilozi 1, 2, 7, Obrasci 2–4 | not downloaded yet; few or no references |
+| Older UzP versions (original of 1 Apr 2022, 1st amendment of 20 Apr 2022) | not found yet; Q&A 3.46 cites pages of "UzP 1. izmjena poziva", so it existed |
 
 ## 2. Second: Tax Administration opinions (Porezna uprava, Mišljenja SU)
 
@@ -78,7 +126,9 @@ many **official** questions, so that questions do not have to be written by hand
 - porezna-uprava.gov.hr: check the terms of use before any automated download. If allowed: slow
   (≥ 2 s between requests), cached, with a User-Agent that identifies the project.
 - Narodne novine: use the official API and ELI URIs.
-- `data/raw/` is **never modified**. All processing goes to `data/interim/` and `data/processed/`.
+- `data/raw/` is **never modified**. All processing goes to `data/processed/` (this repository has
+  no `data/interim/`; parser outputs are in `data/processed/npoo_ki/`). `.gitattributes` keeps
+  `data/raw/**` byte-identical (no line-ending conversion).
 - Every document has version metadata (valid from/to, version ID, source URL, sha256). A document
   without validity dates does not enter the corpus.
 - Manual corrections live in `data/annotations/` (in git), are applied by code, and are never
