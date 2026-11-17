@@ -29,6 +29,8 @@ An addendum dated "Invalid DateTime" in the source is kept with ``date = None`` 
 ``date_raw = "Invalid DateTime"`` and reported as a warning (never guessed).
 
 Usage:
+    python -m croer.ingestion.qa_parser                                  # KI
+    python -m croer.ingestion.qa_parser --call npoo_tranzicija_2024      # another call
     python -m croer.ingestion.qa_parser [--pdf PATH] [--out-dir DIR] [--fixes PATH]
 """
 
@@ -45,6 +47,8 @@ from typing import Any
 
 from croer.ingestion import qa_duplicates as dups
 from croer.ingestion.sources import (
+    CALL_PAGE_PDF_RETRIEVED_AT,
+    CALLS,
     NPOO_KI_RETRIEVED_AT,
     NPOO_KI_SOURCE_URL,
     NPOO_KI_SOURCE_URL_NOTE,
@@ -712,15 +716,47 @@ def _n_multi(items: list[QAItem], attr: str = "dup_group") -> int:
     return sum(1 for n in sizes.values() if n > 1)
 
 
+def call_qa_pdf(call: str) -> Path:
+    """The single Q&A PDF in data/raw/<call>/qa/."""
+    pdfs = sorted((RAW_DIR / call / "qa").glob("*.pdf"))
+    if len(pdfs) != 1:
+        raise FileNotFoundError(f"expected one Q&A PDF in data/raw/{call}/qa/, found {len(pdfs)}")
+    return pdfs[0]
+
+
+def call_fixes(call: str) -> Path:
+    """Manual fixes of a call: KI keeps its original file name, other calls get their own."""
+    if call == "npoo_ki":
+        return DEFAULT_FIXES
+    return ANNOTATIONS_DIR / f"{call}_qa_manual_fixes.jsonl"
+
+
+def set_provenance(items: list[QAItem], call: str) -> None:
+    """Replace the KI defaults with the provenance of another call."""
+    if call == "npoo_ki":
+        return
+    for it in items:
+        it.source_doc = f"{call}_qa"
+        it.source_url = CALLS[call]["source_url"]
+        it.source_url_note = None
+        it.retrieved_at = CALL_PAGE_PDF_RETRIEVED_AT
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Parse the official Q&A PDF.")
-    parser.add_argument("--pdf", type=Path, default=DEFAULT_PDF)
-    parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
-    parser.add_argument("--fixes", type=Path, default=DEFAULT_FIXES)
+    parser.add_argument("--call", choices=sorted(CALLS), default=None, help="defaults: KI")
+    parser.add_argument("--pdf", type=Path, default=None)
+    parser.add_argument("--out-dir", type=Path, default=None)
+    parser.add_argument("--fixes", type=Path, default=None)
     args = parser.parse_args(argv)
+    call = args.call or "npoo_ki"
+    pdf = args.pdf or (DEFAULT_PDF if call == "npoo_ki" else call_qa_pdf(call))
+    args.out_dir = args.out_dir or PROCESSED_DIR / call
+    fixes = args.fixes or call_fixes(call)
 
-    result = parse_pdf(args.pdf, args.fixes)
+    result = parse_pdf(pdf, fixes)
     items = result.items
+    set_provenance(items, call)
     write_jsonl([asdict(it) for it in items], args.out_dir / "qa_items.jsonl")
     write_jsonl(result.issues, args.out_dir / "qa_parse_issues.jsonl")
     dups.write_review_csv(
