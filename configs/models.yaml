@@ -1,5 +1,5 @@
-# Generatori: tri obitelji iste veličine, svaki stane na jedan A100 40 GB u bf16.
-# Konačan izbor glavnog modela nakon pilota na hrvatskom.
+# Generators: three families of similar size, each fits one A100 40 GB in bf16.
+# The main model is chosen after the Croatian pilot.
 generators:
   qwen:
     hf_id: Qwen/Qwen3.5-9B
@@ -12,11 +12,11 @@ generators:
     chat_template_kwargs: {}
 
 serving:
-  vllm_image: vllm-0.32.0-cu129.sif   # Supek driver 565 -> CUDA 12.x, ne CUDA 13
+  vllm_image: vllm-0.32.0-cu129.sif   # Supek driver 565 -> CUDA 12.x, not CUDA 13
   dtype: bfloat16
   max_model_len: 8192
   gpu_memory_utilization: 0.90
-  enable_prefix_caching: true          # Shapley podskupovi dijele prefiks
+  enable_prefix_caching: true          # Shapley subsets share a prefix
 
 sampling:
   temperature: 0.0

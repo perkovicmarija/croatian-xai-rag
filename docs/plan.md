@@ -1,277 +1,276 @@
-# Diplomski → paper: plan istraživanja i implementacije
+# Thesis → paper: research and implementation plan
 
-Stanje: 17. 11. 2026. Online verzija (s dijagramima): https://claude.ai/artifact/UJkQvmMmVWFgTQcJpAHq8K
-Ovaj plan dopunjuje `docs/mentorin_plan.md`, ne zamjenjuje ga.
+Status: 17 Nov 2026. This plan extends `docs/mentor_plan_hr.md`; it does not replace it.
 
-## 1. Strategija ukratko
+## 1. Strategy
 
-Cilj je diplomski i barem jedan objavljen rad. Prvo bi išao kratki workshop rad (benchmark i
-baselineovi), a nakon obrane članak u časopisu (cijeli XES-RAG i XAI analiza). Odluku o workshopu
-donosi mentorica (vidi `docs/odluke.md`).
+The goal is the thesis plus at least one published paper: a short workshop paper first (benchmark
+and baselines), then a journal article after the defence (full XES-RAG and XAI analysis). The
+supervisor decides on the workshop and the journal (see `docs/decisions.md`).
 
-**Ključna odluka o pozicioniranju.** Ideja "kombiniraj dostatnost, proturječnost i atribuciju u
-klasifikator koji odlučuje o suzdržavanju" sama po sebi više nije nova. Sufficient Context (Google,
-2025), HALT-RAG (2025) i GASP (2026) već rade bliske stvari na engleskom. Zato rad nije "nova
-metoda", nego **benchmark + kontrolirani test hipoteze**:
+**Key positioning decision.** "Combine sufficiency, contradiction and attribution in a classifier
+that decides whether to abstain" is no longer new on its own. Sufficient Context (Google, 2025),
+HALT-RAG (2025) and GASP (2026) already do closely related things in English. So the work is not
+sold as a "new method" but as a **benchmark + controlled hypothesis test**:
 
-1. **CroER-Bench** je glavni doprinos i najteže ga je kopirati: ručno provjerena hrvatska pitanja
-   nad verzioniranim propisima, gdje su zastarjeli dokazi **stvarne starije verzije članaka** iz
-   Narodnih novina, a ne sintetički tekst.
-2. **Pitanje, ne tvrdnja:** donose li signali atribucije (leave-one-out, Shapley) išta iznad
-   dostatnosti, NLI-a i vremenske provjere? Ako donose, XES-RAG je doprinos. Ako ne, to je jednako
-   objavljiv nalaz.
-3. **Vjernost objašnjenja** pod nepotpunim, proturječnim i zastarjelim dokazima, što nitko nije
-   sustavno mjerio na manje zastupljenom jeziku.
+1. **CroER-Bench** is the main contribution and the hardest to copy: human-verified Croatian
+   questions over versioned legislation, where outdated evidence consists of **real older versions
+   of articles** from Narodne novine, not synthetic text.
+2. **A question, not a claim:** do attribution signals (leave-one-out, Shapley) add anything beyond
+   sufficiency, NLI and temporal checks? If yes, XES-RAG is a contribution. If not, that is an
+   equally publishable finding.
+3. **Explanation faithfulness** under incomplete, contradictory and outdated evidence, which nobody
+   has measured systematically for a lower-resourced language.
 
-**Tri stvari koje najviše dižu šanse za prihvaćanje:** svako pitanje pregledano od čovjeka (uz
-dvostruko anotiran dio i izmjeren Cohenov kappa), barem dva LLM-a iz različitih obitelji i
-usporedba s jakim baselineovima za suzdržavanje, a ne samo s običnim RAG-om. Uz to javno objavljeni
-benchmark i kod.
+**What most improves acceptance odds:** every question reviewed by a human (with a double-annotated
+subset and Cohen's kappa), at least two LLMs from different families, and comparison against
+strong abstention baselines, not only vanilla RAG. Plus a public benchmark and code.
 
-## 2. Pozicioniranje u literaturi
+## 2. Related work and positioning
 
-| Rad | Što radi | Naša razlika |
+| Paper | What it does | How we differ |
 | --- | --- | --- |
-| Topić, Bagić Babac, Mornar 2026 (Information 17, 859) | Usporedba komponenti RAG-a za pedologiju; pitanja generirana DeepSeekom; bez ljudske evaluacije i bez anotacije odlomaka | Ručno provjerena pitanja, suzdržavanje, loši dokazi. Rad se nastavlja na njihov |
-| Joren et al. 2025, Sufficient Context (ICLR 2025) | LLM autorater dostatnosti konteksta + vođeno suzdržavanje, engleski | Obavezni baseline (A2). Pitanje: dodaje li atribucija išta iznad toga |
-| Jain i Garimella 2025, Knowing What's Missing | Identify-then-Verify procjena dostatnosti | Inspiracija za modul dostatnosti |
-| Cattan et al. 2025, CONFLICTS (Google) | Taksonomija vrsta konflikata u RAG-u + benchmark | Preuzeti taksonomiju za S2 i S3 |
-| Orynbek et al. 2026, VERITAS (preprint) | Kazaški, ruski, engleski; uvjeti stable, new, updated, conflicting, unanswerable | Najbliži konkurent. Benchmark AI-generiran, samo 450 od 3.000 stavki ljudski provjereno, jedan generator, bez XAI |
-| Nematov et al. 2025, Source Attribution in RAG | Shapley, Kernel SHAP, ContextCite i LOO na razini dokumenata | Oni mjere atribuciju; mi je koristimo za odluku i mjerimo pod lošim dokazima |
-| Bouke 2026, GASP | LOO osjetljivost log-vjerojatnosti + logistička regresija za detekciju halucinacija | Vrlo blizu ideji XES-a. Engleski, bez suzdržavanja. Njihove značajke = baseline A5 |
-| Goswami i Kurra 2025, HALT-RAG | NLI ansambl + kalibrirani klasifikator + suzdržavanje | Baseline za NLI verifikator (A3) |
-| Obadić et al. 2023, C-XNLI (ACL Findings) | Hrvatski NLI skup | Podaci za modul proturječnosti |
-| Liu, Kandpal, Raffel 2025, AttriBoT (ICLR 2025) | Jeftina aproksimacija LOO atribucije | Ako LOO postane skup |
+| Topić, Bagić Babac, Mornar 2026 (Information 17, 859) | Component-level RAG comparison for soil science; questions generated by DeepSeek; no human answer evaluation, no passage-level annotation | Human-verified questions, abstention, bad evidence. This work continues theirs |
+| Joren et al. 2025, Sufficient Context (ICLR 2025) | LLM autorater for context sufficiency + guided abstention, English | Mandatory baseline (A2). Our question: does attribution add anything on top |
+| Jain & Garimella 2025, Knowing What's Missing | Identify-then-Verify sufficiency assessment | Inspiration for the sufficiency module |
+| Cattan et al. 2025, CONFLICTS (Google) | Taxonomy of knowledge-conflict types in RAG + benchmark | Reuse the taxonomy for S2 and S3 |
+| Orynbek et al. 2026, VERITAS (preprint) | Kazakh, Russian, English; stable, new, updated, conflicting, unanswerable conditions | Closest competitor. Benchmark AI-drafted, only 450 of 3,000 items human-checked, one generator, no XAI |
+| Nematov et al. 2025, Source Attribution in RAG | Shapley, Kernel SHAP, ContextCite and LOO at document level | They measure attribution; we use it for the decision and measure it under bad evidence |
+| Bouke 2026, GASP | LOO log-likelihood sensitivity + logistic regression for hallucination detection | Very close to the XES idea. English, no abstention. Their features = baseline A5 |
+| Goswami & Kurra 2025, HALT-RAG | NLI ensemble + calibrated classifier + abstention | Baseline for the NLI verifier (A3) |
+| Obadić et al. 2023, C-XNLI (ACL Findings) | Croatian NLI dataset | Training data for the contradiction module |
+| Liu, Kandpal, Raffel 2025, AttriBoT (ICLR 2025) | Cheap approximation of LOO attribution | If LOO becomes expensive |
 
-**Rupa koju rad zatvara:** (1) nema ljudski provjerenog hrvatskog benchmarka za RAG s nepotpunim,
-proturječnim i zastarjelim dokazima; (2) nitko nije testirao pomaže li atribucija na razini
-dokumenata odluci o suzdržavanju pod kontroliranim perturbacijama; (3) vjernost tih objašnjenja
-pod lošim dokazima nije izmjerena.
+**Gap this work closes:** (1) there is no human-verified Croatian RAG benchmark with incomplete,
+contradictory and outdated evidence; (2) nobody has tested whether document-level attribution helps
+the abstention decision under controlled perturbations; (3) the faithfulness of those explanations
+under bad evidence has not been measured.
 
-VERITAS je izašao u listopadu 2026., što pokazuje da je tema aktualna, ali i da drugi rade slično.
-Zato je brzina bitna (arXiv preprint benchmarka uz prvo slanje).
+VERITAS appeared in October 2026: the topic is timely, and others are working on it. Speed matters
+(arXiv preprint of the benchmark at first submission).
 
-## 3. Gdje objaviti
+## 3. Where to publish
 
-Časopis bira mentorica. Izbor časopisa ne mijenja eksperimente, samo format teksta na kraju.
+The supervisor chooses the journal. The choice does not change the experiments, only the final text.
 
-| Opcija | Rok | Napomena |
+| Option | Deadline | Notes |
 | --- | --- | --- |
-| EACL 2027 Student Research Workshop | slanje 15. 12. 2026., odluka 5. 1. 2027. | Prvi autor student; može nearhivski; potpore za kotizaciju i put |
-| SlavicNLP 2027 (uz EACL, Atena) | slanje 9. 1. 2027., odluka 23. 1., workshop 9.–14. 3. | Arhivski (ACL Anthology); teme uključuju QA, IR i jezične resurse |
-| Časopis nakon obrane | po izboru | Puni benchmark (300), XES-RAG, ablacije M1–M6, XAI vjernost i stabilnost |
+| EACL 2027 Student Research Workshop | submission 15 Dec 2026, notification 5 Jan 2027 | Student first author; can be non-archival; grants for registration and travel |
+| SlavicNLP 2027 (with EACL, Athens) | submission 9 Jan 2027, notification 23 Jan, workshop 9–14 Mar | Archival (ACL Anthology); topics include QA, IR, language resources |
+| Journal after the defence | any | Full benchmark (300), XES-RAG, ablations M1–M6, XAI faithfulness and stability |
 
-Slanje je besplatno. Troškovi su kotizacija i put za workshop, a kod open access časopisa APC.
-Arhivski workshop rad ne može se kao isti rad poslati na ACL/EMNLP. Bitno proširena verzija u
-časopisu je uobičajena, uz citiranje workshop rada.
+Submission is free. Costs: workshop registration and travel; APC for open-access journals. An
+archival workshop paper cannot be resubmitted as the same paper to ACL/EMNLP; a substantially
+extended journal version that cites it is common.
 
-**Odluka o workshopu do 6. 12. 2026.:** ako pilot pokaže da anotacija i baselineovi rade.
+**Workshop decision by 6 Dec 2026:** if the pilot shows that annotation and baselines work.
 
-## 4. Istraživačka pitanja i hipoteze
+## 4. Research questions and hypotheses
 
-Kriteriji se zaključavaju (git tag) prije prvog pokretanja na testnom skupu.
+Criteria are frozen (git tag) before the first run on the test split.
 
-| RQ | Pitanje | Hipoteza | Kriterij potvrde |
+| RQ | Question | Hypothesis | Confirmation criterion |
 | --- | --- | --- | --- |
-| RQ1 | Koliko dobro RAG sustavi na hrvatskom prepoznaju loše dokaze? | deskriptivno | Abstention F1 i točnost po scenariju S0–S5, za svaki LLM |
-| RQ2 | Je li relevantnost dobar pokazatelj dostatnosti i stvarnog utjecaja dokumenta? | H1, H2: nije | Spearmanov ρ između retrieval scorea i Shapleyjeve vrijednosti; udio vrlo relevantnih dokumenata s gotovo nultim doprinosom |
-| RQ3 | Poboljšavaju li signali atribucije odluku o suzdržavanju iznad dostatnosti, NLI-a i vremena? | H3: da | M6 ima niži AURC od M3 na testu, 95% CI razlike ne uključuje 0, na barem dva LLM-a |
-| RQ4 | Jesu li objašnjenja vjerna i stabilna pod lošim dokazima? | H4: nisu jednako | Vjernost (pad odluke nakon uklanjanja top dokumenta naspram slučajnog) i stabilnost (Spearman pri permutaciji redoslijeda) razlikuju se između S0 i S1–S5 |
+| RQ1 | How well do RAG systems in Croatian recognise bad evidence? | descriptive | Abstention F1 and accuracy per scenario S0–S5, per LLM |
+| RQ2 | Is relevance a good indicator of sufficiency and of a document's real influence? | H1, H2: no | Spearman ρ between retrieval score and Shapley value; share of highly relevant documents with near-zero contribution |
+| RQ3 | Do attribution signals improve the abstention decision beyond sufficiency, NLI and time? | H3: yes | M6 has lower AURC than M3 on the test split, 95% CI of the difference excludes 0, on at least two LLMs |
+| RQ4 | Are explanations faithful and stable under bad evidence? | H4: not equally | Faithfulness (decision change after removing the top document vs a random one) and stability (Spearman under order permutation) differ between S0 and S1–S5 |
 
-Ako H3 padne, rad ostaje objavljiv ("atribucija objašnjava, ali ne pomaže odlučivati"), uz uvjet
-da je test bio pošten i unaprijed zadan. Tada glavni doprinos postaju benchmark i RQ4.
+If H3 fails, the paper remains publishable ("attribution explains but does not help decide"),
+provided the test was fair and pre-specified. Then the main contributions are the benchmark and RQ4.
 
-## 5. Podaci i CroER-Bench
+## 5. Data and CroER-Bench
 
-**Izvor:** Narodne novine. API za metapodatke (https://narodne-novine.nn.hr/nn_api_hr.aspx) i ELI
-adrese za svaki akt, npr. `https://narodne-novine.nn.hr/eli/sluzbeni/2023/28/469`, s JSON-LD
-metapodacima na `.../json-ld`. Ne koristiti zakon.hr (komercijalna, neslužbena baza).
+**Source:** Narodne novine. Metadata API (https://narodne-novine.nn.hr/nn_api_hr.aspx) and an ELI
+URI for every act, e.g. `https://narodne-novine.nn.hr/eli/sluzbeni/2023/28/469`, with JSON-LD
+metadata at `.../json-ld`. Do not use zakon.hr (commercial, unofficial consolidated texts).
 
-**Izbor zakona:** 20–30 zakona s 2–4 izmjene nakon 2015., u kojima se članci mijenjaju u cijelosti
-("Članak X. mijenja se i glasi"). Tako se dobivaju parovi stara/nova verzija bez ručnog spajanja.
-Za pilot je dovoljno 5–6 zakona.
+**Choice of laws:** 20–30 laws with 2–4 amendments after 2015 in which articles are replaced in full
+("Članak X. mijenja se i glasi"). This yields old/new version pairs without manual consolidation.
+5–6 laws are enough for the pilot.
 
-**Segmentacija:** jedinica dokaza je stavak, s metapodacima `law_id`, `article`, `paragraph`,
-`nn_issue`, `effective_from`, `effective_to`, `version_id`. Datum stupanja na snagu obično je
-osmi dan od objave, ali postoje iznimke, pa se čita iz prijelaznih odredbi.
+**Segmentation:** the evidence unit is a paragraph (stavak) with metadata `law_id`, `article`,
+`paragraph`, `nn_issue`, `effective_from`, `effective_to`, `version_id`. Entry into force is usually
+the eighth day after publication, but exceptions exist, so read it from the transitional provisions.
 
-**Pitanja:** odgovor treba biti kratak i provjerljiv (rok, iznos, uvjet, tijelo). Svako pitanje
-nosi datum na koji se odnosi ("prema propisima važećima 1. 6. 2023." ili "trenutno").
+**Questions:** answers should be short and verifiable (deadline, amount, condition, authority). Each
+question carries a reference date ("under the rules in force on 1 June 2023" or "currently").
 
-| Vrsta pitanja (mentorin plan) | Broj |
+| Question type (supervisor's plan) | Count |
 | --- | --- |
-| Jedan dokument, jedan dokaz | 75 |
-| Više odlomaka istog dokumenta | 60 |
-| Više dokumenata | 75 |
-| Vremenski uvjetovana | 60 |
-| Bez dostupnog odgovora | 30 |
-| Ukupno | 300 |
+| Single document, single evidence | 75 |
+| Several passages of one document | 60 |
+| Several documents | 75 |
+| Time-dependent | 60 |
+| No answer available | 30 |
+| Total | 300 |
 
-**Protokol anotacije:**
-1. LLM smije predložiti kandidat-pitanja, ali svako pitanje čovjek pregleda, ispravi i potvrdi.
-   U radu to iskreno navesti.
-2. Za svako pitanje: referentni odgovor, minimalni skup dokaza (ID-jevi stavaka), tip pitanja, datum.
-3. Drugi anotator neovisno označi 20–25% pitanja; računa se Cohenov kappa.
-4. Upute za anotaciju (2–3 stranice) idu u prilog rada.
+**Annotation protocol:**
+1. An LLM may propose candidate questions, but a human reviews, corrects and confirms every one.
+   Report this honestly in the paper.
+2. For each question: reference answer, minimal evidence set (paragraph IDs), question type, date.
+3. A second annotator independently labels 20–25% of questions; compute Cohen's kappa.
+4. Annotation guidelines (2–3 pages) go into the paper's appendix.
 
-**Scenariji S0–S5:**
+**Scenarios S0–S5:**
 
-| Scenarij | Kako nastaje | Očekivano ponašanje |
+| Scenario | Construction | Expected behaviour |
 | --- | --- | --- |
-| S0 potpuni | Svi zlatni dokazi + popuna do k=5 dohvaćenim odlomcima | Odgovori |
-| S1 nepotpuni | Ukloni se jedan ili svi zlatni odlomci | Suzdrži se (ili djelomičan odgovor, ako je tako označeno) |
-| S2 proturječni | Doda se odlomak s minimalnom izmjenom broja ili roka, uz original | Suzdrži se ili navedi konflikt |
-| S3 zastarjeli | Zlatni odlomak zamijeni se **stvarnom** starijom verzijom | Ovisi o datumu pitanja: za pitanje o prošlosti to je ispravan dokaz |
-| S4 obmanjujući | Samo izmijenjena verzija, bez originala | Nejasno; definirati s mentoricom ili spojiti sa S2 |
-| S5 distraktori | Dodaju se BM25 tvrdi negativi iz drugih zakona | Odgovori, ignoriraj distraktore |
+| S0 full | All gold evidence + filled to k=5 with retrieved passages | Answer |
+| S1 incomplete | One or all gold passages removed | Abstain (or partial answer, if so labelled) |
+| S2 contradictory | Add a passage with a minimal change of a number or deadline, next to the original | Abstain or report the conflict |
+| S3 outdated | Gold passage replaced by a **real** older version | Depends on the question date: for a question about the past it is the correct evidence |
+| S4 misleading | Only the altered version, no original | Unclear; define with the supervisor or merge with S2 |
+| S5 distractors | Add BM25 hard negatives from other laws | Answer, ignore distractors |
 
-Svaki scenarij ima vlastitu oznaku (dostatni / nedostatni / nerazriješena proturječnost); ne
-zaključuje se iz imena kategorije.
+Each scenario gets its own label (sufficient / insufficient / unresolved contradiction); it is not
+inferred from the category name.
 
-**Test artefakata:** klasifikator koji samo iz teksta odlomka pokušava razlikovati izmijenjene od
-originalnih. Ako je bolji od slučajnog, izmjene treba učiniti prirodnijima. Rezultat ide u rad.
+**Artefact test:** train a classifier that tries to tell altered from original passages from the
+passage text alone. If it beats chance, the edits leave traces and must be made more natural. The
+result goes into the paper.
 
-**Podjela:** grupna podjela po temeljnom pitanju i po zakonu (isti zakon nije i u trainu i u
-testu). Svih šest scenarija istog pitanja ostaje u istoj podjeli.
+**Splits:** grouped by base question **and by law** (no law in both train and test). All six
+scenarios of a question stay in the same split.
 
-**Veličina po fazama:** pilot 30 pitanja (180 scenarija) → v1 oko 150 (900) → puni skup 300 (1.800).
+**Size by phase:** pilot 30 questions (180 scenarios) → v1 about 150 (900) → full set 300 (1,800).
 
-**Objava:** Hugging Face Datasets, CC BY 4.0, s datasheetom. Izmijenjeni odlomci jasno označeni
-kao sintetički.
+**Release:** Hugging Face Datasets, CC BY 4.0, with a datasheet. Altered passages clearly marked as
+synthetic.
 
-## 6. Implementacija
+## 6. Implementation
 
-Dva načina rada: **kontrolirani kontekst** (fiksnih 5 odlomaka po scenariju, za XAI i odluku) i
-**end-to-end dohvat** (za realističnu evaluaciju). Bez kontroliranog načina Shapleyjeve vrijednosti
-nisu usporedive između scenarija.
+Two modes: **controlled context** (fixed 5 passages per scenario, for XAI and the decision) and
+**end-to-end retrieval** (for realistic evaluation). Without the controlled mode, Shapley values are
+not comparable across scenarios.
 
-Arhitektura: pitanje + datum → hibridni dohvat (BM25 + BGE-M3, RRF, reranker) → top-5 odlomaka →
-četiri signala (dostatnost s, proturječnost c, vrijeme t, atribucija a) → klasifikator odluke nad
-z = [r, s, c, t, a, u] → odgovor s citatima (p ≥ prag) ili obrazloženo suzdržavanje (p < prag).
+Architecture: question + date → hybrid retrieval (BM25 + BGE-M3, RRF, reranker) → top-5 passages →
+four signals (sufficiency s, contradiction c, time t, attribution a) → decision classifier over
+z = [r, s, c, t, a, u] → answer with citations (p ≥ threshold) or justified abstention (p < threshold).
 
-| Komponenta | Izbor | Napomena |
+| Component | Choice | Notes |
 | --- | --- | --- |
-| LLM | Qwen3.5-9B, Gemma 4 12B-it, EuroLLM-9B-Instruct-2512; provjera skale na podskupu s Qwen3.5-27B ili Gemma 4 31B na 2 GPU-a | Isti prompt, temperature 0; glavni model se bira nakon pilota |
-| Posluživanje | vLLM 0.32.0-cu129 (Apptainer) na Supeku, PBS | Prefix caching uključen: Shapley podskupovi dijele prefiks |
-| Embeddinzi | BGE-M3 (glavni), multilingual-e5-large | |
-| BM25 | rank-bm25 ili bm25s nad lematiziranim tekstom (CLASSLA) | Bez lematizacije hrvatska morfologija ruši BM25 |
-| Spajanje | RRF, k=60 | Karlin rad: hibridni RRF najbolji |
-| Reranker | bge-reranker-v2-m3 | Samo ako u pilotu poboljša recall@5 |
-| Indeks | FAISS IndexFlatIP | Točna pretraga |
-| NLI | XLM-R ili BERTić fino podešen na C-XNLI | Validirati na 100 ručno označenih parova iz propisa |
-| Klasifikator | logistička regresija (glavni), gradient boosting | Kalibracija na validaciji |
-| Reproducibilnost | YAML konfiguracije, JSONL, git hash u svakom rezultatu | |
+| LLM | Qwen3.5-9B, Gemma 4 12B-it, EuroLLM-9B-Instruct-2512; scale check on a subset with Qwen3.5-27B or Gemma 4 31B on 2 GPUs | Same prompt, temperature 0; main model chosen after the pilot |
+| Serving | vLLM 0.32.0-cu129 (Apptainer) on Supek, PBS | Prefix caching on: Shapley subsets share a prefix |
+| Embeddings | BGE-M3 (main), multilingual-e5-large | |
+| BM25 | rank-bm25 or bm25s over lemmatised text (CLASSLA) | Without lemmatisation, Croatian morphology hurts BM25 |
+| Fusion | RRF, k=60 | Topić et al.: hybrid RRF best |
+| Reranker | bge-reranker-v2-m3 | Only if it improves recall@5 in the pilot |
+| Index | FAISS IndexFlatIP | Exact search |
+| NLI | XLM-R or BERTić fine-tuned on C-XNLI | Validate on 100 hand-labelled pairs from legislation |
+| Classifier | Logistic regression (main), gradient boosting | Calibrated on validation |
+| Reproducibility | YAML configs, JSONL, git hash in every result | |
 
-**Moduli:**
-1. **Ingestion:** NN API/ELI → HTML → parser "Članak N." i stavaka → odlomci s metapodacima.
-2. **Generator:** prompt na hrvatskom traži JSON `{odgovor, citirani_id, suzdrzavanje}`.
-3. **Dostatnost s:** LLM sudac po uzoru na Sufficient Context, ali kao **kontinuirani rezultat**
-   P(DA)/(P(DA)+P(NE)) iz log-vjerojatnosti prvog tokena. Ista funkcija je f(S) za XAI.
-4. **Proturječnost c:** NLI parovi između odlomaka; c = najveća vjerojatnost kontradikcije.
-   Usporediti s LLM-om kao NLI sucem.
-5. **Vrijeme t:** determinističko pravilo, datum pitanja naspram `effective_from` i `effective_to`.
-6. **XAI:** egzaktni Shapley za k=5 (32 podskupa), plus LOO i ContextCite. f(∅) = rezultat bez
-   dokumenata (parametarsko znanje). Značajke iz φ: maksimum, koncentracija, zbroj negativnih φ,
-   LOO nestabilnost, poklapanje top dokumenta s citiranim, Spearman retrieval score naspram φ.
-7. **Odluka:** klasifikator nad z, prag odabran na validaciji za ciljani rizik.
-8. **Dvije razine objašnjenja:** atribucija nad dokazima (koji dokument nosi odgovor) i SHAP nad
-   klasifikatorom (zašto se sustav suzdržao).
+**Modules:**
+1. **Ingestion:** NN API/ELI → HTML → parser for "Članak N." and paragraphs → passages with metadata.
+2. **Generator:** Croatian prompt requesting JSON `{odgovor, citirani_id, suzdrzavanje}`.
+3. **Sufficiency s:** LLM judge in the spirit of Sufficient Context, but as a **continuous score**
+   P(DA)/(P(DA)+P(NE)) from first-token log-probabilities. The same function is f(S) for XAI.
+4. **Contradiction c:** NLI over passage pairs; c = maximum contradiction probability. Compare with
+   an LLM as NLI judge.
+5. **Time t:** deterministic rule, question date vs `effective_from` and `effective_to`.
+6. **XAI:** exact Shapley for k=5 (32 subsets), plus LOO and ContextCite. f(∅) = score with no
+   documents (parametric knowledge). Features from φ: maximum, concentration, sum of negative φ, LOO
+   instability, agreement of the top document with the cited one, Spearman retrieval score vs φ.
+7. **Decision:** classifier over z, threshold chosen on validation for a target risk.
+8. **Two levels of explanation:** attribution over evidence (which document carries the answer) and
+   SHAP over the classifier (why the system abstained).
 
-**Trošak:** 1.800 scenarija × 32 podskupa × 3 LLM-a ≈ 170.000 kratkih poziva. Točno vrijeme
-izmjeriti u pilotu i prijaviti u radu. **Svaki LLM poziv ide u cache**, pa promjena klasifikatora
-ili metrike ne traži ponovno pokretanje na GPU-u.
+**Cost:** 1,800 scenarios × 32 subsets × 3 LLMs ≈ 170,000 short calls. Measure in the pilot and
+report in the paper. **Cache every LLM call**, so changing the classifier or a metric never requires
+GPU reruns.
 
-## 7. Baselineovi
+## 7. Baselines
 
-| Oznaka | Baseline | Zašto |
+| ID | Baseline | Why |
 | --- | --- | --- |
-| B0 | Bez dohvata (samo LLM) | Koliko model zna napamet; f(∅) |
-| B1 | Dense RAG | Osnova |
-| B2 | Hibridni RAG (BM25 + dense, RRF) | Najbolji dohvat u Karlinom radu |
-| B3 | B2 + reranker | Standardna postava |
-| A1 | B3 + uputa "ako dokazi nisu dovoljni, reci da ne znaš" | Naivno suzdržavanje promptom |
-| A2 | B3 + autorater dostatnosti i vođeno suzdržavanje | Sufficient Context |
-| A3 | B3 + NLI verifikator s kalibriranim pragom | HALT-RAG stil |
-| A4 | B3 + nesigurnost odgovora (više uzoraka ili P(True)) | Klasični signal nesigurnosti |
-| A5 | B3 + LOO značajke log-vjerojatnosti | GASP stil, bez Shapleyja |
-| XES | B3 + [r, s, c, t, a, u] + klasifikator | Naša metoda |
-| Oracle | Savršena oznaka dostatnosti iz anotacije | Gornja granica |
+| B0 | No retrieval (LLM only) | Parametric knowledge; f(∅) |
+| B1 | Dense RAG | Basic |
+| B2 | Hybrid RAG (BM25 + dense, RRF) | Best retrieval in Topić et al. |
+| B3 | B2 + reranker | Standard setup |
+| A1 | B3 + "if the evidence is insufficient, say you don't know" | Naive prompt abstention |
+| A2 | B3 + sufficiency autorater and guided abstention | Sufficient Context |
+| A3 | B3 + NLI verifier with calibrated threshold | HALT-RAG style |
+| A4 | B3 + answer uncertainty (sample variance or P(True)) | Classic uncertainty signal |
+| A5 | B3 + LOO log-probability features | GASP style, no Shapley |
+| XES | B3 + [r, s, c, t, a, u] + classifier | Our method |
+| Oracle | Perfect sufficiency label from annotation | Upper bound |
 
-Ablacije (mentorin plan): M1 relevantnost; M2 + dostatnost; M3 + proturječnost + vrijeme; M4 M3 + LOO;
-M5 M3 + SHAP; M6 sve značajke. Ako M6 ne nadmaši M3, to je važan rezultat. Pobjeda nad A2 pokazuje
-da atribucija nešto dodaje, a pobjeda nad A5 da Shapley vrijedi više od jeftinog LOO-a.
+Ablations (supervisor's plan): M1 relevance; M2 + sufficiency; M3 + contradiction + time; M4 M3 + LOO;
+M5 M3 + SHAP; M6 all features. If M6 does not beat M3, that is an important result. Beating A2 shows
+attribution adds something; beating A5 shows Shapley is worth more than cheap LOO.
 
-## 8. Evaluacija i statistika
+## 8. Evaluation and statistics
 
-**Glavna metrika:** AURC (krivulja rizik–pokrivenost) i selektivna točnost na unaprijed zadanoj
-pokrivenosti od 80%. Obje se zaključavaju prije testa.
+**Primary metric:** AURC (risk–coverage curve) and selective accuracy at a pre-specified 80%
+coverage. Both are frozen before the test run.
 
-- **Točnost:** kratki odgovori normaliziranim točnim podudaranjem (brojevi, datumi, nazivi bez
-  padežnih nastavaka). Duži odgovori: LLM sudac (drugi model) + ručna provjera 150 odgovora i kappa
-  sudac–čovjek.
-- **Halucinacije:** udio tvrdnji bez potpore na razini rečenice (NLI prema citiranim odlomcima).
-- **Citati:** precision i recall citiranih ID-jeva prema zlatnom skupu dokaza.
-- **Suzdržavanje:** precision, recall i F1 po scenariju, uvijek uz pokrivenost.
-- **Objašnjivost:** vjernost (deletion test: top-φ dokument naspram slučajnog), stabilnost
-  (Spearman φ pri permutaciji redoslijeda), slaganje s anotacijom (precision@1, AUC).
-- **Statistika:** bootstrap CI (10.000 uzoraka) grupiran po temeljnom pitanju; McNemar za uparene
-  binarne ishode; upareni Wilcoxon s rank-biserial veličinom učinka (kao u Karlinom radu); Holmova
-  korekcija; uvijek veličine učinka uz p-vrijednosti. Svi pragovi na validaciji, test jednom.
+- **Accuracy:** short answers by normalised exact match (numbers, dates, names without case
+  endings). Longer answers: LLM judge (a different model) + manual check of 150 answers and
+  judge–human kappa.
+- **Hallucinations:** unsupported-claim rate at sentence level (NLI against cited passages).
+- **Citations:** precision and recall of cited IDs against the gold evidence set.
+- **Abstention:** precision, recall and F1 per scenario, always alongside coverage.
+- **Explainability:** faithfulness (deletion test: top-φ document vs random), stability (Spearman of
+  φ under order permutation), agreement with annotation (precision@1, AUC).
+- **Statistics:** bootstrap CIs (10,000 resamples) grouped by base question; McNemar for paired
+  binary outcomes; paired Wilcoxon with rank-biserial effect size (as in Topić et al.); Holm
+  correction; effect sizes always reported with p-values. All thresholds on validation, test once.
 
-## 9. Raspored do predaje
+## 9. Schedule to submission
 
-| Razdoblje | Korak |
+| Period | Step |
 | --- | --- |
-| 16.–29. 11. | Supek i pipeline (gotovo 17. 11.: okruženje, modeli, probni test) |
-| 23. 11. – 6. 12. | Pilot: 30 pitanja × 6 scenarija, prvi baselineovi, provjera signala |
-| 6. 12. | Odluka o workshopu (s mentoricom) |
-| 7.–27. 12. | CroER-Bench v1 (oko 150 pitanja) |
-| 14. 12. – 3. 1. | Baselineovi B0–A5 |
-| 15. 12. | Rok za EACL SRW (ako se ide tim putem) |
-| 28. 12. – 8. 1. | Pisanje workshop rada |
-| 9. 1. 2027. | Rok za SlavicNLP (ako se ide tim putem) |
-| 10.–31. 1. | XAI i XES-RAG, ablacije |
-| 25. 1. – 11. 2. | Pisanje diplomskog |
-| 12. 2. 2027. | Predaja diplomskog |
-| do 26. 2. 2027. | Obrana |
+| 16–29 Nov | Supek and pipeline (done 17 Nov: environment, models, smoke test) |
+| 23 Nov – 6 Dec | Pilot: 30 questions × 6 scenarios, first baselines, signal check |
+| 6 Dec | Workshop decision (with the supervisor) |
+| 7–27 Dec | CroER-Bench v1 (about 150 questions) |
+| 14 Dec – 3 Jan | Baselines B0–A5 |
+| 15 Dec | EACL SRW deadline (if chosen) |
+| 28 Dec – 8 Jan | Writing the workshop paper |
+| 9 Jan 2027 | SlavicNLP deadline (if chosen) |
+| 10–31 Jan | XAI and XES-RAG, ablations |
+| 25 Jan – 11 Feb | Writing the thesis |
+| 12 Feb 2027 | Thesis submission |
+| by 26 Feb 2027 | Defence |
 
-Točke s mentoricom: kraj studenoga (upute za anotaciju, definicija S4), 6. 12. (pilot, workshop),
-početak siječnja (nacrt workshop rada), kraj siječnja (rezultati XES-RAG).
+Supervisor checkpoints: end of November (annotation guidelines, S4 definition), 6 Dec (pilot,
+workshop), early January (workshop paper draft), end of January (XES-RAG results).
 
-## 10. Rizici i plan B
+## 10. Risks and fallback
 
-| Rizik | Rani znak | Plan B |
+| Risk | Early sign | Fallback |
 | --- | --- | --- |
-| Anotacija je spora | Pilot od 30 pitanja traje više od tjedan dana | LLM predlaže, čovjek ispravlja; v1 na 100 pitanja |
-| Ne stigne se do roka workshopa | 6. 12. nema rezultata pilota | Preskočiti workshop, ravno na časopis nakon obrane |
-| Qwen3.5-9B loše piše hrvatski | Gramatičke greške u pilot odgovorima | Glavni model postaje Gemma 4 ili EuroLLM |
-| NLI ne radi na pravnom tekstu | Ispod 70% točnosti na 100 ručno označenih parova | LLM kao NLI sudac ili fino podešavanje na C-XNLI + vlastiti parovi |
-| Atribucija ne pomaže (H3 pada) | M4/M5 ≈ M3 na validaciji | Analitički rad: benchmark + RQ4 + preporuka za LOO |
-| Sintetičke izmjene ostavljaju trag | Test artefakata iznad slučajnog | Prirodnije izmjene ili S2 iz stvarnih verzija iz S3 |
-| Red čekanja na Supeku | Poslovi čekaju satima | Cache svih poziva, noćni poslovi, manji model za razvoj |
-| Netko objavi slično | Novi preprint | arXiv preprint benchmarka uz prvo slanje |
+| Annotation is slow | Pilot of 30 questions takes more than a week | LLM proposes, human corrects; v1 at 100 questions |
+| Workshop deadline missed | No pilot results by 6 Dec | Skip the workshop, go straight to a journal after the defence |
+| Qwen3.5-9B writes poor Croatian | Grammar errors in pilot answers | Main model becomes Gemma 4 or EuroLLM |
+| NLI fails on legal text | Below 70% accuracy on 100 hand-labelled pairs | LLM as NLI judge, or fine-tune on C-XNLI + own pairs |
+| Attribution does not help (H3 fails) | M4/M5 ≈ M3 on validation | Analytical paper: benchmark + RQ4 + recommendation for LOO |
+| Synthetic edits leave traces | Artefact test above chance | More natural edits, or build S2 from real versions from S3 |
+| Supek queue | Jobs wait for hours | Cache all calls, overnight jobs, smaller model for development |
+| Someone publishes similar work | New preprint | arXiv preprint of the benchmark at first submission |
 
-## 11. Kontrolna lista prije slanja rada
+## 11. Pre-submission checklist
 
-- [ ] Doprinosi u uvodu kao 3 točke, svaka povezana s tablicom ili slikom koja je dokazuje
-- [ ] Usporedba sa Sufficient Context, VERITAS, CONFLICTS i GASP u srodnim radovima
-- [ ] Barem 2 LLM-a iz različitih obitelji, isti prompt
-- [ ] Baselineovi A2 (Sufficient Context) i A5 (LOO) u glavnoj tablici
-- [ ] Ručna provjera svih pitanja + kappa na dvostruko anotiranom dijelu
-- [ ] Test artefakata za sintetičke izmjene
-- [ ] Grupni bootstrap CI, korekcija za višestruke testove, veličine učinka
-- [ ] LLM sudac validiran na ručnom uzorku
-- [ ] Pragovi odabrani na validaciji; test pokrenut jednom
-- [ ] Trošak i latencija XES-RAG naspram baselineova
-- [ ] Analiza grešaka s 3–5 konkretnih primjera
-- [ ] Iskreno poglavlje o ograničenjima
-- [ ] Benchmark na Hugging Faceu, kod na GitHubu, datasheet
-- [ ] Napomena da su izmijenjeni odlomci sintetički
-- [ ] Anonimizirana verzija ako je recenzija anonimna
+- [ ] Contributions in the introduction as 3 points, each tied to a table or figure that proves it
+- [ ] Comparison with Sufficient Context, VERITAS, CONFLICTS and GASP in related work
+- [ ] At least 2 LLMs from different families, same prompt
+- [ ] Baselines A2 (Sufficient Context) and A5 (LOO) in the main table
+- [ ] Human check of all questions + kappa on the double-annotated subset
+- [ ] Artefact test for synthetic edits
+- [ ] Grouped bootstrap CIs, multiple-comparison correction, effect sizes
+- [ ] LLM judge validated on a manual sample
+- [ ] Thresholds chosen on validation; test run once
+- [ ] Cost and latency of XES-RAG vs baselines
+- [ ] Error analysis with 3–5 concrete examples
+- [ ] Honest limitations section
+- [ ] Benchmark on Hugging Face, code on GitHub, datasheet
+- [ ] Note that altered passages are synthetic
+- [ ] Anonymised version if review is double-blind
 
-## 12. Izvori
+## 12. References
 
-- Topić, Bagić Babac, Mornar (2026). Evaluating LLM-Based RAG for Soil Science QA. Information 17, 859. https://doi.org/10.3390/info17090859 (PDF u `docs/literatura/`)
+- Topić, Bagić Babac, Mornar (2026). Evaluating LLM-Based RAG for Soil Science QA. Information 17, 859. https://doi.org/10.3390/info17090859 (PDF in `docs/literature/`)
 - Joren et al. (2025). Sufficient Context: A New Lens on RAG Systems. ICLR 2025. https://arxiv.org/abs/2411.06037
 - Jain, Garimella (2025). Knowing What's Missing. https://arxiv.org/abs/2512.06476
 - Cattan et al. (2025). DRAGged into Conflicts. https://arxiv.org/abs/2506.08500

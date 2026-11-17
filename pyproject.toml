@@ -1,7 +1,7 @@
 [project]
 name = "croatian-xai-rag"
 version = "0.1.0"
-description = "CroER-Bench i XES-RAG: pouzdanost i objašnjivost RAG sustava nad hrvatskim propisima"
+description = "CroER-Bench and XES-RAG: reliability and explainability of RAG over Croatian legislation"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
@@ -21,11 +21,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Embeddinzi i reranker (CPU na laptopu je dovoljan za razvoj; na Supeku ide GPU)
+# Embeddings and reranker (CPU on the laptop is enough for development; Supek uses GPU)
 embed = [
     "sentence-transformers>=3.0",
 ]
-# Lematizacija hrvatskog za BM25
+# Croatian lemmatisation for BM25
 nlp = [
     "classla>=2.1",
 ]

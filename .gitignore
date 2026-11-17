@@ -6,23 +6,23 @@ __pycache__/
 .ruff_cache/
 .ipynb_checkpoints/
 
-# Veliki i ponovljivi podaci (anotacije se NE ignoriraju)
+# Large, reproducible data (annotations are NOT ignored)
 data/raw/*
 data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 
-# Rezultati eksperimenata i cache LLM poziva
+# Experiment results and LLM call cache
 results/*
 !results/.gitkeep
 cache/
 
-# Supek: kontejneri, modeli, logovi poslova
+# Supek: containers, models, PBS job logs
 *.sif
 hf_cache/
 *.o[0-9][0-9][0-9][0-9]*
 *.e[0-9][0-9][0-9][0-9]*
 
-# Tajne
+# Secrets
 .env
 hf_token*

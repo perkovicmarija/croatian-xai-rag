@@ -1,16 +1,16 @@
-# Jedinica dokaza je stavak članka, ne fiksni broj tokena.
+# The evidence unit is an article paragraph (stavak), not a fixed number of tokens.
 chunking:
-  unit: stavak
+  unit: paragraph
   keep_article_header: true
 
 dense:
   embedder: BAAI/bge-m3
   alt_embedder: intfloat/multilingual-e5-large
-  index: faiss_flat_ip        # točna pretraga, deterministično
+  index: faiss_flat_ip        # exact search, deterministic
 
 sparse:
   method: bm25
-  lemmatize: true             # CLASSLA, hrvatski
+  lemmatize: true             # CLASSLA, Croatian
   k1: 1.5
   b: 0.75
 
@@ -20,6 +20,6 @@ fusion:
 
 reranker:
   model: BAAI/bge-reranker-v2-m3
-  enabled: true               # zadrži samo ako u pilotu poboljša recall@5
+  enabled: true               # keep only if it improves recall@5 in the pilot
 
 top_k: 5

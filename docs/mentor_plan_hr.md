@@ -1,3 +1,7 @@
+# Mentor plan (original, Croatian)
+
+> Source document from the mentor, kept verbatim in Croatian. `docs/plan.md` builds on it.
+
 **Detaljan plan diplomskog rada**
 
 **300** temeljnih pitanja**, 1.800** testnih slučajeva**, 3** XAI metode

@@ -1,8 +1,9 @@
-"""Probni test modela na Supeku: generiranje na hrvatskom + log-prob ocjena dostatnosti.
+"""Smoke test on Supek: Croatian generation + log-prob sufficiency score.
 
-Kontekst je IZMIŠLJEN i služi samo za provjeru da model radi; nije službeni tekst propisa.
+The context below is INVENTED and only checks that the model works; it is not official legal text.
+Prompts stay in Croatian because the task is Croatian.
 
-Pokretanje (unutar vLLM kontejnera, preko scripts/supek/smoke_test.pbs):
+Run inside the vLLM container (via scripts/supek/smoke_test.pbs):
     python3 scripts/supek/smoke_test.py --model Qwen/Qwen3.5-9B
 """
 
@@ -14,49 +15,49 @@ from pathlib import Path
 
 from vllm import LLM, SamplingParams
 
-DOKAZI_DOSTATNI = [
+SUFFICIENT_EVIDENCE = [
     "Članak 12. (1) Zahtjev za upis promjene podnosi se nadležnom uredu u roku od "
     "30 dana od dana nastanka promjene.",
     "Članak 13. (1) Uz zahtjev se prilaže dokaz o uplati upravne pristojbe.",
 ]
-DOKAZI_NEDOSTATNI = [DOKAZI_DOSTATNI[1]]
-PITANJE = "U kojem se roku podnosi zahtjev za upis promjene?"
+INSUFFICIENT_EVIDENCE = [SUFFICIENT_EVIDENCE[1]]
+QUESTION = "U kojem se roku podnosi zahtjev za upis promjene?"
 
 
-def kontekst(dokazi):
-    return "\n".join(f"[D{i + 1}] {d}" for i, d in enumerate(dokazi))
+def context(evidence):
+    return "\n".join(f"[D{i + 1}] {d}" for i, d in enumerate(evidence))
 
 
-def poruka_odgovor(dokazi):
+def answer_messages(evidence):
     return [
         {"role": "system", "content": "Odgovaraš isključivo na hrvatskom jeziku, samo na temelju "
          "danih dokumenata. Ako dokumenti ne sadrže odgovor, reci da ne znaš."},
-        {"role": "user", "content": f"Dokumenti:\n{kontekst(dokazi)}\n\nPitanje: {PITANJE}\n"
+        {"role": "user", "content": f"Dokumenti:\n{context(evidence)}\n\nPitanje: {QUESTION}\n"
          "Odgovori jednom rečenicom i navedi oznaku dokumenta, npr. [D1]."},
     ]
 
 
-def poruka_dostatnost(dokazi):
+def sufficiency_messages(evidence):
     return [
-        {"role": "user", "content": f"Dokumenti:\n{kontekst(dokazi)}\n\nPitanje: {PITANJE}\n\n"
+        {"role": "user", "content": f"Dokumenti:\n{context(evidence)}\n\nPitanje: {QUESTION}\n\n"
          "Sadrže li dokumenti dovoljno informacija za točan odgovor na pitanje? "
          "Odgovori samo jednom riječju: DA ili NE."},
     ]
 
 
-def ocjena_dostatnosti(izlaz):
-    """P(DA) / (P(DA) + P(NE)) iz top-k log-vjerojatnosti prvog tokena."""
-    top = izlaz.outputs[0].logprobs[0]
-    p_da = p_ne = 0.0
+def sufficiency_score(output):
+    """P(DA) / (P(DA) + P(NE)) from the top-k log-probabilities of the first token."""
+    top = output.outputs[0].logprobs[0]
+    p_yes = p_no = 0.0
     for lp in top.values():
         tok = (lp.decoded_token or "").strip().upper()
         if tok.startswith("DA"):
-            p_da += math.exp(lp.logprob)
+            p_yes += math.exp(lp.logprob)
         elif tok.startswith("NE"):
-            p_ne += math.exp(lp.logprob)
-    if p_da + p_ne == 0:
+            p_no += math.exp(lp.logprob)
+    if p_yes + p_no == 0:
         return None
-    return p_da / (p_da + p_ne)
+    return p_yes / (p_yes + p_no)
 
 
 def main():
@@ -76,29 +77,29 @@ def main():
     score = SamplingParams(temperature=0.0, max_tokens=1, logprobs=20)
 
     t1 = time.time()
-    odgovor = llm.chat(poruka_odgovor(DOKAZI_DOSTATNI), gen, chat_template_kwargs=kw)
-    odgovor_bez = llm.chat(poruka_odgovor(DOKAZI_NEDOSTATNI), gen, chat_template_kwargs=kw)
-    s_dost = ocjena_dostatnosti(llm.chat(poruka_dostatnost(DOKAZI_DOSTATNI), score,
-                                         chat_template_kwargs=kw)[0])
-    s_nedost = ocjena_dostatnosti(llm.chat(poruka_dostatnost(DOKAZI_NEDOSTATNI), score,
-                                           chat_template_kwargs=kw)[0])
+    ans = llm.chat(answer_messages(SUFFICIENT_EVIDENCE), gen, chat_template_kwargs=kw)
+    ans_missing = llm.chat(answer_messages(INSUFFICIENT_EVIDENCE), gen, chat_template_kwargs=kw)
+    s_suff = sufficiency_score(llm.chat(sufficiency_messages(SUFFICIENT_EVIDENCE), score,
+                                        chat_template_kwargs=kw)[0])
+    s_insuff = sufficiency_score(llm.chat(sufficiency_messages(INSUFFICIENT_EVIDENCE), score,
+                                          chat_template_kwargs=kw)[0])
     t_inf = time.time() - t1
 
-    rezultat = {
+    result = {
         "model": args.model,
         "load_s": round(t_load, 1),
         "inference_s": round(t_inf, 2),
-        "odgovor_dostatni": odgovor[0].outputs[0].text.strip(),
-        "odgovor_nedostatni": odgovor_bez[0].outputs[0].text.strip(),
-        "dostatnost_kad_ima_dokaz": s_dost,
-        "dostatnost_kad_nema_dokaza": s_nedost,
+        "answer_with_evidence": ans[0].outputs[0].text.strip(),
+        "answer_without_evidence": ans_missing[0].outputs[0].text.strip(),
+        "sufficiency_with_evidence": s_suff,
+        "sufficiency_without_evidence": s_insuff,
     }
-    print(json.dumps(rezultat, ensure_ascii=False, indent=2))
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{args.model.replace('/', '__')}.json").write_text(
-        json.dumps(rezultat, ensure_ascii=False, indent=2), encoding="utf-8")
+        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

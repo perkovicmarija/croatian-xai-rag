@@ -1,0 +1,50 @@
+# Decision log and open questions
+
+## Decisions
+
+| Date | Decision | Reason |
+| --- | --- | --- |
+| 16 Nov 2026 | Main domain: Croatian legislation from Narodne novine; a second domain only in the journal paper, to test generalisation | Real older versions of articles give outdated evidence that competing benchmarks lack |
+| 16 Nov 2026 | Position the work as a benchmark + controlled hypothesis test, not as a "new method" | Sufficient Context, HALT-RAG and GASP already do similar things in English |
+| 16 Nov 2026 | Vector store: FAISS `IndexFlatIP` (exact search) | Supervisor left LLM and vector DB choice open; exact search is deterministic |
+| 16 Nov 2026 | At least 2–3 LLMs from different families, not one | Conclusions must hold across models; biggest effect on acceptance |
+| 17 Nov 2026 | Models: Qwen3.5-9B, Gemma 4 12B-it, EuroLLM-9B-Instruct-2512 (replacing Qwen3-14B / Gemma 3 / EuroLLM-9B) | Newer generations; all three fit one A100 40 GB in bf16; same-size comparison |
+| 17 Nov 2026 | vLLM pinned to v0.32.0-cu129 | Supek driver 565; v0.33+ needs CUDA 13 and driver 580+ |
+| 17 Nov 2026 | Embedder BGE-M3 (main), multilingual-e5-large (comparison); reranker bge-reranker-v2-m3 only if it improves recall@5 in the pilot | Topić et al. 2026: cross-encoder weaker on specialised text |
+| 17 Nov 2026 | The supervisor chooses the journal | She is the corresponding author; the choice does not change the experiments |
+| 17 Nov 2026 | Repository content in English | Paper and code will be read internationally |
+
+## Open questions for the supervisor
+
+1. **Workshop before the journal?** Two options:
+   - EACL 2027 **Student Research Workshop**: student first author (master's students eligible),
+     can be **non-archival** (the paper can later go to any venue except another SRW), grants for
+     registration and possibly travel. Submission **15 Dec 2026**, notification 5 Jan 2027,
+     camera-ready 19 Jan 2027.
+   - **SlavicNLP 2027** (with EACL, Athens): archival (ACL Anthology). Submission **9 Jan 2027**,
+     notification 23 Jan, camera-ready 30 Jan, workshop 9–14 Mar 2027.
+   - An archival paper cannot be resubmitted as the same paper to ACL/EMNLP; a substantially
+     extended journal version is common (check the journal's policy).
+2. **Definition of scenario S4** (only the altered version, no original): the system cannot know the
+   edit is false. Measure it as "sensitivity to a poisoned source", or merge it with S2?
+3. **Journal and costs**: which journal; who pays the APC (MDPI Information about CHF 1,600),
+   registration and travel to Athens.
+4. **Public release of the benchmark** (Hugging Face, CC BY 4.0): may the legislation texts be
+   republished?
+5. **Second annotator** for 20–25% of questions (Cohen's kappa): who?
+6. **Winter term** (submission 12 Feb 2027) or summer term (25 Jun 2027)?
+7. May the project folder `/lustre/group/NR-2026-10-022` be used for permanent storage?
+8. **Thesis language and format**: English or Croatian, and which LaTeX template (FER template?).
+
+## Candidate venues (indicative; verify before submitting)
+
+| Venue | Notes |
+| --- | --- |
+| Information (MDPI) | Supervisor publishes there; fast (Topić et al.: received 7 Aug, published 4 Sep 2026); open access, APC about CHF 1,600 |
+| Language Resources and Evaluation (Springer) | Best topical fit for a benchmark; median 36 days to first decision; IF 1.8 (2024) |
+| Information Processing & Management (Elsevier) | IF 8.1 (2025), Q1; ambitious, if XES-RAG beats strong baselines |
+| ACL / EMNLP 2027 (ACL Rolling Review) | Most prestigious in NLP; ACL 2027 in Kyoto, 17–22 Aug 2027 |
+
+Submission is free everywhere. Costs come only after acceptance: workshop registration (student
+workshop-only fees at past ACL events ranged from about USD 100 to 350) plus travel, and the APC for
+open-access journals.

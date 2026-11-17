@@ -3,7 +3,7 @@ seed: 42
 scenarios: [S0_full, S1_incomplete, S2_contradictory, S3_outdated, S4_misleading, S5_distractors]
 
 splits:
-  group_by: [base_question_id, law_id]   # sve varijante pitanja i isti zakon u istoj podjeli
+  group_by: [base_question_id, law_id]   # all variants of a question and the same law stay together
   train: 0.6
   validation: 0.2
   test: 0.2
@@ -14,7 +14,7 @@ baselines: [B0_no_retrieval, B1_dense, B2_hybrid, B3_rerank, A1_prompt_abstain,
 decision:
   classifier: logistic_regression
   calibration: isotonic
-  target_coverage: 0.80                # unaprijed zadano, ne mijenjati nakon testa
+  target_coverage: 0.80                # pre-specified; never change after looking at test
 
 statistics:
   bootstrap_samples: 10000

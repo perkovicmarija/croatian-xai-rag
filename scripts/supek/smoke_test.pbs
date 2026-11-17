@@ -4,12 +4,12 @@
 #PBS -l walltime=01:00:00
 #PBS -j oe
 
-# Pokreni iz korijena repozitorija:  qsub scripts/supek/smoke_test.pbs
+# Run from the repository root:  qsub scripts/supek/smoke_test.pbs
 cd "$PBS_O_WORKDIR"
 
 export WORK=/lustre/scratch/mperkovi2
 export HF_HOME=$WORK/hf_cache
-export HF_HUB_OFFLINE=1            # računski čvorovi koriste samo već skinute modele
+export HF_HUB_OFFLINE=1            # compute nodes use already downloaded models only
 SIF=$WORK/containers/vllm-0.32.0-cu129.sif
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
