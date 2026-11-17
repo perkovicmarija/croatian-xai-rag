@@ -61,6 +61,7 @@ A passage inherits all document metadata and adds its location:
  "source": {"type": "official_qa", "doc": "P&O KI", "item_no": "3.40", "code": "273pt6lNM"},
  "dup_group": "dg_273pt6lNM", "topic_id": "tg_13mrKpl7",
  "no_prior_opinion": false, "amended": false,
+ "external_refs": ["EU 651/2014", "Zakon o gradnji"], "external_only": false,
  "annotator": "MP", "second_annotator": null, "split": "train|validation|test", "notes": ""}
 ```
 
@@ -74,6 +75,10 @@ A passage inherits all document metadata and adds its location:
 - `gold_evidence[].verified_by`: `MP` for evidence checked by Marija (pilot and audit sample),
   `llm` for LLM-proposed evidence that is reported as such.
 - `no_prior_opinion`: the answer contains "Bez uvida u konkretnu prijavu…" (mostly partial answers).
+- `external_refs`: external legal acts cited by the answer or its addenda (canonical names from
+  `croer.ingestion.external_acts`: `EU 651/2014`, `Zakon o gradnji`, `Pravilnik o ...`);
+  `external_only`: the answer cites external acts and no call document. Both come from
+  `data/processed/<call>/qa_doc_refs.jsonl`. Pilot questions: KI with `external_only = false`.
 - **Splits** are made by `topic_id`, never per question (`croer.data.splits.split_by_group`,
   fractions in `configs/experiments.yaml`). A topic always covers whole `dup_group`s.
   `check_splits_disjoint` verifies that no qid, question text, source item, `dup_group` or
@@ -102,7 +107,7 @@ question inherit the question's split.
 | `qa_similar_pairs.csv` | same | Question pairs with similarity 0.60–0.90 for manual review (UTF-8 with BOM, `;`) |
 | `npoo_ki_uzp_amend2_pages.jsonl` | `python -m croer.ingestion.guidelines_parser` | One record per UzP page: `text`, `headings`, `section_at_start`, yellow `highlights` with offsets |
 | `notices.jsonl`, `call_page.jsonl` | `python -m croer.ingestion.notices_parser --call <call>` (call page PDF) or without `--call` (KI `notices.txt`) | One corpus document per dated notice (`doc_type = "notice"`, `version_id = "original"`, `split = "corpus"`, `valid_from` = publication date, `call_code`, `attachments`); the call page as its own document (`version_id = "snapshot"`) |
-| `qa_doc_refs.jsonl` | `python -m croer.ingestion.qa_doc_refs` | Documents each official answer refers to, with evidence snippets; also writes `docs/qa_document_dependencies.md` |
+| `qa_doc_refs.jsonl` | `python -m croer.ingestion.qa_doc_refs` | Per question: `docs` (documents the answer refers to, with evidence snippets), `external_refs`, `external_only`, `eu_types`; also writes `docs/qa_document_dependencies.md` |
 
 ## 6. Manual fixes (`data/annotations/qa_manual_fixes.jsonl`, in git)
 
