@@ -1,0 +1,7 @@
+# Code and text: LF in the repository
+* text=auto eol=lf
+
+# Raw data must stay byte-identical (checksums in data/raw_manifest.tsv).
+# This line must come AFTER the catch-all above: later lines win. In the old
+# repository the order was reversed and notices.txt (CRLF) was stored as LF.
+data/raw/** -text
