@@ -41,7 +41,7 @@ from collections import Counter
 from typing import Any
 
 from croer.data.manifest import read_manifest
-from croer.ingestion.external_acts import eu_number_types, external_acts, kind
+from croer.ingestion.external_acts import NOTES, eu_number_types, external_acts, kind
 from croer.ingestion.sources import CALLS
 from croer.paths import PROCESSED_DIR, PROJECT_ROOT, RAW_MANIFEST
 
@@ -401,7 +401,7 @@ def external_acts_tables(all_refs: dict[str, list[dict[str, Any]]]) -> str:
             "Number of **questions** whose answer (or addendum) cites the act; one question can cite "
             "several acts. Detected by `croer.ingestion.external_acts`; nothing is downloaded. "
             'EU 651/2014 includes answers that only say "GBER". Numbers are as written in the '
-            "answers (2021/4476 may be a typo in the source for 2021/447)."
+            "answers; see the Note column."
         ),
     ]
     for k, title in KIND_TITLES.items():
@@ -411,14 +411,18 @@ def external_acts_tables(all_refs: dict[str, list[dict[str, Any]]]) -> str:
         rows.sort(key=lambda a: (-sum(counts[c][a] for c in calls), a))
         typ_col = k == "eu"
         head = "| Act |" + (" Type |" if typ_col else "") + "".join(f" {SHORT[c]} |" for c in calls)
-        sep = "|---|" + ("---|" if typ_col else "") + "---:|" * len(calls) + "---:|"
-        out += ["", f"### {title}", "", head + " Total |", sep]
+        sep = "|---|" + ("---|" if typ_col else "") + "---:|" * len(calls) + "---:|---|"
+        out += ["", f"### {title}", "", head + " Total | Note |", sep]
         for a in rows:
             t = ""
             if typ_col:
                 t = f" {types[a].most_common(1)[0][0]} |" if a in types else " — |"
             vals = [counts[c][a] for c in calls]
-            out.append(f"| {a} |{t}" + "".join(f" {v} |" for v in vals) + f" {sum(vals)} |")
+            out.append(
+                f"| {a} |{t}"
+                + "".join(f" {v} |" for v in vals)
+                + f" {sum(vals)} | {NOTES.get(a, '')} |"
+            )
     return "\n".join(out)
 
 

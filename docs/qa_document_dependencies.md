@@ -104,77 +104,77 @@
 
 ## External legal acts cited in the answers
 
-Number of **questions** whose answer (or addendum) cites the act; one question can cite several acts. Detected by `croer.ingestion.external_acts`; nothing is downloaded. EU 651/2014 includes answers that only say "GBER". Numbers are as written in the answers (2021/4476 may be a typo in the source for 2021/447).
+Number of **questions** whose answer (or addendum) cites the act; one question can cite several acts. Detected by `croer.ingestion.external_acts`; nothing is downloaded. EU 651/2014 includes answers that only say "GBER". Numbers are as written in the answers; see the Note column.
 
 ### EU acts (regulations, directives, recommendations)
 
-| Act | Type | KI | T2022 | T2024 | Total |
-|---|---|---:|---:|---:|---:|
-| EU 651/2014 | regulation | 13 | 110 | 75 | 198 |
-| EU 2015/1017 | regulation | 0 | 6 | 4 | 10 |
-| EU 1379/2013 | regulation | 0 | 5 | 1 | 6 |
-| EU 104/2000 | regulation | 0 | 4 | 1 | 5 |
-| EU 1184/2006 | regulation | 0 | 4 | 1 | 5 |
-| EU 1224/2009 | regulation | 0 | 4 | 1 | 5 |
-| EU 2008/98 | directive | 0 | 0 | 4 | 4 |
-| EU de minimis (number not stated) | — | 3 | 1 | 0 | 4 |
-| EU 2012/27 | directive | 0 | 2 | 1 | 3 |
-| EU 1407/2013 | regulation | 0 | 2 | 0 | 2 |
-| EU 2003/361 | recommendation | 0 | 1 | 1 | 2 |
-| EU 2016/2281 | regulation | 0 | 0 | 2 | 2 |
-| EU 2021/447 | regulation | 0 | 2 | 0 | 2 |
-| EU 2021/4476 | regulation | 0 | 2 | 0 | 2 |
-| EU 1013/2006 | regulation | 0 | 1 | 0 | 1 |
-| EU 2001/77 | directive | 0 | 1 | 0 | 1 |
-| EU 2003/30 | directive | 0 | 1 | 0 | 1 |
-| EU 2003/96 | directive | 0 | 1 | 0 | 1 |
-| EU 2009/125 | directive | 0 | 0 | 1 | 1 |
-| EU 2009/28 | directive | 0 | 1 | 0 | 1 |
-| EU 2021/241 | regulation | 0 | 0 | 1 | 1 |
-| EU 2023/2831 | regulation | 0 | 0 | 1 | 1 |
-| EU 360/2012 | regulation | 0 | 1 | 0 | 1 |
+| Act | Type | KI | T2022 | T2024 | Total | Note |
+|---|---|---:|---:|---:|---:|---|
+| EU 651/2014 | regulation | 13 | 110 | 75 | 198 |  |
+| EU 2015/1017 | regulation | 0 | 6 | 4 | 10 |  |
+| EU 1379/2013 | regulation | 0 | 5 | 1 | 6 |  |
+| EU 104/2000 | regulation | 0 | 4 | 1 | 5 |  |
+| EU 1184/2006 | regulation | 0 | 4 | 1 | 5 |  |
+| EU 1224/2009 | regulation | 0 | 4 | 1 | 5 |  |
+| EU 2008/98 | directive | 0 | 0 | 4 | 4 |  |
+| EU de minimis (number not stated) | — | 3 | 1 | 0 | 4 |  |
+| EU 2012/27 | directive | 0 | 2 | 1 | 3 |  |
+| EU 1407/2013 | regulation | 0 | 2 | 0 | 2 |  |
+| EU 2003/361 | recommendation | 0 | 1 | 1 | 2 |  |
+| EU 2016/2281 | regulation | 0 | 0 | 2 | 2 |  |
+| EU 2021/447 | regulation | 0 | 2 | 0 | 2 |  |
+| EU 2021/4476 | regulation | 0 | 2 | 0 | 2 | as written in the official answers; probably Commission Implementing Regulation (EU) 2021/447 |
+| EU 1013/2006 | regulation | 0 | 1 | 0 | 1 |  |
+| EU 2001/77 | directive | 0 | 1 | 0 | 1 |  |
+| EU 2003/30 | directive | 0 | 1 | 0 | 1 |  |
+| EU 2003/96 | directive | 0 | 1 | 0 | 1 |  |
+| EU 2009/125 | directive | 0 | 0 | 1 | 1 |  |
+| EU 2009/28 | directive | 0 | 1 | 0 | 1 |  |
+| EU 2021/241 | regulation | 0 | 0 | 1 | 1 |  |
+| EU 2023/2831 | regulation | 0 | 0 | 1 | 1 |  |
+| EU 360/2012 | regulation | 0 | 1 | 0 | 1 |  |
 
 ### Croatian laws
 
-| Act | KI | T2022 | T2024 | Total |
-|---|---:|---:|---:|---:|
-| Zakon o gradnji | 0 | 14 | 5 | 19 |
-| Zakon o gospodarenju otpadom | 0 | 9 | 1 | 10 |
-| Zakon o zaštiti prirode | 0 | 2 | 5 | 7 |
-| Zakon o zaštiti okoliša | 0 | 5 | 0 | 5 |
-| Zakon o računovodstvu | 3 | 0 | 0 | 3 |
-| Zakon o energetskoj učinkovitosti | 0 | 2 | 0 | 2 |
-| Zakon o poslovima i djelatnostima prostornoga uređenja i gradnje | 0 | 0 | 2 | 2 |
-| Zakon o autorskom pravu i srodnim pravima | 1 | 0 | 0 | 1 |
-| Zakon o financijskom poslovanju i predstečajnoj nagodbi | 0 | 1 | 0 | 1 |
-| Zakon o obveznim odnosima | 1 | 0 | 0 | 1 |
-| Zakon o porezu na dobit | 1 | 0 | 0 | 1 |
-| Zakon o postupanju s nezakonito izgrađenim zgradama | 0 | 1 | 0 | 1 |
-| Zakon o radu | 1 | 0 | 0 | 1 |
-| Zakon o trgovačkim društvima | 0 | 1 | 0 | 1 |
-| Zakon o tržištu električne energije | 0 | 1 | 0 | 1 |
-| Zakon o zaštiti zraka | 0 | 1 | 0 | 1 |
+| Act | KI | T2022 | T2024 | Total | Note |
+|---|---:|---:|---:|---:|---|
+| Zakon o gradnji | 0 | 14 | 5 | 19 |  |
+| Zakon o gospodarenju otpadom | 0 | 9 | 1 | 10 |  |
+| Zakon o zaštiti prirode | 0 | 2 | 5 | 7 |  |
+| Zakon o zaštiti okoliša | 0 | 5 | 0 | 5 |  |
+| Zakon o računovodstvu | 3 | 0 | 0 | 3 |  |
+| Zakon o energetskoj učinkovitosti | 0 | 2 | 0 | 2 |  |
+| Zakon o poslovima i djelatnostima prostornoga uređenja i gradnje | 0 | 0 | 2 | 2 |  |
+| Zakon o autorskom pravu i srodnim pravima | 1 | 0 | 0 | 1 |  |
+| Zakon o financijskom poslovanju i predstečajnoj nagodbi | 0 | 1 | 0 | 1 |  |
+| Zakon o obveznim odnosima | 1 | 0 | 0 | 1 |  |
+| Zakon o porezu na dobit | 1 | 0 | 0 | 1 |  |
+| Zakon o postupanju s nezakonito izgrađenim zgradama | 0 | 1 | 0 | 1 |  |
+| Zakon o radu | 1 | 0 | 0 | 1 |  |
+| Zakon o trgovačkim društvima | 0 | 1 | 0 | 1 |  |
+| Zakon o tržištu električne energije | 0 | 1 | 0 | 1 |  |
+| Zakon o zaštiti zraka | 0 | 1 | 0 | 1 |  |
 
 ### Croatian decrees and ordinances (uredbe, pravilnici)
 
-| Act | KI | T2022 | T2024 | Total |
-|---|---:|---:|---:|---:|
-| Pravilnik o sustavu za praćenje, mjerenje i verifikaciju ušteda energije | 0 | 41 | 9 | 50 |
-| Pravilnik o jednostavnim i drugim građevinama i radovima | 0 | 34 | 3 | 37 |
-| Pravilnik o energetskom pregledu za velika poduzeća | 0 | 16 | 0 | 16 |
-| Uredba o izdavanju energetskih suglasnosti i utvrđivanju uvjeta i rokova | 0 | 10 | 0 | 10 |
-| Uredba o procjeni utjecaja zahvata na okoliš | 0 | 9 | 1 | 10 |
-| Pravilnik o nusproizvodima i ukidanju statusa otpada | 0 | 7 | 0 | 7 |
-| Pravilnik o obveznom sadržaju i opremanju projekata građevina | 0 | 6 | 0 | 6 |
-| Uredba o graničnim vrijednostima emisija onečišćujućih tvari u zrak | 0 | 2 | 0 | 2 |
-| Pravilnik o gospodarenju otpadom | 0 | 1 | 0 | 1 |
-| Pravilnik o praćenju emisija stakleničkih plinova u Republici Hrvatskoj | 0 | 1 | 0 | 1 |
-| Pravilnik o registru onečišćavanja okoliša | 0 | 1 | 0 | 1 |
+| Act | KI | T2022 | T2024 | Total | Note |
+|---|---:|---:|---:|---:|---|
+| Pravilnik o sustavu za praćenje, mjerenje i verifikaciju ušteda energije | 0 | 41 | 9 | 50 |  |
+| Pravilnik o jednostavnim i drugim građevinama i radovima | 0 | 34 | 3 | 37 |  |
+| Pravilnik o energetskom pregledu za velika poduzeća | 0 | 16 | 0 | 16 |  |
+| Uredba o izdavanju energetskih suglasnosti i utvrđivanju uvjeta i rokova | 0 | 10 | 0 | 10 |  |
+| Uredba o procjeni utjecaja zahvata na okoliš | 0 | 9 | 1 | 10 |  |
+| Pravilnik o nusproizvodima i ukidanju statusa otpada | 0 | 7 | 0 | 7 |  |
+| Pravilnik o obveznom sadržaju i opremanju projekata građevina | 0 | 6 | 0 | 6 |  |
+| Uredba o graničnim vrijednostima emisija onečišćujućih tvari u zrak | 0 | 2 | 0 | 2 |  |
+| Pravilnik o gospodarenju otpadom | 0 | 1 | 0 | 1 |  |
+| Pravilnik o praćenju emisija stakleničkih plinova u Republici Hrvatskoj | 0 | 1 | 0 | 1 |  |
+| Pravilnik o registru onečišćavanja okoliša | 0 | 1 | 0 | 1 |  |
 
 ### Not identified
 
-| Act | KI | T2022 | T2024 | Total |
-|---|---:|---:|---:|---:|
-| regulation (not identified) | 0 | 2 | 0 | 2 |
+| Act | KI | T2022 | T2024 | Total | Note |
+|---|---:|---:|---:|---:|---|
+| regulation (not identified) | 0 | 2 | 0 | 2 |  |
 
 **Caution: these are lower bounds on dependency.** Only explicit references are counted. Many answers without a reference apply a rule from the UzP or an annex without citing it (e.g. KI 5.49 'navedeni kriterij' = the checklist from Annex 3; KI 5.71 net receipts = Form 5). The actual source is established by the gold-evidence annotation. 'Prijavni obrazac' is filled in inside eNPOO and is not a downloadable file; 'Izmjena Poziva' means the correct answer depends on the document version (relevant for the outdated scenario S3).

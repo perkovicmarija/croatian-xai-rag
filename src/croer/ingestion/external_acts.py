@@ -39,6 +39,12 @@ DE_MINIMIS_RE = re.compile(
 GBER = "EU 651/2014"
 DE_MINIMIS_UNNUMBERED = "EU de minimis (number not stated)"
 UNIDENTIFIED = "regulation (not identified)"
+# Notes on acts as cited. The official answers are never corrected: the act keeps the number
+# as written and the note is shown next to it.
+NOTES = {
+    "EU 2021/4476": "as written in the official answers; probably Commission Implementing "
+    "Regulation (EU) 2021/447",
+}
 
 
 def _is_year(s: str) -> bool:
