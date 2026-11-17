@@ -1,0 +1,13 @@
+#!/bin/bash
+# Checks whether a compute node has outbound internet access (no secrets used).
+#PBS -N net_check
+#PBS -q cpu-test
+#PBS -l select=1:ncpus=2:mem=2GB
+#PBS -l walltime=00:05:00
+#PBS -j oe
+cd "$PBS_O_WORKDIR"
+echo "host: $(hostname)"
+for url in https://management.azure.com https://github.com https://huggingface.co; do
+  code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$url")
+  echo "$url -> HTTP $code (000 = no connection)"
+done
