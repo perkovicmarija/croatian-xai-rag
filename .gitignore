@@ -33,3 +33,14 @@ hf_cache/
 # Secrets
 .env
 hf_token*
+
+# LaTeX build artefacts
+thesis/**/*.aux
+thesis/**/*.log
+thesis/**/*.out
+thesis/**/*.toc
+thesis/**/*.bbl
+thesis/**/*.blg
+thesis/**/*.synctex.gz
+thesis/**/*.fdb_latexmk
+thesis/**/*.fls
