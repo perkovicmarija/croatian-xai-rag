@@ -18,6 +18,7 @@ dependencies = [
     "faiss-cpu>=1.8",
     "openai>=1.40",
     "matplotlib>=3.8",
+    "pymupdf>=1.24",  # PDF parsing (Q&A, UzP)
 ]
 
 [project.optional-dependencies]
