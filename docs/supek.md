@@ -21,7 +21,13 @@
 | Project folder (more permanent; ask the supervisor first) | `/lustre/group/NR-2026-10-022` |
 
 `WORK`, `HF_HOME`, `APPTAINER_CACHEDIR` and `APPTAINER_TMPDIR` are set in `~/.bashrc`.
-It is not confirmed whether scratch is purged; keep only re-downloadable things there.
+
+Storage facts (checked 17 Nov 2026): `/lustre/home` and `/lustre/scratch` are the **same Lustre
+filesystem** (`/storage`, 531 TB, 76 % full); no per-user quota is set (`lfs quota`: 90 GB used).
+Neither the public Srce wiki nor `/etc/motd` states a purge period or a backup policy for home or
+scratch, so **assume neither is backed up** and ask Srce (computing@srce.hr). Keep only
+re-creatable things on scratch (container, `hf_cache`, `apptainer_cache`, venvs) and keep a copy
+of everything that is not in git elsewhere (raw files, LLM call cache): see "Backup" below.
 
 ## Hardware and software
 
