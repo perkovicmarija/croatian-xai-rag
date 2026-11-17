@@ -98,6 +98,35 @@ PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python -m pytest -q
 Do not run `uv lock` with this uv (0.13.9): it rewrites `uv.lock` to a newer lockfile revision
 than the laptop uses. Update the lock on the laptop.
 
+## Network and Azure
+
+- **Compute nodes have no internet** (job 1880193, 17 Nov 2026: Azure, GitHub and Hugging Face all
+  unreachable). Anything that needs the network (Azure calls, downloads of models or packages)
+  runs on the login node; it is only network traffic. GPU/CPU jobs use `HF_HUB_OFFLINE=1`.
+- The dev venv's Python (module `utils/python/3.12.2`) has **no SSL** on the login node
+  (`libssl.so.3` missing), so neither `pip install` nor HTTPS works from it. Use the container's
+  Python for HTTPS:
+  - Azure scripts: `apptainer exec -B /lustre --env PYTHONPATH=$PWD/src $SIF python3 scripts/azure/probe_judge.py`
+    (the container has no `git`; `croer.provenance.git_hash` reads `.git/` directly).
+  - New pure-Python packages for the dev venv: download wheels with the container's pip, then
+    install offline:
+    `apptainer exec -B /lustre,/tmp $SIF python3 -m pip download -d <dir> --only-binary=:all: --python-version 3.12 --platform manylinux2014_x86_64 <pkg>`
+    and `/lustre/scratch/mperkovi2/venvs/dev/bin/pip install --no-index --find-links <dir> <pkg>`
+    (done 17 Nov 2026 for python-docx 1.2.0 and openpyxl 3.1.5).
+- Azure secrets are in `~/croatian-xai-rag/.env` (git-ignored, chmod 600); never print them.
+
+## Docling venv (PDF parsing comparison)
+
+Created 17 Nov 2026 (Marija approved): `$WORK/venvs/docling`, `--system-site-packages` over the
+container, docling 2.150.1. Only torch, torchvision and triton are pinned to the container's
+versions (`$WORK/venvs/docling-constraints-torch.txt`); pinning every container package made the
+install unsolvable, and pinning the nvidia-* packages conflicts because the container's torch
+metadata asks for nccl 2.29.7 while vLLM installed 2.30.7 (pip put nccl 2.29.7 into this venv
+only). Models (layout heron, TableFormer v1/v2, 857 MB) are in `$WORK/docling_models`, passed via
+`DOCLING_ARTIFACTS_PATH`. Run as a CPU job: `qsub scripts/supek/docling_compare.pbs`. The `cpu`
+queue can be full for a long time; small jobs fit `cpu-test` (max 1 h, at least 2 CPUs):
+`qmove cpu-test <ID>`.
+
 ## Known pitfalls
 
 - **torchcodec crashes `import vllm` (fixed 17 Nov 2026 with a shim).** The image

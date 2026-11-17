@@ -9,6 +9,7 @@ __pycache__/
 # Large, reproducible data (annotations are NOT ignored)
 data/raw/*
 data/processed/*
+data/interim/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 # Exception: notices.txt is small text Marija copied by hand from the call page.

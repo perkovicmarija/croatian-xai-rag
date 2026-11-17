@@ -1,0 +1,19 @@
+#!/bin/bash
+# Docling on the four parsing-comparison pages (scripts/parsing/compare_parsers.py), CPU only.
+# Needs the venv $WORK/venvs/docling and models in $WORK/docling_models (docs/supek.md).
+#PBS -N docling_compare
+#PBS -q cpu
+#PBS -l select=1:ncpus=8:mem=16GB
+#PBS -l walltime=00:45:00
+#PBS -j oe
+cd "$PBS_O_WORKDIR"
+export WORK=/lustre/scratch/mperkovi2
+export HF_HOME=$WORK/hf_cache
+export HF_HUB_OFFLINE=1
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+apptainer exec -B /lustre \
+  --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" \
+  --env DOCLING_ARTIFACTS_PATH=$WORK/docling_models \
+  --env OMP_NUM_THREADS=8 \
+  "$SIF" $WORK/venvs/docling/bin/python scripts/parsing/compare_parsers.py --engine docling
