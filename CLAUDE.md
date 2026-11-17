@@ -29,6 +29,7 @@ Three contributions:
 
 | File | Contents |
 | --- | --- |
+| `docs/status.md` | **current state, open decisions, next steps, running jobs; read first in every session** |
 | `docs/plan.md` | shared plan: strategy, related work, venues, RQs, data, implementation, baselines, evaluation, schedule, risks |
 | `docs/data_sources.md` | NPOO and Tax Administration data: what exists, what is parsed, natural examples, **data rules** |
 | `docs/call_timelines.md` | version timelines of the three NPOO calls (amendments, notices, natural outdated cases) |
@@ -95,6 +96,9 @@ Three contributions:
 14. Every change in `data/annotations/` is committed and pushed immediately.
 15. At the end of every task check that `git status` is clean and that there are no commits ahead
     of `origin/main` (`git status -sb` shows no `[ahead N]`).
+16. **`docs/status.md`**: read it at the start of every session; update it at the end of every
+    task (state, open decisions, next steps, job IDs, instructions from Marija that are not
+    recorded elsewhere), then commit and push.
 
 ## Writing the thesis in parallel
 
