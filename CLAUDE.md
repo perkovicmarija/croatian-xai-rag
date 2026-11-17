@@ -132,8 +132,12 @@ paper text later becomes the skeleton of the thesis chapters.
   with versions and validity dates in `data/raw_manifest.tsv`; timelines in `docs/call_timelines.md`.
   Q&A parsed: KI 320/320, Tranzicija 2022 622/622, Tranzicija 2024 406/406 (3 withdrawn answers
   kept). Notices from the call-page PDFs are dated corpus documents. All manifest dates filled.
+  External legal acts per question (`external_refs`, `external_only`); pilot pool = KI questions
+  with `external_only = false` (314). Six legal acts (GBER, de minimis, Zakon o gradnji, three
+  pravilnici) downloaded to `data/raw/legal/`. All three models run in the pilot.
   Splits are frozen once generated; the pilot uses train questions only. Details:
-  `thesis/notes/2026-11-17-raw-data.md`, `thesis/notes/2026-11-17-data-cleanup.md`.
+  `thesis/notes/2026-11-17-raw-data.md`, `thesis/notes/2026-11-17-data-cleanup.md`,
+  `thesis/notes/2026-11-17-external-acts.md`.
 - Tests on the login node: `PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python -m pytest -q`
   (dev venv, CPU only; see `docs/supek.md`).
 - Next: the pilot: 30 NPOO questions × 6 scenarios, by 6 Dec 2026. The pilot decides whether a
