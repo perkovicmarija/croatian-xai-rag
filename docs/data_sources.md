@@ -44,9 +44,10 @@ dates, is listed in `data/raw_manifest.tsv`.
   the suspension (29 Jun – 27 Sep 2022) or after closure.
 - Document dependencies of official answers (lower bound, explicit references only): UzP 178
   answers; call amendment ("izmjena Poziva") 22; application form 22; EU regulations 15; Annex 3
-  18; national laws 7; no explicit reference 98. **44 questions (13.8%) reference at least one
-  document not yet in the corpus**, 14 only such documents. Download Annex 3 and Form 5 first,
-  then Annexes 4, 5 and 6 (Form 5 is Excel).
+  18; national laws 7; no explicit reference 98. Since 17 Nov 2026 all KI annexes and forms are
+  in `data/raw/`; the documents still missing are external (national laws, EU regulations) and
+  the eNPOO application form: **44 questions (13.8%)** refer to at least one of them, 14 only
+  to them. Per-call table: `docs/qa_document_dependencies.md`.
 - "Bez uvida u konkretnu prijavu…" ("without insight into the specific application…") appears in
   54 answers, 34 start with it. These are mostly **partial answers** (they continue with a general
   rule), not pure "I don't know".
@@ -111,14 +112,15 @@ metadata and marks new files `TODO: fill metadata`), fill the metadata and commi
 | Path under `data/raw/npoo_ki/` | Status |
 | --- | --- |
 | `notices/notices.txt` (text copied by hand from the call page, CRLF) | in git |
-| `notices/poziv_stranica.txt` (call page saved 17 Nov 2026; **a PDF despite the extension**) | on Supek |
+| `notices/poziv_stranica.pdf` (call page saved as PDF 17 Nov 2026; received as `.txt`, renamed) | on Supek |
 | `qa/Komercijalizacija_inovacija_pitanja_i_odgovori.pdf` | on Supek |
 | `guidelines/NPOO.C1.1.2._R2-I5.01_UzP_KI_2.izmjena_Poziva.pdf` | on Supek |
 | `annexes/` Prilozi 1–7, `forms/` Obrasci 2–5 (2nd amendment) | on Supek since 17 Nov 2026 |
 | Original (1 Apr 2022) and 1st amendment (20 Apr 2022) documents | **not available on the call page any more**: documented limitation (Q&A 3.46 cites pages of "UzP 1. izmjena poziva") |
 
-`docs/qa_document_dependencies.md` still marks the annexes and forms as "not in corpus"; re-run
-`python -m croer.ingestion.qa_doc_refs` after updating `IN_CORPUS` in that module.
+Notices: `python -m croer.ingestion.notices_parser --call <call>` turns every notice in
+`poziv_stranica.pdf` into its own corpus document (`valid_from` = publication date); KI 7,
+Tranzicija 2022 4, Tranzicija 2024 14 notices.
 
 ## 1b. Second main set: NPOO "Tranzicija" 2022 and 2024
 
@@ -133,12 +135,14 @@ Both are "Potpora poduzećima za tranziciju na energetski i resursno učinkovito
 | Versions on the page | original + 1st amendment (28 Jul 2022) | original (6 Jun 2024), 1st amendment corrected (24 Jul 2024; the 15 Jul 2024 version is not available), 2nd (30 Jan 2025), 3rd (23 Apr 2025, UzP only) |
 | Raw folder | `data/raw/npoo_tranzicija_2022/` (30 files) | `data/raw/npoo_tranzicija_2024/` (55 files) |
 
-Feasibility check (17 Nov 2026, KI Q&A parser unchanged): 2022 parses **622/622** questions
-(+ 9 addenda), 2024 parses **402/406** (+ 9 addenda); every parsed item has an answer date
-(2022: 4 Jul – 12 Dec 2022; 2024: 12 Jun 2024 – 18 Jun 2025). The 4 failing 2024 blocks are
-**withdrawn answers** (new label "Datum povlačenja odgovora", no answer date, addendum date
-"Invalid DateTime"): natural outdated/contradiction cases. Details:
-`thesis/notes/2026-11-17-raw-data.md`.
+Q&A parsing (`python -m croer.ingestion.qa_parser --call <call>`, 17 Nov 2026): 2022
+**622/622** (+ 9 addenda), 2024 **406/406** (+ 16 addenda). Every answer is dated (2022: 4 Jul –
+12 Dec 2022; 2024: 12 Jun 2024 – 18 Jun 2025) except the **3 withdrawn answers** in 2024 (1.23,
+3.62, 5.101), which have "Datum povlačenja odgovora" instead and are kept with `withdrawn = true`
+and `withdrawn_date`: natural outdated cases (e.g. 1.23: "1,9987 % is not eligible" withdrawn on
+10 Sep 2024 and corrected: rounded to 2,00 % it is eligible). 4 addenda are dated
+"Invalid DateTime" in the source and kept with `date = null`. Details:
+`thesis/notes/2026-11-17-data-cleanup.md`.
 
 Why these calls: changes that exist only in a notice (2024: GFI-POD AOP codes, 31 Mar 2025), a
 deadline chain (original deadline → 31 May 2025 → 30 Jun 2025), UzP chapter renumbering

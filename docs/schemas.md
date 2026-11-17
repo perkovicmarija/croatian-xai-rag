@@ -93,15 +93,15 @@ A passage inherits all document metadata and adds its location:
 Each scenario gets its own label; it is not inferred from the scenario name. All scenarios of a
 question inherit the question's split.
 
-## 5. Parser outputs (`data/processed/npoo_ki/`, not in git)
+## 5. Parser outputs (`data/processed/<call>/`, not in git)
 
 | File | Producer | Contents |
 | --- | --- | --- |
-| `qa_items.jsonl` | `python -m croer.ingestion.qa_parser` | One record per official question: `item_no`, `code`, `category_no`, `category_name`, `question`, `received_date`, `answer`, `answer_date`, `amendments[]` (`item_no`, `text`, `date`), pages, `no_prior_opinion`, `text_repairs`, `manual_fixes`, `dup_group`, `topic_id`, provenance |
+| `qa_items.jsonl` | `python -m croer.ingestion.qa_parser [--call <call>]` | One record per official question: `item_no`, `code`, `category_no`, `category_name`, `question`, `received_date`, `answer`, `answer_date`, `withdrawn`, `withdrawn_date` (answer withdrawn: "Datum povlačenja odgovora"; then `answer_date` is null), `amendments[]` (`item_no`, `text`, `date`, `date_raw` when the source date is invalid), pages, `no_prior_opinion`, `text_repairs`, `manual_fixes`, `dup_group`, `topic_id`, provenance |
 | `qa_parse_issues.jsonl` | same | Blocks that failed validation, with pages and raw lines (never repaired by guessing) |
 | `qa_similar_pairs.csv` | same | Question pairs with similarity 0.60–0.90 for manual review (UTF-8 with BOM, `;`) |
 | `npoo_ki_uzp_amend2_pages.jsonl` | `python -m croer.ingestion.guidelines_parser` | One record per UzP page: `text`, `headings`, `section_at_start`, yellow `highlights` with offsets |
-| `notices.jsonl`, `call_page.jsonl` | `python -m croer.ingestion.notices_parser` | One document per dated notice; the call page as its own document |
+| `notices.jsonl`, `call_page.jsonl` | `python -m croer.ingestion.notices_parser --call <call>` (call page PDF) or without `--call` (KI `notices.txt`) | One corpus document per dated notice (`doc_type = "notice"`, `version_id = "original"`, `split = "corpus"`, `valid_from` = publication date, `call_code`, `attachments`); the call page as its own document (`version_id = "snapshot"`) |
 | `qa_doc_refs.jsonl` | `python -m croer.ingestion.qa_doc_refs` | Documents each official answer refers to, with evidence snippets; also writes `docs/qa_document_dependencies.md` |
 
 ## 6. Manual fixes (`data/annotations/qa_manual_fixes.jsonl`, in git)
