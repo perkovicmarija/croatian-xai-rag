@@ -1,0 +1,25 @@
+# Jedinica dokaza je stavak članka, ne fiksni broj tokena.
+chunking:
+  unit: stavak
+  keep_article_header: true
+
+dense:
+  embedder: BAAI/bge-m3
+  alt_embedder: intfloat/multilingual-e5-large
+  index: faiss_flat_ip        # točna pretraga, deterministično
+
+sparse:
+  method: bm25
+  lemmatize: true             # CLASSLA, hrvatski
+  k1: 1.5
+  b: 0.75
+
+fusion:
+  method: rrf
+  k: 60
+
+reranker:
+  model: BAAI/bge-reranker-v2-m3
+  enabled: true               # zadrži samo ako u pilotu poboljša recall@5
+
+top_k: 5

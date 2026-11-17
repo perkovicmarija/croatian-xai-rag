@@ -1,0 +1,20 @@
+#PBS -N smoke_test
+#PBS -q gpu
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64GB
+#PBS -l walltime=01:00:00
+#PBS -j oe
+
+# Pokreni iz korijena repozitorija:  qsub scripts/supek/smoke_test.pbs
+cd "$PBS_O_WORKDIR"
+
+export WORK=/lustre/scratch/mperkovi2
+export HF_HOME=$WORK/hf_cache
+export HF_HUB_OFFLINE=1            # računski čvorovi koriste samo već skinute modele
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
+
+for M in Qwen/Qwen3.5-9B google/gemma-4-12B-it utter-project/EuroLLM-9B-Instruct-2512; do
+  echo "===== $M ====="
+  apptainer exec --nv -B /lustre "$SIF" python3 scripts/supek/smoke_test.py --model "$M"
+done

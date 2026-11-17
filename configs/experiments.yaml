@@ -1,0 +1,22 @@
+seed: 42
+
+scenarios: [S0_full, S1_incomplete, S2_contradictory, S3_outdated, S4_misleading, S5_distractors]
+
+splits:
+  group_by: [base_question_id, law_id]   # sve varijante pitanja i isti zakon u istoj podjeli
+  train: 0.6
+  validation: 0.2
+  test: 0.2
+
+baselines: [B0_no_retrieval, B1_dense, B2_hybrid, B3_rerank, A1_prompt_abstain,
+            A2_sufficient_context, A3_nli_verifier, A4_uncertainty, A5_loo]
+
+decision:
+  classifier: logistic_regression
+  calibration: isotonic
+  target_coverage: 0.80                # unaprijed zadano, ne mijenjati nakon testa
+
+statistics:
+  bootstrap_samples: 10000
+  bootstrap_group: base_question_id
+  multiple_comparison: holm

@@ -1,0 +1,24 @@
+# Generatori: tri obitelji iste veličine, svaki stane na jedan A100 40 GB u bf16.
+# Konačan izbor glavnog modela nakon pilota na hrvatskom.
+generators:
+  qwen:
+    hf_id: Qwen/Qwen3.5-9B
+    chat_template_kwargs: {enable_thinking: false}
+  gemma:
+    hf_id: google/gemma-4-12B-it
+    chat_template_kwargs: {enable_thinking: false}
+  eurollm:
+    hf_id: utter-project/EuroLLM-9B-Instruct-2512
+    chat_template_kwargs: {}
+
+serving:
+  vllm_image: vllm-0.32.0-cu129.sif   # Supek driver 565 -> CUDA 12.x, ne CUDA 13
+  dtype: bfloat16
+  max_model_len: 8192
+  gpu_memory_utilization: 0.90
+  enable_prefix_caching: true          # Shapley podskupovi dijele prefiks
+
+sampling:
+  temperature: 0.0
+  max_tokens: 256
+  seed: 42

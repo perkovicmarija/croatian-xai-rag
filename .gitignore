@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Veliki i ponovljivi podaci (anotacije se NE ignoriraju)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Rezultati eksperimenata i cache LLM poziva
+results/*
+!results/.gitkeep
+cache/
+
+# Supek: kontejneri, modeli, logovi poslova
+*.sif
+hf_cache/
+*.o[0-9][0-9][0-9][0-9]*
+*.e[0-9][0-9][0-9][0-9]*
+
+# Tajne
+.env
+hf_token*
