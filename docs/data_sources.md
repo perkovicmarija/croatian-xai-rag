@@ -149,6 +149,27 @@ deadline chain (original deadline → 31 May 2025 → 30 Jun 2025), UzP chapter 
 between versions (cited chapter numbers in answers must be mapped to the valid version), and
 EUR amounts throughout.
 
+## 1c. External legal acts in the corpus (`data/raw/legal/`)
+
+Decision of 17 Nov 2026 (`docs/decisions.md`): of all acts the answers cite
+(`docs/qa_document_dependencies.md`), only six enter the corpus, every version in force between
+01.04.2022 and 30.06.2025; all others stay labelled in `external_refs`.
+
+| Act | Source | Files |
+| --- | --- | --- |
+| EU 651/2014 (GBER) | EUR-Lex, Croatian consolidated texts | 02014R0651-20210801, -20230525, -20230701 + HR corrigendum C5 (R(16), 17.05.2023) |
+| EU 1407/2013 (de minimis) | EUR-Lex | 02013R1407-20200727, -20231025 (expired 31.12.2023) |
+| EU 2023/2831 (de minimis) | EUR-Lex | 32023R2831 (original act; never amended) |
+| Zakon o gradnji | Narodne novine | NN 153/13, 20/17, 39/19, 125/19, 145/24 |
+| Pravilnik o jednostavnim i drugim građevinama i radovima | Narodne novine | NN 112/17, 34/18, 36/19, 98/19, 31/20, 74/22, 155/23 |
+| Pravilnik o sustavu za praćenje, mjerenje i verifikaciju ušteda energije | Narodne novine | NN 98/21, 30/22, 96/23 |
+| Pravilnik o energetskom pregledu za velika poduzeća | Narodne novine | NN 123/15, 5/20, 97/21 |
+
+Every Croatian act (base text or amendment) is a separate document with its entry-into-force
+date as `valid_from`; amendments are not merged into consolidated versions before the pilot.
+Download and manifest: `scripts/data/download_legal.py` (one request at a time, 6 s pause).
+Natural version conflicts between the two Tranzicija calls: `docs/call_timelines.md`.
+
 ## 2. Second: Tax Administration opinions (Porezna uprava, Mišljenja SU)
 
 - porezna-uprava.gov.hr → Regulativa → Mišljenja SU: **2,734 opinions** (as of 12 Nov 2026), each
