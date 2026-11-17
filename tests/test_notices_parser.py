@@ -86,9 +86,9 @@ def test_real_notices():
     assert "27. rujna 2022" in closing.text  # docs/data_sources.md, natural example 1
 
 
-def test_source_url_is_null_with_todo_until_provided():
+def test_source_url_points_to_the_call_page():
     res = parse_notices_text(SAMPLE)
     for n in res.notices:
-        assert n.source_url is None
-        assert n.source_url_note.startswith("TODO: add the link")
-    assert res.call_page["source_url"] is None
+        assert n.source_url == "https://fondovieu.gov.hr/pozivi/2"
+        assert n.source_url_note is None
+    assert res.call_page["source_url"] == "https://fondovieu.gov.hr/pozivi/2"

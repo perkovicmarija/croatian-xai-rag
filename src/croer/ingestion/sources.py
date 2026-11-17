@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-# Link to the call page on fondovieu.gov.hr; not known yet (Marija will send it).
-NPOO_KI_SOURCE_URL: str | None = None
+# Call page on fondovieu.gov.hr (from the footer of the page saved on 2026-11-17).
+NPOO_KI_SOURCE_URL: str | None = "https://fondovieu.gov.hr/pozivi/2"
 NPOO_KI_SOURCE_URL_NOTE: str | None = (
     "TODO: add the link to the call page on fondovieu.gov.hr"
     if NPOO_KI_SOURCE_URL is None
