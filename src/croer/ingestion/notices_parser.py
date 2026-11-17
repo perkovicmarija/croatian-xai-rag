@@ -1,4 +1,16 @@
-"""Parser for notices.txt: text copied by hand from the call's web page.
+"""Parsers for call-page notices: notices.txt (copied by hand) and the call page saved as PDF.
+
+Two input formats:
+* ``notices.txt`` (KI, 12 Nov 2026): text copied by hand, described below;
+* ``poziv_stranica.pdf`` (every call, 17 Nov 2026): the call page saved from the browser as PDF
+  (``parse_call_page_pdf``). The same structure, but markers are upper case ("SADRŽAJ:",
+  "POSLJEDNJE AŽURIRANJE:", "PRILOZI:"), titles wrap over several lines, and every printed page
+  has a header/footer (print date, page title, URL, "n/m") that is removed first.
+
+Every notice becomes its own corpus document (``doc_type = "notice"``, ``split = "corpus"``)
+with its publication date as ``valid_from``.
+
+Format of notices.txt:
 
 The file has two parts:
 1. the call page itself (status, deadlines, amounts, summary) up to the line "Obavijesti";
@@ -20,7 +32,8 @@ its publication date is the "Datum objave" line. It goes into the corpus: it sti
 shows the outdated deadline "30.06.23", which makes it a test case for outdatedness.
 
 Usage:
-    python -m croer.ingestion.notices_parser [--txt PATH] [--out-dir DIR]
+    python -m croer.ingestion.notices_parser --call npoo_tranzicija_2024   # call page PDF
+    python -m croer.ingestion.notices_parser [--txt PATH] [--out-dir DIR]  # notices.txt (KI)
 """
 
 from __future__ import annotations
@@ -35,6 +48,8 @@ from pathlib import Path
 from typing import Any
 
 from croer.ingestion.sources import (
+    CALL_PAGE_PDF_RETRIEVED_AT,
+    CALLS,
     NPOO_KI_RETRIEVED_AT,
     NPOO_KI_SOURCE_URL,
     NPOO_KI_SOURCE_URL_NOTE,
@@ -56,11 +71,31 @@ MONTHS = {
     "siječnja": 1, "veljače": 2, "ožujka": 3, "travnja": 4, "svibnja": 5, "lipnja": 6,
     "srpnja": 7, "kolovoza": 8, "rujna": 9, "listopada": 10, "studenoga": 11,
     "studenog": 11, "prosinca": 12,
+    # nominative forms, used in some titles ("14. ožujak 2025.")
+    "siječanj": 1, "veljača": 2, "ožujak": 3, "travanj": 4, "svibanj": 5, "lipanj": 6,
+    "srpanj": 7, "kolovoz": 8, "rujan": 9, "listopad": 10, "studeni": 11, "prosinac": 12,
 }  # fmt: skip
 TITLE_DATE_RE = re.compile(
     r"\((\d{1,2})\.\s*(" + "|".join(MONTHS) + r"),?\s*(\d{4})\.?(?:\s*godine\.?)?\)",
     re.IGNORECASE,
 )
+# "OBAVIJEST 12.6.2024. - ..." (numeric date right after the word OBAVIJEST)
+TITLE_NUMERIC_DATE_RE = re.compile(r"^OBAVIJEST\s+(\d{1,2})\.(\d{1,2})\.(\d{4})\.?", re.IGNORECASE)
+
+# Call page PDF (browser print): upper-case markers and print header/footer lines.
+PDF_CONTENT = "SADRŽAJ:"
+PDF_ATTACHMENTS = "PRILOZI:"
+PDF_UPDATED_RE = re.compile(
+    r"^POSLJEDNJE AŽURIRANJE:\s*(\d{2}\.\d{2}\.\d{2}),\s*(\d{2}:\d{2})\s*$", re.IGNORECASE
+)
+PRINT_NOISE_RES = [
+    re.compile(r"^\d{1,2}\. \d{1,2}\. \d{4}\. \d{1,2}:\d{2}$"),  # print timestamp
+    re.compile(r"^Detalji poziva "),  # page title in the print header
+    re.compile(r"^https://fondovieu\.gov\.hr/pozivi/\d+$"),  # page URL in the footer
+    re.compile(r"^\d+/\d+$"),  # page counter "3/8"
+]
+PRIVATE_USE_RE = re.compile("[\ue000-\uf8ff]")  # web-font icon glyphs from the page
+ATTACHMENT_EXT_RE = re.compile(r"\.(pdf|docx?|xlsx?|zip|pptx?)$", re.IGNORECASE)
 
 
 @dataclass
@@ -75,17 +110,23 @@ class Notice:
     valid_to: str | None
     text: str
     attachments: list[str] = field(default_factory=list)
-    line_start: int = 0  # 1-based line of the title in notices.txt
+    line_start: int = 0  # 1-based line of the title in the (cleaned) input
     source_url: str | None = NPOO_KI_SOURCE_URL
     source_url_note: str | None = NPOO_KI_SOURCE_URL_NOTE
     retrieved_at: str = NPOO_KI_RETRIEVED_AT
+    call_code: str | None = CALLS["npoo_ki"]["call_code"]
+    version_id: str = "original"  # a notice is never amended; a new notice is a new document
+    split: str = "corpus"
 
 
 def title_date(title: str) -> date | None:
     m = TITLE_DATE_RE.search(title)
-    if not m:
-        return None
-    return date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1)))
+    if m:
+        return date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1)))
+    m = TITLE_NUMERIC_DATE_RE.search(title)
+    if m:
+        return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    return None
 
 
 def _updated(line: str) -> datetime | None:
@@ -219,6 +260,154 @@ def parse_notices(path: Path = DEFAULT_TXT) -> NoticesResult:
     return parse_notices_text(path.read_text(encoding="utf-8"))
 
 
+# --------------------------------------------------------------------------- call page PDF
+
+
+def clean_print_lines(lines: list[str]) -> list[str]:
+    """Drop the browser print header/footer lines; normalise non-breaking spaces."""
+    out = []
+    for ln in lines:
+        ln = PRIVATE_USE_RE.sub("", ln.replace("\xa0", " ")).rstrip()
+        if any(r.match(ln.strip()) for r in PRINT_NOISE_RES):
+            continue
+        out.append(ln)
+    return out
+
+
+def _paragraphs(lines: list[str]) -> str:
+    """Re-join visually wrapped lines; blank lines separate paragraphs."""
+    paras: list[list[str]] = [[]]
+    for ln in lines:
+        if ln.strip():
+            paras[-1].append(ln.strip())
+        elif paras[-1]:
+            paras.append([])
+    return "\n\n".join(" ".join(p).strip() for p in paras if p)
+
+
+def _split_attachments(lines: list[str]) -> tuple[list[str], list[str]]:
+    """Lines after "PRILOZI:" -> (attachment names, rest). A name may wrap; it ends in an extension."""
+    attachments: list[str] = []
+    pending: list[str] = []
+    consumed = 0
+    for k, ln in enumerate(lines):
+        if not ln.strip():
+            continue
+        pending.append(ln.strip())
+        if ATTACHMENT_EXT_RE.search(ln.strip()):
+            attachments.append(" ".join(pending))
+            pending = []
+            consumed = k + 1
+        elif len(pending) > 3:  # not a wrapped file name: the next title has started
+            break
+    return attachments, lines[consumed:]
+
+
+def parse_call_page_lines(
+    lines: list[str],
+    call: str = "npoo_ki",
+    retrieved_at: str = CALL_PAGE_PDF_RETRIEVED_AT,
+) -> NoticesResult:
+    """Parse the (already extracted) text lines of a call page saved as PDF."""
+    info = CALLS[call]
+    lines = clean_print_lines(lines)
+    issues: list[dict[str, Any]] = []
+    try:
+        start = next(i for i, ln in enumerate(lines) if ln.strip() == SECTION_START)
+    except StopIteration:
+        return NoticesResult([], {}, [{"problem": "no_notices_section", "line": None}])
+
+    page_text = _paragraphs(lines[:start])
+    m = CALL_PUBLISHED_RE.search("\n".join(ln.strip() for ln in lines[:start]))
+    published = datetime.strptime(m.group(1), "%d.%m.%y").date().isoformat() if m else None
+    if published is None:
+        issues.append({"problem": "call_page_no_publication_date", "line": None})
+    call_page = {
+        "doc_id": f"{call}_call_page",
+        "doc_type": "call_page",
+        "call_code": info["call_code"],
+        "title": "Stranica poziva (sažetak, status, rokovi)",
+        "published": published,
+        "valid_from": published,
+        "valid_to": None,
+        "version_id": "snapshot",
+        "note": (
+            f"Snapshot of the call web page on {retrieved_at}; status and deadlines reflect the "
+            "state at retrieval (the deadline shown may be outdated)."
+        ),
+        "source_url": info["source_url"],
+        "source_url_note": None,
+        "retrieved_at": retrieved_at,
+        "split": "corpus",
+        "text": page_text,
+    }
+
+    content_idx = [i for i in range(start + 1, len(lines)) if lines[i].strip() == PDF_CONTENT]
+    notices: list[Notice] = []
+    cursor = start + 1  # first line that may belong to the next title
+    for n, ci in enumerate(content_idx):
+        next_ci = content_idx[n + 1] if n + 1 < len(content_idx) else len(lines)
+        ui = next(
+            (k for k in range(ci + 1, next_ci) if PDF_UPDATED_RE.match(lines[k].strip())), None
+        )
+        title_lines = [ln.strip() for ln in lines[cursor:ci] if ln.strip()]
+        title = " ".join(title_lines)
+        if not title:
+            issues.append({"problem": "empty_title", "line": ci + 1})
+        body_end = ui if ui is not None else next_ci
+        attachments: list[str] = []
+        cursor = body_end + 1
+        if ui is None:
+            issues.append({"problem": "missing_last_updated", "title": title, "line": ci + 1})
+        elif cursor < len(lines) and lines[cursor].strip() == PDF_ATTACHMENTS:
+            attachments, rest = _split_attachments(lines[cursor + 1 : next_ci])
+            cursor = next_ci - len(rest)
+        updated = None
+        if ui is not None:
+            um = PDF_UPDATED_RE.match(lines[ui].strip())
+            updated = datetime.strptime(f"{um.group(1)} {um.group(2)}", "%d.%m.%y %H:%M")
+        td = title_date(title)
+        if td and updated and updated.date() < td:
+            issues.append({"problem": "last_updated_before_title_date", "title": title})
+        pub = td or (updated.date() if updated else None)
+        if pub is None:
+            issues.append({"problem": "no_date", "title": title, "line": ci + 1})
+        notices.append(
+            Notice(
+                doc_id=f"{call}_notice_{pub:%Y%m%d}" if pub else f"{call}_notice_line{ci + 1}",
+                doc_type="notice",
+                title=title,
+                published=pub.isoformat() if pub else None,
+                published_source="title" if td else ("last_updated" if updated else None),
+                last_updated=updated.isoformat(timespec="minutes") if updated else None,
+                valid_from=pub.isoformat() if pub else None,
+                valid_to=None,
+                text=_paragraphs(lines[ci + 1 : body_end]),
+                attachments=attachments,
+                line_start=cursor,
+                source_url=info["source_url"],
+                source_url_note=None,
+                retrieved_at=retrieved_at,
+                call_code=info["call_code"],
+            )
+        )
+    # Lines after the last notice are the site footer; nothing to keep.
+    _dedupe_ids(notices)
+    return NoticesResult(notices, call_page, issues)
+
+
+def call_page_pdf_path(call: str) -> Path:
+    return RAW_DIR / call / "notices" / "poziv_stranica.pdf"
+
+
+def parse_call_page_pdf(call: str, path: Path | None = None) -> NoticesResult:
+    import pymupdf
+
+    with pymupdf.open(path or call_page_pdf_path(call)) as doc:
+        lines = [ln for page in doc for ln in page.get_text().splitlines()]
+    return parse_call_page_lines(lines, call)
+
+
 def write_jsonl(records: list[dict[str, Any]], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
@@ -243,11 +432,22 @@ def summary(res: NoticesResult) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Parse notices.txt into one document per notice.")
-    parser.add_argument("--txt", type=Path, default=DEFAULT_TXT)
-    parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--txt", type=Path, default=None, help="hand-copied notices.txt")
+    parser.add_argument(
+        "--call",
+        choices=sorted(CALLS),
+        default=None,
+        help="parse data/raw/<call>/notices/poziv_stranica.pdf",
+    )
+    parser.add_argument("--out-dir", type=Path, default=None)
     args = parser.parse_args(argv)
 
-    res = parse_notices(args.txt)
+    if args.call:
+        res = parse_call_page_pdf(args.call)
+        args.out_dir = args.out_dir or PROCESSED_DIR / args.call
+    else:
+        res = parse_notices(args.txt or DEFAULT_TXT)
+        args.out_dir = args.out_dir or DEFAULT_OUT_DIR
     write_jsonl([asdict(n) for n in res.notices], args.out_dir / "notices.jsonl")
     write_jsonl([res.call_page], args.out_dir / "call_page.jsonl")
     write_jsonl(res.issues, args.out_dir / "notices_parse_issues.jsonl")
