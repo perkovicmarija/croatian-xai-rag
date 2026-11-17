@@ -146,5 +146,13 @@ paper text later becomes the skeleton of the thesis chapters.
   `thesis/notes/2026-11-17-external-acts.md`.
 - Tests on the login node: `PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python -m pytest -q`
   (dev venv, CPU only; see `docs/supek.md`).
+- Azure (17 Nov): `rg-croer`, Sweden Central; judge candidate `gpt-6-luna` 2026-09-22 (accepts
+  `temperature=0` and `logprobs` only with `reasoning_effort="none"`), Document Intelligence.
+  Every call through `croer.azure` (cache, retry, usage log). **Compute nodes have no internet**:
+  Azure calls run on the login node with the container's Python (the dev venv has no SSL).
+  Notes: `thesis/notes/2026-11-17-azure-setup.md`.
+- PDF parsing comparison on 4 hard table pages (PyMuPDF, Docling, Azure DI) done; **parser choice
+  pending Marija's decision** (`thesis/notes/2026-11-17-parsing-comparison.md`). Forms (docx/xlsx)
+  are read directly: `croer.ingestion.forms_parser`.
 - Next: the pilot: 30 NPOO questions × 6 scenarios, by 6 Dec 2026. The pilot decides whether a
   workshop paper is submitted (see `docs/decisions.md`).
