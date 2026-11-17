@@ -11,6 +11,13 @@ data/raw/*
 data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+# Exception: notices.txt is small text Marija copied by hand from the call page.
+# PDFs stay out of git; their checksums are in data/raw_manifest.tsv.
+!data/raw/npoo_ki/
+data/raw/npoo_ki/*
+!data/raw/npoo_ki/notices/
+data/raw/npoo_ki/notices/*
+!data/raw/npoo_ki/notices/notices.txt
 
 # Experiment results and LLM call cache
 results/*
