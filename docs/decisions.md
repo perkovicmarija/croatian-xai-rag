@@ -4,8 +4,10 @@
 
 | Date | Decision | Reason |
 | --- | --- | --- |
-| 16 Nov 2026 | Main domain: Croatian legislation from Narodne novine; a second domain only in the journal paper, to test generalisation | Real older versions of articles give outdated evidence that competing benchmarks lack |
-| 16 Nov 2026 | Position the work as a benchmark + controlled hypothesis test, not as a "new method" | Sufficient Context, HALT-RAG and GASP already do similar things in English |
+| 16 Nov 2026 | ~~Main domain: Croatian legislation from Narodne novine with hand-made questions~~ (superseded 17 Nov) | Supervisor's plan |
+| 17 Nov 2026 | **Primary dataset: official Q&A of the NPOO call "Komercijalizacija inovacija"** (about 320 questions, 319 already parsed); **second dataset: Tax Administration opinions** over tax laws from Narodne novine (later phase) | Supervisor: any data is fine, but questions must be official, not hand-made. Natural outdated/contradictory/insufficient cases with official answers; parsing already done |
+| 17 Nov 2026 | Merge the old repository `croatian-rag-reliability` into `croatian-xai-rag`; the old one stays as an archive | One repository with Supek setup, plan and the existing parsers |
+| 16 Nov 2026 | Position the work as a benchmark + controlled hypothesis test, not as a "new method" | Sufficient Context, HALT-RAG and GASP already do similar things in English; the closest Croatian work (Dokić et al. 2026) lacks outdated/unanswerable cases and attribution |
 | 16 Nov 2026 | Vector store: FAISS `IndexFlatIP` (exact search) | Supervisor left LLM and vector DB choice open; exact search is deterministic |
 | 16 Nov 2026 | At least 2–3 LLMs from different families, not one | Conclusions must hold across models; biggest effect on acceptance |
 | 17 Nov 2026 | Models: Qwen3.5-9B, Gemma 4 12B-it, EuroLLM-9B-Instruct-2512 (replacing Qwen3-14B / Gemma 3 / EuroLLM-9B) | Newer generations; all three fit one A100 40 GB in bf16; same-size comparison |
@@ -29,8 +31,8 @@
    edit is false. Measure it as "sensitivity to a poisoned source", or merge it with S2?
 3. **Journal and costs**: which journal; who pays the APC (MDPI Information about CHF 1,600),
    registration and travel to Athens.
-4. **Public release of the benchmark** (Hugging Face, CC BY 4.0): may the legislation texts be
-   republished?
+4. **Public release of the benchmark** (Hugging Face): may the official NPOO Q&A and call documents
+   (and later the tax opinions) be republished, or only IDs + scripts?
 5. **Second annotator** for 20–25% of questions (Cohen's kappa): who?
 6. **Winter term** (submission 12 Feb 2027) or summer term (25 Jun 2027)?
 7. May the project folder `/lustre/group/NR-2026-10-022` be used for permanent storage?

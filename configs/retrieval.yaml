@@ -1,7 +1,8 @@
-# The evidence unit is an article paragraph (stavak), not a fixed number of tokens.
+# Structure-aware segmentation, not a fixed number of tokens:
+# UzP/annexes by section and paragraph, notices as dated documents, laws by article and paragraph.
 chunking:
-  unit: paragraph
-  keep_article_header: true
+  unit: structural_paragraph
+  keep_section_header: true
 
 dense:
   embedder: BAAI/bge-m3

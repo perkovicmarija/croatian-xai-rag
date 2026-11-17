@@ -3,7 +3,7 @@ seed: 42
 scenarios: [S0_full, S1_incomplete, S2_contradictory, S3_outdated, S4_misleading, S5_distractors]
 
 splits:
-  group_by: [base_question_id, law_id]   # all variants of a question and the same law stay together
+  group_by: [topic_id]                   # NPOO: 286 topics; duplicates stay together (tax data: + law_id)
   train: 0.6
   validation: 0.2
   test: 0.2

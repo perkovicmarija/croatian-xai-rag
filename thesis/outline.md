@@ -6,9 +6,9 @@ where that comes from. Language and template: to be confirmed with the superviso
 | # | Chapter | Content | Needs (source) | Status |
 | --- | --- | --- | --- | --- |
 | — | Abstract (EN + HR), keywords | Problem, CroER-Bench, XES-RAG, main numbers | Final results | not started |
-| 1 | Introduction | Why RAG reliability matters for Croatian legislation; RQ1–RQ4; contributions C1–C3; thesis structure | `docs/plan.md` §1, §4 | not started |
+| 1 | Introduction | Why RAG reliability matters for official guidance (EU funding calls, tax rules) where commercial tools claim reliability nobody measures; RQ1–RQ4; contributions C1–C3; thesis structure | `docs/plan.md` §1, §4 | not started |
 | 2 | Background and related work | RAG; sufficiency and abstention; knowledge conflicts and temporal RAG; attribution and XAI (LOO, Shapley, ContextCite); RAG for less-resourced languages and Croatian NLP | `docs/plan.md` §2, references | not started |
-| 3 | Data: CroER-Bench | Narodne novine, ELI, choice of laws, versions; segmentation; question types; annotation protocol and kappa; scenarios S0–S5; artefact test; splits; statistics (Table 1) | `thesis/notes/` from data and annotation steps | not started |
+| 3 | Data: CroER-Bench | NPOO call Q&A (official questions and answers), corpus documents and versions, notices; natural cases (amended and contradicting answers); segmentation; question types; evidence and key-fact annotation, kappa; scenarios S0–S5 (natural vs synthetic); artefact test; topic-based splits; statistics (Table 1); later the tax-opinion dataset | `docs/data_sources.md`, `thesis/notes/` | not started |
 | 4 | Method | RAG baselines B0–B3; abstention baselines A1–A5; XES-RAG: signals s, c, t, a, u; Shapley/LOO definitions incl. f(∅); decision classifier and calibration; architecture figure (Figure 1) | `docs/plan.md` §6–7, code | not started |
 | 5 | Experimental setup | Models, serving (vLLM on Supek), retrieval settings, metrics, statistical tests, compute budget | `configs/`, `docs/supek.md` | not started |
 | 6 | Results | Retrieval and RAG comparison (Table 2); results per scenario (Table 3); ablation M1–M6 (Table 4); XAI faithfulness and stability (Table 5); risk–coverage curves (Figure 2); attribution examples (Figure 3); counterfactual effects (Figure 4) | `results/`, `thesis/figures/` | not started |

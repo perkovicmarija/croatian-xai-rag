@@ -1,7 +1,7 @@
 # croatian-xai-rag
 
 Master's thesis project: reliability and explainability of retrieval-augmented generation (RAG)
-over Croatian legislation. Contributions: CroER-Bench (evaluation set), XES-RAG (abstention
+over official Croatian guidance (EU funding call Q&A, tax opinions). Contributions: CroER-Bench (evaluation set), XES-RAG (abstention
 decision with evidence attribution), and an experimental analysis.
 
 Start with `CLAUDE.md` and `docs/plan.md`.

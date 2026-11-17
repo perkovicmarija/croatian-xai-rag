@@ -1,7 +1,7 @@
 [project]
 name = "croatian-xai-rag"
 version = "0.1.0"
-description = "CroER-Bench and XES-RAG: reliability and explainability of RAG over Croatian legislation"
+description = "CroER-Bench and XES-RAG: reliability and explainability of RAG over official Croatian guidance"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [

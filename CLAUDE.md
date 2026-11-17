@@ -12,9 +12,14 @@ Croatian companies could use. The supervisor left the choice of LLM and vector d
 choices are made to maximise the chance of publication.
 
 Three contributions:
-- **C1 CroER-Bench**: human-verified Croatian questions over versioned legislation from Narodne
-  novine (the official gazette), with evidence scenarios S0–S5 (full, incomplete, contradictory,
-  outdated, misleading, distractors).
+- **C1 CroER-Bench**: **official** Croatian questions with **official answers**, primarily the Q&A
+  of the NPOO call "Komercijalizacija inovacija" (about 320 questions), later Tax Administration
+  opinions over tax laws from Narodne novine. Outdated, contradictory and insufficient cases occur
+  naturally; controlled evidence scenarios S0–S5 (full, incomplete, contradictory, outdated,
+  misleading, distractors) are built automatically from these questions.
+
+  The supervisor does not mind which data is used, but questions must be official, not written by
+  hand. This replaces the legislation-with-hand-made-questions domain of `docs/mentor_plan_hr.md`.
 - **C2 XES-RAG**: an answer/abstain decision from features z = [r, s, c, t, a, u]
   (relevance, sufficiency, contradiction, temporal validity, attribution, uncertainty).
 - **C3 analysis**: does document attribution (LOO, Shapley) add anything beyond sufficiency, NLI and
@@ -25,6 +30,9 @@ Three contributions:
 | File | Contents |
 | --- | --- |
 | `docs/plan.md` | shared plan: strategy, related work, venues, RQs, data, implementation, baselines, evaluation, schedule, risks |
+| `docs/data_sources.md` | NPOO and Tax Administration data: what exists, what is parsed, natural examples, **data rules** |
+| `docs/literature_review.md` | literature review of about 30 papers (only cite numbers from here or from the paper itself) |
+| `docs/merge_old_repo.md` | one-off task: merge the old repository `croatian-rag-reliability` into this one |
 | `docs/mentor_plan_hr.md` | the supervisor's original detailed plan (Croatian); `plan.md` extends it, it does not replace it |
 | `docs/thesis_task.md` | official thesis task (English translation + Croatian original) and deadlines |
 | `docs/decisions.md` | decision log and open questions for the supervisor |
@@ -62,9 +70,17 @@ Three contributions:
 7. **Annotations (`data/annotations/`) are the most valuable part of the project.** Never overwrite
    them without asking; they always go into git.
 8. Synthetic edits (S2, S4) are always labelled as synthetic and never presented as official text.
-9. The data source is Narodne novine (ELI URIs, API), not zakon.hr.
-10. Determinism: seed 42, temperature 0. Model version and git hash go into every result.
-11. Everything in the repository is in English (code, comments, docs, commits). Exceptions: Croatian
+   Natural and synthetic cases are reported separately.
+9. **Data rules** (details in `docs/data_sources.md`): official Q&A answers never enter the corpus
+   (except the labelled `conflict_injection` subset; a test checks this); **never scrape
+   fondovieu.gov.hr** (its terms forbid automated use; Marija downloads manually); check
+   porezna-uprava.gov.hr terms before any automated download; laws come from Narodne novine
+   (ELI/API), not zakon.hr; `data/raw/` is never modified; every document needs version metadata.
+10. **Never invent citations, numbers or results.** If a claim has no source, write
+    `[CITATION NEEDED]`. Numbers from literature come only from `docs/literature_review.md` or the
+    paper itself.
+11. Determinism: seed 42, temperature 0. Model version and git hash go into every result.
+12. Everything in the repository is in English (code, comments, docs, commits). Exceptions: Croatian
     prompts and data, and original source documents. Marija chats in Croatian; reply in the language
     she writes in. She works on Windows (PowerShell) locally; the VS Code Remote-SSH terminal is on
     Supek. Give shell commands one at a time, because pasting several lines at once has broken before.
@@ -91,13 +107,17 @@ paper text later becomes the skeleton of the thesis chapters.
 - Configs in `configs/*.yaml` (models, retrieval, experiments).
 - Results in JSONL. Each record holds: config, model, `question_id`, scenario, document IDs,
   retrieved passages, answer, abstain decision, XAI values, metrics, runtime and git hash.
-- The evidence unit is a paragraph (stavak) of an article, with metadata `law_id`, `article`,
-  `paragraph`, `nn_issue`, `effective_from`, `effective_to`, `version_id`.
+- Segmentation is structure-aware: UzP and annexes by section and paragraph, notices as separate
+  dated documents, laws by article and paragraph. Every passage carries `doc_id`, `version_id`,
+  `valid_from`, `valid_to`, `source_url` and its location (page/article, paragraph).
+- Every question carries `as_of_date` (the official answer date) and a `topic_id`; splits are made
+  by topic.
 
 ## Status (17 Nov 2026)
 
 - Environment is set up (Supek, container, models, repository, VS Code Remote-SSH, Claude Code).
 - Smoke test `scripts/supek/smoke_test.pbs` submitted (job 1879966); output in `smoke_test.o*`
   and `results/smoke/`.
-- Next: the pilot, with 5–6 laws and 30 questions × 6 scenarios, by 6 Dec 2026. The pilot decides
-  whether a workshop paper is submitted (see `docs/decisions.md`).
+- Next: (1) merge the old repository (`docs/merge_old_repo.md`); (2) the pilot: 30 NPOO
+  questions × 6 scenarios, by 6 Dec 2026. The pilot decides whether a workshop paper is submitted
+  (see `docs/decisions.md`).
