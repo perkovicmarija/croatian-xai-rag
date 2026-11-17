@@ -53,7 +53,8 @@ export WORK=/lustre/scratch/mperkovi2
 export HF_HOME=$WORK/hf_cache
 export HF_HUB_OFFLINE=1
 SIF=$WORK/containers/vllm-0.32.0-cu129.sif
-apptainer exec --nv -B /lustre "$SIF" python3 ...
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"     # required, see "torchcodec" below
+apptainer exec --nv -B /lustre --env PYTHONPATH="$SHIMS" "$SIF" python3 ...
 ```
 
 For a larger model (e.g. Qwen3.5-27B or Gemma 4 31B in bf16) request `ngpus=2` and set
@@ -92,6 +93,22 @@ Do not run `uv lock` with this uv (0.13.9): it rewrites `uv.lock` to a newer loc
 than the laptop uses. Update the lock on the laptop.
 
 ## Known pitfalls
+
+- **torchcodec crashes `import vllm` (fixed 17 Nov 2026 with a shim).** The image
+  `vllm-0.32.0-cu129.sif` has torch `2.13.0+cu129` (CUDA 12.9), but torchcodec 0.17.0 inside it
+  is a CUDA 13 build: `libtorchcodec_image.so` links `libnvrtc.so.13` and `libcudart.so.13`,
+  which driver 565 (CUDA 12.7) cannot provide. Loading it raises `OSError: libnvrtc.so.13: cannot
+  open shared object file`. vLLM 0.32.0 guards its torchcodec imports
+  (`vllm/multimodal/media/audio.py`, `multimodal/video_decoders/torchcodec.py`,
+  `utils/import_utils.py`) only against `ImportError`/`RuntimeError`, so even
+  `from vllm import LLM` crashed (smoke test job 1879966, all three models, before any model was
+  loaded). Fix: `scripts/supek/shims/torchcodec/__init__.py` raises `ImportError`, and every
+  PBS script passes `--env PYTHONPATH=$PBS_O_WORKDIR/scripts/supek/shims` to `apptainer exec`.
+  Text generation is unaffected; only audio/video input in vLLM becomes unavailable. The container itself is
+  not modified. Quick check on the login node (import only, no GPU):
+  `apptainer exec -B /lustre --env PYTHONPATH=$PWD/scripts/supek/shims $SIF python3 -c "from vllm import LLM, SamplingParams"`.
+  If another CUDA 13 library fails to load later, stop and investigate rather than adding more
+  shims.
 
 - Pasting several lines into the terminal at once can merge two commands into one line. Paste one
   command at a time.
