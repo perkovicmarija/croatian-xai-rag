@@ -95,7 +95,9 @@ Notes:
 
 GBER amended by 2023/1315 (01.07.2023); Pravilnik o praćenju ušteda NN 96/23 (31.08.2023);
 Pravilnik o jednostavnim građevinama NN 155/23 (30.12.2023); de minimis 1407/2013 → 2023/2831
-(01.01.2024). Also found: GBER corrigendum C5 (17.05.2023, Art. 17(4) on intangible assets) and
+(01.01.2024). Also found: GBER corrigendum C5 (17.05.2023, Art. 17(4) on intangible assets; a
+translation correction valid ab initio, labelled as change type `corrigendum`, not an amendment;
+affected Q&A in `2026-11-17-intangible-assets.md`) and
 Zakon o gradnji NN 145/24 (01.01.2025, during Tranzicija 2024). `docs/call_timelines.md`.
 
 ## Tests
