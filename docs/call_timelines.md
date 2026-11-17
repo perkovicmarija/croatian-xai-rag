@@ -95,9 +95,12 @@ correct answer in the two calls: **natural version conflicts**. Texts and dates:
 
 Also found while downloading (not in the list above; candidates to check):
 
-- **17.05.2023, GBER corrigendum C5** (32014R0651R(16), HR version): Art. 17(4) read "Nematerijalna
-  imovina mora ispunjavati **jedan od** sljedećih uvjeta", corrected to "**sve** sljedeće uvjete".
-  The consolidated text valid until 24.05.2023 has the old wording; the corrigendum corrects the
-  text from the start.
+- **17.05.2023, GBER corrigendum C5** (32014R0651R(16), HR version) — **change type `corrigendum`,
+  not an amendment**: a correction of the Croatian translation, legally valid from the start
+  (ab initio). Art. 17(4) read "Nematerijalna imovina mora ispunjavati **jedan od** sljedećih
+  uvjeta", corrected to "**sve** sljedeće uvjete". The consolidated text published for
+  01.08.2021–24.05.2023 has the old wording. Labelled separately from amendments: before
+  17.05.2023 the published Croatian text and the legally valid rule differed. Affected Q&A:
+  KI 4.1 and 2.35 (see `thesis/notes/2026-11-17-intangible-assets.md`).
 - **01.01.2025, Zakon o gradnji NN 145/2024**: a change *during* Tranzicija 2024 (answers from
   12.06.2024 to 18.06.2025), plus provisions of NN 125/2019 that only took effect on 01.01.2025.

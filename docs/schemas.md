@@ -95,7 +95,17 @@ A passage inherits all document metadata and adds its location:
  "label": "sufficient|insufficient|unresolved_contradiction", "expected_behavior": "answer|abstain|partial|flag_conflict|answer_latest_version"}
 ```
 
-Each scenario gets its own label; it is not inferred from the scenario name. All scenarios of a
+Each scenario gets its own label; it is not inferred from the scenario name.
+
+Natural S3/S2 cases carry a `change_type`, kept separate:
+
+- `amendment` — a new version of a document or act, valid from its entry-into-force date
+  (call amendments, notices, NN amending acts, EU amending regulations);
+- `corrigendum` — a correction of a published text that is legally valid from the start
+  (ab initio), e.g. GBER corrigendum C5 (17.05.2023, Croatian translation of Art. 17(4)): the
+  text published before the corrigendum differs from the legally valid rule;
+- `withdrawn_answer` / `amended_answer` — official Q&A answers withdrawn or changed by an
+  addendum. All scenarios of a
 question inherit the question's split.
 
 ## 5. Parser outputs (`data/processed/<call>/`, not in git)

@@ -157,7 +157,7 @@ Decision of 17 Nov 2026 (`docs/decisions.md`): of all acts the answers cite
 
 | Act | Source | Files |
 | --- | --- | --- |
-| EU 651/2014 (GBER) | EUR-Lex, Croatian consolidated texts | 02014R0651-20210801, -20230525, -20230701 + HR corrigendum C5 (R(16), 17.05.2023) |
+| EU 651/2014 (GBER) | EUR-Lex, Croatian consolidated texts | 02014R0651-20210801, -20230525, -20230701 + HR corrigendum C5 (R(16), 17.05.2023; change type `corrigendum`, valid ab initio) |
 | EU 1407/2013 (de minimis) | EUR-Lex | 02013R1407-20200727, -20231025 (expired 31.12.2023) |
 | EU 2023/2831 (de minimis) | EUR-Lex | 32023R2831 (original act; never amended) |
 | Zakon o gradnji | Narodne novine | NN 153/13, 20/17, 39/19, 125/19, 145/24 |
