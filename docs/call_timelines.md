@@ -77,3 +77,27 @@ Allocation EUR 145,000,000. Grants range from EUR 70,000 to EUR 4,645,200.
 - The page offers only the corrected 1st amendment (24.07.2024). The uncorrected version of 15.07.2024 is not available.
 - Expected documents on the page: Obrasci 30 (10 × 2nd amendment, 9 × 1st amendment + corrected Obrazac 3,
   10 × original), Prilozi 18, UzP 4, contracts info 1, and the Q&A PDF.
+
+## External legal acts: changes between Tranzicija 2022 and Tranzicija 2024
+
+Added 17 Nov 2026 (`docs/decisions.md`). The Tranzicija 2022 Q&A was answered between 04.07.2022
+and 12.12.2022, the Tranzicija 2024 Q&A between 12.06.2024 and 18.06.2025. Four external acts
+that both calls' answers cite changed in between, so the same question can have a different
+correct answer in the two calls: **natural version conflicts**. Texts and dates:
+`data/raw/legal/`, `data/raw_manifest.tsv`.
+
+| In force | Change | Act | Version before (Tranzicija 2022) | Version after (Tranzicija 2024) |
+|---|---|---|---|---|
+| 01.07.2023 | Commission Regulation (EU) 2023/1315 amends GBER (also extends it to 31.12.2026) | EU 651/2014 (GBER) | consolidated 02014R0651-20210801 | consolidated 02014R0651-20230701 |
+| 31.08.2023 | NN 96/2023 amends the rulebook | Pravilnik o sustavu za praćenje, mjerenje i verifikaciju ušteda energije | NN 98/21 + 30/22 | NN 98/21 + 30/22 + 96/23 |
+| 30.12.2023 | NN 155/2023 amends the rulebook | Pravilnik o jednostavnim i drugim građevinama i radovima | NN 112/17 … 31/20 + 74/22 | … + 155/23 |
+| 01.01.2024 | de minimis regulation replaced | EU 1407/2013 → EU 2023/2831 | 1407/2013 (consolidated 02013R1407-20200727) | 2023/2831 |
+
+Also found while downloading (not in the list above; candidates to check):
+
+- **17.05.2023, GBER corrigendum C5** (32014R0651R(16), HR version): Art. 17(4) read "Nematerijalna
+  imovina mora ispunjavati **jedan od** sljedećih uvjeta", corrected to "**sve** sljedeće uvjete".
+  The consolidated text valid until 24.05.2023 has the old wording; the corrigendum corrects the
+  text from the start.
+- **01.01.2025, Zakon o gradnji NN 145/2024**: a change *during* Tranzicija 2024 (answers from
+  12.06.2024 to 18.06.2025), plus provisions of NN 125/2019 that only took effect on 01.01.2025.
