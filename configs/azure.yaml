@@ -1,0 +1,30 @@
+# Azure resources: resource group rg-croer, region Sweden Central (docs/decisions.md).
+# Secrets (endpoints, keys, deployment names) live only in .env (git-ignored, chmod 600);
+# this file names the environment variables and records model versions and prices.
+# Every call goes through croer.azure (disk cache, retry, token and cost log).
+
+cache_dir: cache/azure            # relative to the project root; not in git
+usage_log: cache/azure/usage.jsonl
+
+openai:
+  endpoint_env: AZURE_OPENAI_ENDPOINT
+  key_env: AZURE_OPENAI_KEY
+  # "v1" -> POST {endpoint}/openai/v1/chat/completions with model=<deployment>
+  api: v1
+  deployments:
+    judge:
+      deployment_env: AZURE_OPENAI_DEPLOYMENT_JUDGE
+      model: gpt-6-luna
+      model_version: "2026-09-22"
+      deployment_type: GlobalStandard
+      tpm: 100000
+      # USD per 1M tokens. Fill in from the Azure pricing page before reporting costs;
+      # while null, the usage log records tokens and cost_usd = null.
+      price_per_1m_tokens: {input: null, cached_input: null, output: null}
+
+document_intelligence:
+  endpoint_env: AZURE_DI_ENDPOINT
+  key_env: AZURE_DI_KEY
+  api_version: "2024-11-30"       # Document Intelligence v4.0 GA
+  # USD per 1000 pages; fill in from the Azure pricing page (null = not computed).
+  price_per_1000_pages: {prebuilt-layout: null}
