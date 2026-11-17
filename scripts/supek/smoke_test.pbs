@@ -11,10 +11,14 @@ export WORK=/lustre/scratch/mperkovi2
 export HF_HOME=$WORK/hf_cache
 export HF_HUB_OFFLINE=1            # compute nodes use already downloaded models only
 SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+# torchcodec in the image is a CUDA 13 build and crashes `import vllm` on our driver (565);
+# the shim makes it raise ImportError instead. Required in every PBS script (docs/supek.md).
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+[ -f "$SHIMS/torchcodec/__init__.py" ] || { echo "missing $SHIMS"; exit 1; }
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 
 for M in Qwen/Qwen3.5-9B google/gemma-4-12B-it utter-project/EuroLLM-9B-Instruct-2512; do
   echo "===== $M ====="
-  apptainer exec --nv -B /lustre "$SIF" python3 scripts/supek/smoke_test.py --model "$M"
+  apptainer exec --nv -B /lustre --env PYTHONPATH="$SHIMS" "$SIF" python3 scripts/supek/smoke_test.py --model "$M"
 done
