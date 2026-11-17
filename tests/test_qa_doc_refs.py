@@ -34,3 +34,37 @@ def test_uzp_by_abbreviation_glossary_or_chapter_title():
 def test_version_dependency_and_no_reference():
     assert keys("Navedeno je pojašnjeno u 2. izmjeni Poziva.") == {"izmjena"}
     assert keys("Relevantni su podaci za godinu n-1.") == {"none"}
+
+
+def test_annex_names_are_call_specific():
+    # Prilog 7 is the guarantee in KI but the savings calculation in Tranzicija 2022;
+    # in Tranzicija 2024 the savings calculation is Obrazac 7.
+    text = "Vidi Proračun ušteda."
+    assert "prilog_7" not in detect(text, call="npoo_ki")
+    assert "prilog_7" in detect(text, call="npoo_tranzicija_2022")
+    assert "obrazac_7" in detect(text, call="npoo_tranzicija_2024")
+    assert "obrazac_6" in detect("prema Investicijskoj studiji", call="npoo_tranzicija_2024")
+    assert keys("Obračun prema PMF metodi.") == {"prilog_6"}  # KI default
+
+
+def test_availability_comes_from_the_manifest():
+    from croer.data.manifest import ManifestEntry
+    from croer.ingestion.qa_doc_refs import available, dependency_counts
+
+    rows = [
+        ManifestEntry("npoo_ki/guidelines/UzP.pdf", 1, "a"),
+        ManifestEntry("npoo_ki/annexes/Prilog 3. Postupak dodjele.pdf", 1, "b"),
+        ManifestEntry("npoo_ki/notices/poziv_stranica.pdf", 1, "c"),
+        ManifestEntry("npoo_tranzicija_2024/annexes/Prilog 5_x.pdf", 1, "d"),
+    ]
+    have = available("npoo_ki", rows)
+    assert have == {"uzp", "prilog_3", "obavijest"}
+    refs = [
+        {"docs": {"prilog_3": ""}},  # in corpus
+        {"docs": {"prilog_5": ""}},  # missing call file
+        {"docs": {"uzp": "", "eu_uredba": ""}},  # external act
+        {"docs": {"none": ""}},
+    ]
+    d = dependency_counts(refs, "npoo_ki", have)
+    assert (d["missing_call_files"], d["external_legal_acts"], d["any_unavailable"]) == (1, 1, 2)
+    assert d["only_unavailable"] == 1
