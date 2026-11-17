@@ -89,6 +89,12 @@ Three contributions:
     prompts and data, and original source documents. Marija chats in Croatian; reply in the language
     she writes in. She works on Windows (PowerShell) locally; the VS Code Remote-SSH terminal is on
     Supek. Give shell commands one at a time, because pasting several lines at once has broken before.
+13. **Push after every commit (data safety).** Never end a task with commits that are not on
+    GitHub. If a job result is pending, push what is finished and add the result later in a new
+    commit.
+14. Every change in `data/annotations/` is committed and pushed immediately.
+15. At the end of every task check that `git status` is clean and that there are no commits ahead
+    of `origin/main` (`git status -sb` shows no `[ahead N]`).
 
 ## Writing the thesis in parallel
 
