@@ -5,7 +5,7 @@
 | Date | Decision | Reason |
 | --- | --- | --- |
 | 16 Nov 2026 | ~~Main domain: Croatian legislation from Narodne novine with hand-made questions~~ (superseded 17 Nov) | Supervisor's plan |
-| 17 Nov 2026 | **Primary dataset: official Q&A of the NPOO call "Komercijalizacija inovacija"** (about 320 questions, 319 already parsed); **second dataset: Tax Administration opinions** over tax laws from Narodne novine (later phase) | Supervisor: any data is fine, but questions must be official, not hand-made. Natural outdated/contradictory/insufficient cases with official answers; parsing already done |
+| 17 Nov 2026 | **Primary dataset: official Q&A of the NPOO call "Komercijalizacija inovacija"** (about 320 questions, 319 already parsed); **second dataset: Tax Administration opinions** over tax laws from Narodne novine (later phase) (second set superseded the same day, see below) | Supervisor: any data is fine, but questions must be official, not hand-made. Natural outdated/contradictory/insufficient cases with official answers; parsing already done |
 | 17 Nov 2026 | Merge the old repository `croatian-rag-reliability` into `croatian-xai-rag`; the old one stays as an archive | One repository with Supek setup, plan and the existing parsers |
 | 16 Nov 2026 | Position the work as a benchmark + controlled hypothesis test, not as a "new method" | Sufficient Context, HALT-RAG and GASP already do similar things in English; the closest Croatian work (Dokić et al. 2026) lacks outdated/unanswerable cases and attribution |
 | 16 Nov 2026 | Vector store: FAISS `IndexFlatIP` (exact search) | Supervisor left LLM and vector DB choice open; exact search is deterministic |
@@ -15,6 +15,8 @@
 | 17 Nov 2026 | Embedder BGE-M3 (main), multilingual-e5-large (comparison); reranker bge-reranker-v2-m3 only if it improves recall@5 in the pilot | Topić et al. 2026: cross-encoder weaker on specialised text |
 | 17 Nov 2026 | The supervisor chooses the journal | She is the corresponding author; the choice does not change the experiments |
 | 17 Nov 2026 | Repository content in English | Paper and code will be read internationally |
+| 17 Nov 2026 | **KI = pilot; Tranzicija 2022 + 2024 = second main set** (NPOO.C1.1.1.R4-I1.01, 622 Q&A; NPOO.C1.1.1.R4-I1.02, 406 Q&A). The role of the Tax Administration opinions is open (see open questions) | Same document family and parser as KI (feasibility: 622/622 and 402/406 parsed, all dated), and a **version chain across amendments and notices** (`docs/call_timelines.md`) that gives natural outdated cases |
+| 17 Nov 2026 | **The train/validation/test splits are frozen from now on; the pilot uses train questions only** | Avoid tuning on validation/test (CLAUDE.md rule 5). Status 17 Nov: no split file exists yet (`data/splits/` is empty), so the first split generated with `croer.data.splits.split_by_group` (seed 42, by `topic_id`) is committed once and never regenerated |
 
 ## Open questions for the supervisor
 
@@ -37,6 +39,8 @@
 6. **Winter term** (submission 12 Feb 2027) or summer term (25 Jun 2027)?
 7. May the project folder `/lustre/group/NR-2026-10-022` be used for permanent storage?
 8. **Thesis language and format**: English or Croatian, and which LaTeX template (FER template?).
+9. **Role of Porezna uprava** (Tax Administration opinions): a second domain trained and evaluated
+   like NPOO, or a held-out test domain used only once at the end?
 
 ## Candidate venues (indicative; verify before submitting)
 
