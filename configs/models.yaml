@@ -7,6 +7,9 @@ generators:
   gemma:
     hf_id: google/gemma-4-12B-it
     chat_template_kwargs: {enable_thinking: false}
+    # Overrides serving.max_model_len: prompts are 2-3k tokens and Gemma's KV cache is small
+    # (33,619 tokens at 8192 -> 4.1 parallel requests; job 1880174).
+    max_model_len: 4096
   eurollm:
     hf_id: utter-project/EuroLLM-9B-Instruct-2512
     chat_template_kwargs: {}
@@ -14,7 +17,7 @@ generators:
 serving:
   vllm_image: vllm-0.32.0-cu129.sif   # Supek driver 565 -> CUDA 12.x, not CUDA 13
   dtype: bfloat16
-  max_model_len: 8192
+  max_model_len: 8192                 # default; a generator may override it
   gpu_memory_utilization: 0.90
   enable_prefix_caching: true          # Shapley subsets share a prefix
 

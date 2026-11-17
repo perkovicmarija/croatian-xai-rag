@@ -1,0 +1,25 @@
+#PBS -N kv_check
+#PBS -q gpu
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64GB
+#PBS -l walltime=00:30:00
+#PBS -j oe
+
+# Load one model with a given max_model_len and report the KV cache / parallel requests.
+# Run from the repository root:
+#   qsub -v MODEL=google/gemma-4-12B-it,MAXLEN=4096 scripts/supek/kv_check.pbs
+cd "$PBS_O_WORKDIR"
+
+export WORK=/lustre/scratch/mperkovi2
+export HF_HOME=$WORK/hf_cache
+export HF_HUB_OFFLINE=1
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+# torchcodec in the image is a CUDA 13 build; the shim is required (docs/supek.md).
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+[ -f "$SHIMS/torchcodec/__init__.py" ] || { echo "missing $SHIMS"; exit 1; }
+: "${MODEL:?set MODEL}" "${MAXLEN:?set MAXLEN}"
+
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
+echo "===== $MODEL max_model_len=$MAXLEN ====="
+apptainer exec --nv -B /lustre --env PYTHONPATH="$SHIMS" "$SIF" \
+  python3 scripts/supek/smoke_test.py --model "$MODEL" --max-model-len "$MAXLEN" \
+  --out "results/kv_check/maxlen_$MAXLEN"
