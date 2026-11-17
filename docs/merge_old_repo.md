@@ -1,5 +1,7 @@
 # Task: merge the old repository into this one
 
+**Done 17 Nov 2026.** Report, conflicts and open items: `thesis/notes/2026-11-17-merge.md`.
+
 Paste the block below into Claude Code (on Supek, in `~/croatian-xai-rag`). It runs once.
 
 ```

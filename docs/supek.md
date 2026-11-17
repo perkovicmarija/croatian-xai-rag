@@ -70,6 +70,27 @@ apptainer exec -B /lustre $SIF $WORK/venvs/rag/bin/pip install faiss-cpu rank-bm
 apptainer exec --nv -B /lustre $SIF $WORK/venvs/rag/bin/python script.py
 ```
 
+## Dev venv for tests on the login node
+
+The login node has only Python 3.6, and neither the container nor the Python module has pytest or
+PyMuPDF. A small dev venv on scratch (created 17 Nov 2026, CPU only) is used for tests and lint:
+
+```
+module load utils/python/3.12.2
+python3 -m venv /lustre/scratch/mperkovi2/venvs/dev
+/lustre/scratch/mperkovi2/venvs/dev/bin/pip install pytest pymupdf pyyaml ruff uv
+```
+
+Run (from `~/croatian-xai-rag`):
+
+```
+PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python -m pytest -q
+/lustre/scratch/mperkovi2/venvs/dev/bin/ruff check src tests
+```
+
+Do not run `uv lock` with this uv (0.13.9): it rewrites `uv.lock` to a newer lockfile revision
+than the laptop uses. Update the lock on the laptop.
+
 ## Known pitfalls
 
 - Pasting several lines into the terminal at once can merge two commands into one line. Paste one

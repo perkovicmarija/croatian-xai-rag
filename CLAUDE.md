@@ -31,13 +31,17 @@ Three contributions:
 | --- | --- |
 | `docs/plan.md` | shared plan: strategy, related work, venues, RQs, data, implementation, baselines, evaluation, schedule, risks |
 | `docs/data_sources.md` | NPOO and Tax Administration data: what exists, what is parsed, natural examples, **data rules** |
-| `docs/literature_review.md` | literature review of about 30 papers (only cite numbers from here or from the paper itself) |
-| `docs/merge_old_repo.md` | one-off task: merge the old repository `croatian-rag-reliability` into this one |
+| `docs/literature_review.md` | literature review of about 30 papers (only cite numbers from here or from the paper itself); Croatian original in `docs/literature_review_hr.md` |
+| `docs/schemas.md` | JSON schemas: corpus documents, passages, questions, scenarios, parser outputs, manual fixes |
+| `docs/research_tips.md` | practical tips from the literature (check numbers before citing) |
+| `docs/qa_document_dependencies.md` | which documents the official answers refer to (generated) |
+| `docs/merge_old_repo.md` | one-off task (done 17 Nov 2026): merge of the old repository; report in `thesis/notes/2026-11-17-merge.md` |
 | `docs/mentor_plan_hr.md` | the supervisor's original detailed plan (Croatian); `plan.md` extends it, it does not replace it |
 | `docs/thesis_task.md` | official thesis task (English translation + Croatian original) and deadlines |
 | `docs/decisions.md` | decision log and open questions for the supervisor |
 | `docs/supek.md` | Supek environment, paths and common commands |
 | `thesis/outline.md` | thesis chapter structure and what each chapter needs |
+| `thesis/writing_rules.md` | style, language and results-table rules for the thesis and papers |
 | `docs/literature/` | Topić, Bagić Babac, Mornar (2026), Information 17, 859: the supervisor's previous RAG paper, a template for paper structure and statistics |
 
 ## Environment
@@ -118,6 +122,10 @@ paper text later becomes the skeleton of the thesis chapters.
 - Environment is set up (Supek, container, models, repository, VS Code Remote-SSH, Claude Code).
 - Smoke test `scripts/supek/smoke_test.pbs` submitted (job 1879966); output in `smoke_test.o*`
   and `results/smoke/`.
-- Next: (1) merge the old repository (`docs/merge_old_repo.md`); (2) the pilot: 30 NPOO
-  questions × 6 scenarios, by 6 Dec 2026. The pilot decides whether a workshop paper is submitted
-  (see `docs/decisions.md`).
+- Old repository merged (17 Nov): NPOO parsers in `src/croer/ingestion/`, data checks and splits
+  in `src/croer/data/`, annotations, schemas, translated docs. Report and conflicts:
+  `thesis/notes/2026-11-17-merge.md`. Raw PDFs still have to be copied to Supek.
+- Tests on the login node: `PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python -m pytest -q`
+  (dev venv, CPU only; see `docs/supek.md`).
+- Next: the pilot: 30 NPOO questions × 6 scenarios, by 6 Dec 2026. The pilot decides whether a
+  workshop paper is submitted (see `docs/decisions.md`).
