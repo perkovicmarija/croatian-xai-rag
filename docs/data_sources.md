@@ -3,17 +3,26 @@
 Decision (17 Nov 2026): the supervisor does not mind which domain is used, as long as there are
 many **official** questions, so that questions do not have to be written by hand. Therefore:
 
-- **Primary dataset:** the official Q&A of the NPOO call "Komercijalizacija inovacija"
-  (about 320 questions with official answers).
-- **Second dataset (generalisation, later phase):** official opinions of the Tax Administration
-  (Porezna uprava), a subset of 200–300, with tax laws from Narodne novine as the corpus.
-- More EU calls with Q&A (ESF+, older OPKK calls) only if 320 questions turn out not to be enough.
+- **Pilot:** the official Q&A of the NPOO call "Komercijalizacija inovacija" (KI, 320 questions
+  with official answers).
+- **Second main set (decision 17 Nov 2026):** the two NPOO "Tranzicija" calls, 2022 (622 Q&A) and
+  2024 (406 Q&A). Their value is the **version chain**: several amendments, a corrected
+  amendment and dated notices, so the correct answer depends on the date (§1b).
+- **Tax Administration opinions** (Porezna uprava), a subset of 200–300, with tax laws from
+  Narodne novine as the corpus: role still open (second domain or held-out test,
+  `docs/decisions.md`).
+- More EU calls with Q&A (ESF+, older OPKK calls) only if needed.
 
-## 1. Primary: NPOO "Komercijalizacija inovacija"
+Version timelines of all three NPOO calls (amendments, notices, natural S3 candidates):
+**[`docs/call_timelines.md`](call_timelines.md)**. Every raw file, with its version and validity
+dates, is listed in `data/raw_manifest.tsv`.
+
+## 1. Pilot: NPOO "Komercijalizacija inovacija" (KI)
 
 - Call code **NPOO.C1.1.2.R2-I5.01**, responsible body: Ministry of Economy. Published 1 Apr 2022,
   actually closed 27 Sep 2022 (the Guidelines say "no later than 30 Jun 2023").
-- Source: fondovieu.gov.hr → Pozivi → "Komercijalizacija inovacija".
+- Source: fondovieu.gov.hr → Pozivi → "Komercijalizacija inovacija"
+  (https://fondovieu.gov.hr/pozivi/2).
 - **Corpus (what RAG reads):** Guidelines for applicants (Upute za prijavitelje, UzP) and Annexes 1–7
   (version "2nd amendment of the call", changes highlighted in yellow in the PDF), dated notices
   from the call page, and older UzP versions if found.
@@ -26,8 +35,13 @@ many **official** questions, so that questions do not have to be written by hand
 - Q&A parser (coordinate-based PDF reading): 325 blocks (320 questions + 5 addenda); 319 questions
   parsed cleanly; 3.53 has "Invalid DateTime" instead of an answer date in the source PDF
   (manual fix pending, `data/annotations/qa_manual_fixes.jsonl`).
-- Duplicates and related questions grouped into **286 topics**; there are 10 groups of literally
-  identical questions under different IDs. **Splits are made by topic** to avoid leakage.
+- Duplicates and related questions grouped into **286 topics**. Re-run on Supek 17 Nov 2026:
+  **14 duplicate groups** (similarity ≥ 0.90, 31 questions); 12 of them are identical after
+  normalisation (greetings, punctuation), **10** are literally identical text, 2 are
+  near-duplicates (3.46/3.51, 5.89/5.97). The old "10" and "14" were both right, under different
+  definitions. **Splits are made by topic** to avoid leakage.
+- Answer dates (re-run 17 Nov 2026): 21 Apr – 15 Jun 2022 (319 dated, 3.53 undated). None during
+  the suspension (29 Jun – 27 Sep 2022) or after closure.
 - Document dependencies of official answers (lower bound, explicit references only): UzP 178
   answers; call amendment ("izmjena Poziva") 22; application form 22; EU regulations 15; Annex 3
   18; national laws 7; no explicit reference 98. **44 questions (13.8%) reference at least one
@@ -89,19 +103,47 @@ grouped automatically; pairs 0.60–0.90 go to manual review (`data/processed/np
 
 ### Raw files (`data/raw/npoo_ki/`, downloaded by hand)
 
-PDFs are not in git; their checksums are in `data/raw_manifest.tsv` and
-`tests/test_data_integrity.py` checks them (`python -m croer.data.manifest --check`). After adding
-a new file, refresh the manifest with `python -m croer.data.manifest` and commit it.
+PDFs are not in git; their checksums, versions and validity dates are in `data/raw_manifest.tsv`
+and `tests/test_data_integrity.py` checks them (`python -m croer.data.manifest --check`). After
+adding a new file, refresh the manifest with `python -m croer.data.manifest` (it keeps existing
+metadata and marks new files `TODO: fill metadata`), fill the metadata and commit it.
 
-| Path under `data/raw/` | Status |
+| Path under `data/raw/npoo_ki/` | Status |
 | --- | --- |
-| `npoo_ki/notices/notices.txt` (text copied by hand from the call page, CRLF) | in git |
-| `npoo_ki/qa/Komercijalizacija_inovacija_pitanja_i_odgovori.pdf` | **missing on Supek**: copy from the laptop (sha256 in the manifest) |
-| `npoo_ki/guidelines/NPOO.C1.1.2._R2-I5.01_UzP_KI_2.izmjena_Poziva.pdf` | **missing on Supek**: copy from the laptop |
-| `npoo_ki/annexes/` Prilog 3 and Obrazac 5 (Excel) | not downloaded yet; first priority |
-| `npoo_ki/annexes/` Prilozi 4, 5, 6 | not downloaded yet; second priority |
-| `npoo_ki/annexes/` Prilozi 1, 2, 7, Obrasci 2–4 | not downloaded yet; few or no references |
-| Older UzP versions (original of 1 Apr 2022, 1st amendment of 20 Apr 2022) | not found yet; Q&A 3.46 cites pages of "UzP 1. izmjena poziva", so it existed |
+| `notices/notices.txt` (text copied by hand from the call page, CRLF) | in git |
+| `notices/poziv_stranica.txt` (call page saved 17 Nov 2026; **a PDF despite the extension**) | on Supek |
+| `qa/Komercijalizacija_inovacija_pitanja_i_odgovori.pdf` | on Supek |
+| `guidelines/NPOO.C1.1.2._R2-I5.01_UzP_KI_2.izmjena_Poziva.pdf` | on Supek |
+| `annexes/` Prilozi 1–7, `forms/` Obrasci 2–5 (2nd amendment) | on Supek since 17 Nov 2026 |
+| Original (1 Apr 2022) and 1st amendment (20 Apr 2022) documents | **not available on the call page any more**: documented limitation (Q&A 3.46 cites pages of "UzP 1. izmjena poziva") |
+
+`docs/qa_document_dependencies.md` still marks the annexes and forms as "not in corpus"; re-run
+`python -m croer.ingestion.qa_doc_refs` after updating `IN_CORPUS` in that module.
+
+## 1b. Second main set: NPOO "Tranzicija" 2022 and 2024
+
+Both are "Potpora poduzećima za tranziciju na energetski i resursno učinkovito gospodarstvo"
+(Ministry of Economy). Timelines in [`docs/call_timelines.md`](call_timelines.md).
+
+| | Tranzicija 2022 | Tranzicija 2024 (TERUG2) |
+| --- | --- | --- |
+| Call code | **NPOO.C1.1.1.R4-I1.01** | **NPOO.C1.1.1.R4-I1.02** |
+| Call page | https://fondovieu.gov.hr/pozivi/13 | https://fondovieu.gov.hr/pozivi/108 |
+| Official Q&A | **622** | **406** |
+| Versions on the page | original + 1st amendment (28 Jul 2022) | original (6 Jun 2024), 1st amendment corrected (24 Jul 2024; the 15 Jul 2024 version is not available), 2nd (30 Jan 2025), 3rd (23 Apr 2025, UzP only) |
+| Raw folder | `data/raw/npoo_tranzicija_2022/` (30 files) | `data/raw/npoo_tranzicija_2024/` (55 files) |
+
+Feasibility check (17 Nov 2026, KI Q&A parser unchanged): 2022 parses **622/622** questions
+(+ 9 addenda), 2024 parses **402/406** (+ 9 addenda); every parsed item has an answer date
+(2022: 4 Jul – 12 Dec 2022; 2024: 12 Jun 2024 – 18 Jun 2025). The 4 failing 2024 blocks are
+**withdrawn answers** (new label "Datum povlačenja odgovora", no answer date, addendum date
+"Invalid DateTime"): natural outdated/contradiction cases. Details:
+`thesis/notes/2026-11-17-raw-data.md`.
+
+Why these calls: changes that exist only in a notice (2024: GFI-POD AOP codes, 31 Mar 2025), a
+deadline chain (original deadline → 31 May 2025 → 30 Jun 2025), UzP chapter renumbering
+between versions (cited chapter numbers in answers must be mapped to the valid version), and
+EUR amounts throughout.
 
 ## 2. Second: Tax Administration opinions (Porezna uprava, Mišljenja SU)
 
