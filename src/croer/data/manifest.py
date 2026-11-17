@@ -4,6 +4,11 @@ data/raw/ must never change (docs/data_sources.md, data rules). Raw files are no
 committed to git, so a committed manifest (relative path, size, sha256) is what proves
 that the files used in an experiment are the original downloads.
 
+Besides the checksum columns the manifest carries hand-curated provenance metadata
+(``META_COLUMNS``: call, document type, version, validity dates, source page, retrieval
+date, acquisition, notes). Only path, size and sha256 are checked; refreshing the manifest
+keeps the metadata of known files and marks new files with a TODO note.
+
 Usage:
     python -m croer.data.manifest            # write/refresh the manifest
     python -m croer.data.manifest --check    # verify files against it
@@ -14,12 +19,26 @@ from __future__ import annotations
 import argparse
 import hashlib
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from croer.paths import RAW_DIR, RAW_MANIFEST
 
-HEADER = "path\tsize_bytes\tsha256"
+CORE_COLUMNS = ("path", "size_bytes", "sha256")
+META_COLUMNS = (
+    "call",
+    "doc_type",
+    "version",
+    "valid_from",
+    "valid_to",
+    "source_page",
+    "retrieved_at",
+    "acquisition",
+    "notes",
+)
+HEADER = "\t".join(CORE_COLUMNS + META_COLUMNS)
+LEGACY_HEADER = "\t".join(CORE_COLUMNS)
+NEW_FILE_NOTE = "TODO: fill metadata"
 
 
 @dataclass(frozen=True)
@@ -27,6 +46,8 @@ class ManifestEntry:
     path: str  # POSIX path relative to data/raw/
     size_bytes: int
     sha256: str
+    # Provenance metadata; not part of equality, so diff() compares only the file itself.
+    meta: dict[str, str] = field(default_factory=dict, compare=False, hash=False)
 
 
 def sha256_of(path: Path, chunk_size: int = 1 << 20) -> str:
@@ -48,20 +69,40 @@ def scan(raw_dir: Path = RAW_DIR) -> list[ManifestEntry]:
 
 
 def write_manifest(entries: list[ManifestEntry], path: Path = RAW_MANIFEST) -> None:
-    lines = [HEADER] + [f"{e.path}\t{e.size_bytes}\t{e.sha256}" for e in entries]
+    lines = [HEADER]
+    for e in entries:
+        values = [e.meta.get(c, "") for c in META_COLUMNS]
+        if any(("\t" in v or "\n" in v) for v in values):
+            raise ValueError(f"tab or newline in metadata of {e.path}")
+        lines.append("\t".join([e.path, str(e.size_bytes), e.sha256, *values]))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def read_manifest(path: Path = RAW_MANIFEST) -> list[ManifestEntry]:
+    """Read the manifest; also accepts the old three-column format."""
     lines = path.read_text(encoding="utf-8").splitlines()
-    if not lines or lines[0] != HEADER:
+    if not lines or lines[0] not in (HEADER, LEGACY_HEADER):
         raise ValueError(f"Unexpected manifest header in {path}")
+    n_cols = len(lines[0].split("\t"))
     entries = []
-    for line in lines[1:]:
-        if line.strip():
-            rel, size, digest = line.split("\t")
-            entries.append(ManifestEntry(rel, int(size), digest))
+    for n, line in enumerate(lines[1:], 2):
+        if not line.strip():
+            continue
+        cols = line.split("\t")
+        if len(cols) != n_cols:
+            raise ValueError(f"{path}:{n}: expected {n_cols} columns, got {len(cols)}")
+        rel, size, digest, *meta = cols
+        entries.append(ManifestEntry(rel, int(size), digest, dict(zip(META_COLUMNS, meta))))
     return entries
+
+
+def refresh(actual: list[ManifestEntry], previous: list[ManifestEntry]) -> list[ManifestEntry]:
+    """Scanned entries with metadata carried over by path; new files get a TODO note."""
+    old = {e.path: e.meta for e in previous}
+    return [
+        ManifestEntry(a.path, a.size_bytes, a.sha256, old.get(a.path) or {"notes": NEW_FILE_NOTE})
+        for a in actual
+    ]
 
 
 def diff(expected: list[ManifestEntry], actual: list[ManifestEntry]) -> list[str]:
@@ -87,7 +128,8 @@ def main(argv: list[str] | None = None) -> int:
         print("OK" if not problems else f"{len(problems)} problem(s)")
         return 1 if problems else 0
 
-    write_manifest(actual)
+    previous = read_manifest() if RAW_MANIFEST.exists() else []
+    write_manifest(refresh(actual, previous))
     print(f"Wrote {len(actual)} entries to {RAW_MANIFEST}")
     return 0
 
