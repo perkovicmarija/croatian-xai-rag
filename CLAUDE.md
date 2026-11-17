@@ -31,6 +31,7 @@ Three contributions:
 | --- | --- |
 | `docs/plan.md` | shared plan: strategy, related work, venues, RQs, data, implementation, baselines, evaluation, schedule, risks |
 | `docs/data_sources.md` | NPOO and Tax Administration data: what exists, what is parsed, natural examples, **data rules** |
+| `docs/call_timelines.md` | version timelines of the three NPOO calls (amendments, notices, natural outdated cases) |
 | `docs/literature_review.md` | literature review of about 30 papers (only cite numbers from here or from the paper itself); Croatian original in `docs/literature_review_hr.md` |
 | `docs/schemas.md` | JSON schemas: corpus documents, passages, questions, scenarios, parser outputs, manual fixes |
 | `docs/research_tips.md` | practical tips from the literature (check numbers before citing) |
@@ -124,7 +125,11 @@ paper text later becomes the skeleton of the thesis chapters.
   and `results/smoke/`.
 - Old repository merged (17 Nov): NPOO parsers in `src/croer/ingestion/`, data checks and splits
   in `src/croer/data/`, annotations, schemas, translated docs. Report and conflicts:
-  `thesis/notes/2026-11-17-merge.md`. Raw PDFs still have to be copied to Supek.
+  `thesis/notes/2026-11-17-merge.md`.
+- Raw data (17 Nov): KI (pilot) plus Tranzicija 2022/2024 (second main set) in `data/raw/`, listed
+  with versions and validity dates in `data/raw_manifest.tsv`; timelines in `docs/call_timelines.md`.
+  KI Q&A re-parsed: 320/320. Splits are frozen once generated; the pilot uses train questions only.
+  Details: `thesis/notes/2026-11-17-raw-data.md`.
 - Tests on the login node: `PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python -m pytest -q`
   (dev venv, CPU only; see `docs/supek.md`).
 - Next: the pilot: 30 NPOO questions × 6 scenarios, by 6 Dec 2026. The pilot decides whether a
