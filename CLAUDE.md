@@ -121,15 +121,19 @@ paper text later becomes the skeleton of the thesis chapters.
 ## Status (17 Nov 2026)
 
 - Environment is set up (Supek, container, models, repository, VS Code Remote-SSH, Claude Code).
-- Smoke test `scripts/supek/smoke_test.pbs` submitted (job 1879966); output in `smoke_test.o*`
-  and `results/smoke/`.
+- Smoke test passed on 17 Nov (job 1880174) for all three models, after a torchcodec shim
+  (job 1879966 failed: CUDA 13 torchcodec in the image; `docs/supek.md`). Every PBS script must
+  pass `--env PYTHONPATH=$PBS_O_WORKDIR/scripts/supek/shims`. Notes:
+  `thesis/notes/2026-11-17-smoke-test.md`.
 - Old repository merged (17 Nov): NPOO parsers in `src/croer/ingestion/`, data checks and splits
   in `src/croer/data/`, annotations, schemas, translated docs. Report and conflicts:
   `thesis/notes/2026-11-17-merge.md`.
 - Raw data (17 Nov): KI (pilot) plus Tranzicija 2022/2024 (second main set) in `data/raw/`, listed
   with versions and validity dates in `data/raw_manifest.tsv`; timelines in `docs/call_timelines.md`.
-  KI Q&A re-parsed: 320/320. Splits are frozen once generated; the pilot uses train questions only.
-  Details: `thesis/notes/2026-11-17-raw-data.md`.
+  Q&A parsed: KI 320/320, Tranzicija 2022 622/622, Tranzicija 2024 406/406 (3 withdrawn answers
+  kept). Notices from the call-page PDFs are dated corpus documents. All manifest dates filled.
+  Splits are frozen once generated; the pilot uses train questions only. Details:
+  `thesis/notes/2026-11-17-raw-data.md`, `thesis/notes/2026-11-17-data-cleanup.md`.
 - Tests on the login node: `PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python -m pytest -q`
   (dev venv, CPU only; see `docs/supek.md`).
 - Next: the pilot: 30 NPOO questions × 6 scenarios, by 6 Dec 2026. The pilot decides whether a
