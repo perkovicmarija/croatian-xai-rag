@@ -4,11 +4,11 @@
 
 ## Summary
 
-| Call | Questions | Refer to a document we do not have | Only to such documents | Missing call files | Laws / EU regulations | eNPOO application form | Depend on an amendment |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Komercijalizacija inovacija (KI, NPOO.C1.1.2.R2-I5.01) | 320 | 44 | 14 | 0 | 22 | 22 | 22 |
-| Tranzicija 2022 (NPOO.C1.1.1.R4-I1.01) | 622 | 216 | 55 | 0 | 165 | 68 | 40 |
-| Tranzicija 2024 (NPOO.C1.1.1.R4-I1.02) | 406 | 97 | 34 | 0 | 91 | 7 | 16 |
+| Call | Questions | Refer to a document we do not have | Only to such documents | Missing call files | External legal acts | eNPOO application form | Only external acts (`external_only`) | Depend on an amendment |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Komercijalizacija inovacija (KI, NPOO.C1.1.2.R2-I5.01) | 320 | 44 | 14 | 0 | 22 | 22 | 6 | 22 |
+| Tranzicija 2022 (NPOO.C1.1.1.R4-I1.01) | 622 | 254 | 64 | 0 | 221 | 68 | 62 | 40 |
+| Tranzicija 2024 (NPOO.C1.1.1.R4-I1.02) | 406 | 105 | 37 | 0 | 99 | 7 | 36 | 16 |
 
 ## Komercijalizacija inovacija (KI, NPOO.C1.1.2.R2-I5.01)
 
@@ -29,27 +29,28 @@
 | Prijavni obrazac (application form in eNPOO) | 22 | 6.9 | 8 | not a file |
 | Izmjena Poziva (call amendment: version dependency) | 22 | 6.9 | 10 | version dependency |
 | Obavijest o pozivu (notice about the call) | 2 | 0.6 | 2 | yes |
-| Zakon (national law) | 7 | 2.2 | 4 | external, not downloaded |
-| EU uredba (EU regulation, GBER etc.) | 15 | 4.7 | 2 | external, not downloaded |
+| Zakon (Croatian law) | 7 | 2.2 | 4 | external, not downloaded |
+| Uredba / Pravilnik (Croatian decree or ordinance) | 0 | 0.0 | 0 | external, not downloaded |
+| EU uredba / direktiva (EU act, GBER etc.) | 15 | 4.7 | 2 | external, not downloaded |
 | No explicit reference to a document | 98 | 30.6 | 98 | not a file |
 
 - Call documents (UzP, annexes, forms, notices) missing from `data/raw/`: none.
 - Questions whose answer refers to at least one document we do not have (missing call file, national law or EU regulation, eNPOO application form): **44** (13.8 %); **only** to such documents: **14** (4.4 %).
-  - missing call files: 0; national laws / EU regulations: 22; eNPOO application form: 22.
+  - missing call files: 0; external legal acts (Croatian laws, decrees, ordinances, EU acts): 22; eNPOO application form: 22; citing **only** external acts (`external_only`): 6.
 - Questions that depend on a call amendment (version): **22** (original (01.04.2022) and 1st amendment (20.04.2022) not available).
 
 ## Tranzicija 2022 (NPOO.C1.1.1.R4-I1.01)
 
 | Document | Questions (of 622) | % | Only source | In corpus? |
 |---|---:|---:|---:|---|
-| Upute za prijavitelje (UzP, guidelines for applicants) | 344 | 55.3 | 171 | yes |
+| Upute za prijavitelje (UzP, guidelines for applicants) | 344 | 55.3 | 167 | yes |
 | Prilog 1. Opći uvjeti (general conditions) | 7 | 1.1 | 1 | yes |
 | Prilog 2. Nacrt Ugovora (draft grant agreement) | 2 | 0.3 | 0 | yes |
 | Prilog 3. Kriteriji postupka dodjele (award criteria) | 36 | 5.8 | 7 | yes |
 | Prilog 4. Pravila za NOJN (procurement rules) | 5 | 0.8 | 1 | yes |
 | Prilog 5. Pravila o financijskim korekcijama (financial corrections) | 1 | 0.2 | 0 | yes |
 | Prilog 6. Minimalni sadržaj garancije za predujam (advance payment guarantee) | 0 | 0.0 | 0 | yes |
-| Prilog 7. Proračun ušteda (savings calculation, Excel) | 99 | 15.9 | 20 | yes |
+| Prilog 7. Proračun ušteda (savings calculation, Excel) | 99 | 15.9 | 15 | yes |
 | Obrazac 2. Izjava prijavitelja (applicant statement) | 0 | 0.0 | 0 | yes |
 | Obrazac 3. Izjava o korištenim potporama (aid received) | 1 | 0.2 | 0 | yes |
 | Obrazac 4. Skupna izjava (joint statement) | 16 | 2.6 | 3 | yes |
@@ -59,13 +60,14 @@
 | Prijavni obrazac (application form in eNPOO) | 68 | 10.9 | 2 | not a file |
 | Izmjena Poziva (call amendment: version dependency) | 40 | 6.4 | 27 | version dependency |
 | Obavijest o pozivu (notice about the call) | 0 | 0.0 | 0 | yes |
-| Zakon (national law) | 34 | 5.5 | 13 | external, not downloaded |
-| EU uredba (EU regulation, GBER etc.) | 143 | 23.0 | 35 | external, not downloaded |
-| No explicit reference to a document | 116 | 18.6 | 116 | not a file |
+| Zakon (Croatian law) | 34 | 5.5 | 3 | external, not downloaded |
+| Uredba / Pravilnik (Croatian decree or ordinance) | 108 | 17.4 | 13 | external, not downloaded |
+| EU uredba / direktiva (EU act, GBER etc.) | 125 | 20.1 | 31 | external, not downloaded |
+| No explicit reference to a document | 107 | 17.2 | 107 | not a file |
 
 - Call documents (UzP, annexes, forms, notices) missing from `data/raw/`: none.
-- Questions whose answer refers to at least one document we do not have (missing call file, national law or EU regulation, eNPOO application form): **216** (34.7 %); **only** to such documents: **55** (8.8 %).
-  - missing call files: 0; national laws / EU regulations: 165; eNPOO application form: 68.
+- Questions whose answer refers to at least one document we do not have (missing call file, national law or EU regulation, eNPOO application form): **254** (40.8 %); **only** to such documents: **64** (10.3 %).
+  - missing call files: 0; external legal acts (Croatian laws, decrees, ordinances, EU acts): 221; eNPOO application form: 68; citing **only** external acts (`external_only`): 62.
 - Questions that depend on a call amendment (version): **40**; all versions are available.
 
 ## Tranzicija 2024 (NPOO.C1.1.1.R4-I1.02)
@@ -84,19 +86,95 @@
 | Obrazac 4. Skupna izjava (joint statement) | 6 | 1.5 | 2 | yes |
 | Obrazac 5. Upitnik samoprocjene DNSH (DNSH self-assessment) | 0 | 0.0 | 0 | yes |
 | Obrazac 6. Investicijska studija (investment study) | 38 | 9.4 | 16 | yes |
-| Obrazac 7. Proračun ušteda (savings calculation, Excel) | 37 | 9.1 | 16 | yes |
+| Obrazac 7. Proračun ušteda (savings calculation, Excel) | 37 | 9.1 | 12 | yes |
 | Obrazac 8. Izjava ovlaštenog projektanta (designer statement) | 1 | 0.2 | 1 | yes |
 | Obrazac 9. Financijska konstrukcija projekta (financing plan) | 6 | 1.5 | 0 | yes |
 | Prijavni obrazac (application form in eNPOO) | 7 | 1.7 | 1 | not a file |
 | Izmjena Poziva (call amendment: version dependency) | 16 | 3.9 | 8 | version dependency |
 | Obavijest o pozivu (notice about the call) | 0 | 0.0 | 0 | yes |
-| Zakon (national law) | 13 | 3.2 | 2 | external, not downloaded |
-| EU uredba (EU regulation, GBER etc.) | 80 | 19.7 | 31 | external, not downloaded |
-| No explicit reference to a document | 116 | 28.6 | 116 | not a file |
+| Zakon (Croatian law) | 13 | 3.2 | 1 | external, not downloaded |
+| Uredba / Pravilnik (Croatian decree or ordinance) | 11 | 2.7 | 2 | external, not downloaded |
+| EU uredba / direktiva (EU act, GBER etc.) | 81 | 20.0 | 32 | external, not downloaded |
+| No explicit reference to a document | 113 | 27.8 | 113 | not a file |
 
 - Call documents (UzP, annexes, forms, notices) missing from `data/raw/`: none.
-- Questions whose answer refers to at least one document we do not have (missing call file, national law or EU regulation, eNPOO application form): **97** (23.9 %); **only** to such documents: **34** (8.4 %).
-  - missing call files: 0; national laws / EU regulations: 91; eNPOO application form: 7.
+- Questions whose answer refers to at least one document we do not have (missing call file, national law or EU regulation, eNPOO application form): **105** (25.9 %); **only** to such documents: **37** (9.1 %).
+  - missing call files: 0; external legal acts (Croatian laws, decrees, ordinances, EU acts): 99; eNPOO application form: 7; citing **only** external acts (`external_only`): 36.
 - Questions that depend on a call amendment (version): **16** (uncorrected 1st amendment (15.07.2024) not available).
+
+## External legal acts cited in the answers
+
+Number of **questions** whose answer (or addendum) cites the act; one question can cite several acts. Detected by `croer.ingestion.external_acts`; nothing is downloaded. EU 651/2014 includes answers that only say "GBER". Numbers are as written in the answers (2021/4476 may be a typo in the source for 2021/447).
+
+### EU acts (regulations, directives, recommendations)
+
+| Act | Type | KI | T2022 | T2024 | Total |
+|---|---|---:|---:|---:|---:|
+| EU 651/2014 | regulation | 13 | 110 | 75 | 198 |
+| EU 2015/1017 | regulation | 0 | 6 | 4 | 10 |
+| EU 1379/2013 | regulation | 0 | 5 | 1 | 6 |
+| EU 104/2000 | regulation | 0 | 4 | 1 | 5 |
+| EU 1184/2006 | regulation | 0 | 4 | 1 | 5 |
+| EU 1224/2009 | regulation | 0 | 4 | 1 | 5 |
+| EU 2008/98 | directive | 0 | 0 | 4 | 4 |
+| EU de minimis (number not stated) | — | 3 | 1 | 0 | 4 |
+| EU 2012/27 | directive | 0 | 2 | 1 | 3 |
+| EU 1407/2013 | regulation | 0 | 2 | 0 | 2 |
+| EU 2003/361 | recommendation | 0 | 1 | 1 | 2 |
+| EU 2016/2281 | regulation | 0 | 0 | 2 | 2 |
+| EU 2021/447 | regulation | 0 | 2 | 0 | 2 |
+| EU 2021/4476 | regulation | 0 | 2 | 0 | 2 |
+| EU 1013/2006 | regulation | 0 | 1 | 0 | 1 |
+| EU 2001/77 | directive | 0 | 1 | 0 | 1 |
+| EU 2003/30 | directive | 0 | 1 | 0 | 1 |
+| EU 2003/96 | directive | 0 | 1 | 0 | 1 |
+| EU 2009/125 | directive | 0 | 0 | 1 | 1 |
+| EU 2009/28 | directive | 0 | 1 | 0 | 1 |
+| EU 2021/241 | regulation | 0 | 0 | 1 | 1 |
+| EU 2023/2831 | regulation | 0 | 0 | 1 | 1 |
+| EU 360/2012 | regulation | 0 | 1 | 0 | 1 |
+
+### Croatian laws
+
+| Act | KI | T2022 | T2024 | Total |
+|---|---:|---:|---:|---:|
+| Zakon o gradnji | 0 | 14 | 5 | 19 |
+| Zakon o gospodarenju otpadom | 0 | 9 | 1 | 10 |
+| Zakon o zaštiti prirode | 0 | 2 | 5 | 7 |
+| Zakon o zaštiti okoliša | 0 | 5 | 0 | 5 |
+| Zakon o računovodstvu | 3 | 0 | 0 | 3 |
+| Zakon o energetskoj učinkovitosti | 0 | 2 | 0 | 2 |
+| Zakon o poslovima i djelatnostima prostornoga uređenja i gradnje | 0 | 0 | 2 | 2 |
+| Zakon o autorskom pravu i srodnim pravima | 1 | 0 | 0 | 1 |
+| Zakon o financijskom poslovanju i predstečajnoj nagodbi | 0 | 1 | 0 | 1 |
+| Zakon o obveznim odnosima | 1 | 0 | 0 | 1 |
+| Zakon o porezu na dobit | 1 | 0 | 0 | 1 |
+| Zakon o postupanju s nezakonito izgrađenim zgradama | 0 | 1 | 0 | 1 |
+| Zakon o radu | 1 | 0 | 0 | 1 |
+| Zakon o trgovačkim društvima | 0 | 1 | 0 | 1 |
+| Zakon o tržištu električne energije | 0 | 1 | 0 | 1 |
+| Zakon o zaštiti zraka | 0 | 1 | 0 | 1 |
+
+### Croatian decrees and ordinances (uredbe, pravilnici)
+
+| Act | KI | T2022 | T2024 | Total |
+|---|---:|---:|---:|---:|
+| Pravilnik o sustavu za praćenje, mjerenje i verifikaciju ušteda energije | 0 | 41 | 9 | 50 |
+| Pravilnik o jednostavnim i drugim građevinama i radovima | 0 | 34 | 3 | 37 |
+| Pravilnik o energetskom pregledu za velika poduzeća | 0 | 16 | 0 | 16 |
+| Uredba o izdavanju energetskih suglasnosti i utvrđivanju uvjeta i rokova | 0 | 10 | 0 | 10 |
+| Uredba o procjeni utjecaja zahvata na okoliš | 0 | 9 | 1 | 10 |
+| Pravilnik o nusproizvodima i ukidanju statusa otpada | 0 | 7 | 0 | 7 |
+| Pravilnik o obveznom sadržaju i opremanju projekata građevina | 0 | 6 | 0 | 6 |
+| Uredba o graničnim vrijednostima emisija onečišćujućih tvari u zrak | 0 | 2 | 0 | 2 |
+| Pravilnik o gospodarenju otpadom | 0 | 1 | 0 | 1 |
+| Pravilnik o praćenju emisija stakleničkih plinova u Republici Hrvatskoj | 0 | 1 | 0 | 1 |
+| Pravilnik o registru onečišćavanja okoliša | 0 | 1 | 0 | 1 |
+
+### Not identified
+
+| Act | KI | T2022 | T2024 | Total |
+|---|---:|---:|---:|---:|
+| regulation (not identified) | 0 | 2 | 0 | 2 |
 
 **Caution: these are lower bounds on dependency.** Only explicit references are counted. Many answers without a reference apply a rule from the UzP or an annex without citing it (e.g. KI 5.49 'navedeni kriterij' = the checklist from Annex 3; KI 5.71 net receipts = Form 5). The actual source is established by the gold-evidence annotation. 'Prijavni obrazac' is filled in inside eNPOO and is not a downloadable file; 'Izmjena Poziva' means the correct answer depends on the document version (relevant for the outdated scenario S3).
