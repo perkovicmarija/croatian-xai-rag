@@ -20,6 +20,14 @@ A topic_group fix covers the whole dup_group of every listed code; the topic bec
 the item's ``topic_id`` (the unit of the train/validation/test split).
 A set_field fix must name both item_no and code; a fix that matches no block is reported.
 
+Withdrawn answers (Tranzicija 2024): instead of "Datum odgovora" the block has "Datum
+povlačenja odgovora" (date the answer was withdrawn). The question is kept with
+``withdrawn = True`` and ``withdrawn_date``; ``answer`` holds the withdrawn text, and the
+correction usually follows as an addendum. These are natural outdated cases.
+
+An addendum dated "Invalid DateTime" in the source is kept with ``date = None`` and
+``date_raw = "Invalid DateTime"`` and reported as a warning (never guessed).
+
 Usage:
     python -m croer.ingestion.qa_parser [--pdf PATH] [--out-dir DIR] [--fixes PATH]
 """
@@ -61,14 +69,19 @@ ANSWERED = "Datum odgovora"
 AMENDMENTS = "Nadopune"
 AMENDMENT = "Nadopuna"
 AMENDED = "Datum nadopune"
-LABELS = {ITEM_NO, CODE, QUESTION, RECEIVED, ANSWER, ANSWERED, AMENDMENTS, AMENDMENT, AMENDED}
+WITHDRAWN = "Datum povlačenja odgovora"
+LABELS = {
+    ITEM_NO, CODE, QUESTION, RECEIVED, ANSWER, ANSWERED, WITHDRAWN, AMENDMENTS, AMENDMENT, AMENDED,
+}  # fmt: skip
+INVALID_DATETIME = "Invalid DateTime"
 
 MAIN_FIELDS = [ITEM_NO, CODE, QUESTION, RECEIVED, ANSWER, ANSWERED]
+WITHDRAWN_FIELDS = [ITEM_NO, CODE, QUESTION, RECEIVED, ANSWER, WITHDRAWN]
 AMENDMENT_FIELDS = [ITEM_NO, AMENDMENT, AMENDED]
 
 CATEGORY_RE = re.compile(r"^(\d+)\. kategorija - (.+) \((\d+)\)$")
 FOOTER_RE = re.compile(r"^(\d{2}\.\d{2}\.\d{4}\. \d{2}:\d{2}|PITANJA I ODGOVORI POZIVA\s+\d+/\d+)$")
-TITLE_RE = re.compile(r"^NPOO\.\S+ - Poziv na dostavu projektnih prijedloga")
+TITLE_RE = re.compile(r"^NPOO\.\S+ - \S")  # "<call code> - <call name>" on page 1
 MAIN_NO_RE = re.compile(r"^(\d+)\.(\d+)\.$")
 AMENDMENT_NO_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)\.$")
 CODE_RE = re.compile(r"^[A-Za-z0-9]{6,10}$")
@@ -148,15 +161,28 @@ def _clean(text: str) -> str:
     return text.replace("\xa0", " ").rstrip()
 
 
+def visible_x0(chars: list[dict[str, Any]], default: float) -> float:
+    """x of the first visible character of a line.
+
+    Some answers indent list items with non-breaking spaces (Tranzicija 2022, Q&A 1.48: the NACE
+    list), so the line box starts left of the value column although the text does not. The
+    column is therefore decided by the first non-whitespace character, not by the line box.
+    """
+    for ch in chars:
+        if ch["c"].strip():
+            return float(ch["bbox"][0])
+    return default
+
+
 def page_events(page: Any, page_no: int) -> list[Event]:
     """Turn one PyMuPDF page into ordered events (labels, value rows, headings)."""
     raw = []
-    for block in page.get_text("dict")["blocks"]:
+    for block in page.get_text("rawdict")["blocks"]:
         for line in block.get("lines", []):
-            text = _clean("".join(span["text"] for span in line["spans"]))
+            chars = [ch for span in line["spans"] for ch in span["chars"]]
+            text = _clean("".join(ch["c"] for ch in chars))
             if text.strip() and not FOOTER_RE.match(text.strip()):
-                x0, y0 = line["bbox"][0], line["bbox"][1]
-                raw.append((y0, x0, text))
+                raw.append((line["bbox"][1], visible_x0(chars, line["bbox"][0]), text))
 
     raw.sort()
     rows: list[list[tuple[float, float, str]]] = []
@@ -233,6 +259,7 @@ def split_blocks(events: list[Event]) -> tuple[list[Block], list[Category], list
     cat_name: str | None = None
     current: Block | None = None
 
+    title_seen = False
     for ev in events:
         if ev.kind == "category":
             m = CATEGORY_RE.match(ev.text)
@@ -241,7 +268,9 @@ def split_blocks(events: list[Event]) -> tuple[list[Block], list[Category], list
             categories.append(Category(cat_no, cat_name, int(m.group(3))))
             current = None
         elif ev.kind == "title":
-            continue
+            title_seen = True
+        elif title_seen and not categories and ev.kind in ("stray", "value"):
+            continue  # the document title wraps onto the next line(s) before the first category
         elif ev.kind == "stray":
             issues.append(_issue(None, "unexpected_text_in_label_column", [ev.page], text=ev.text))
         elif ev.kind == "label" and ev.text == ITEM_NO:
@@ -266,7 +295,8 @@ def split_blocks(events: list[Event]) -> tuple[list[Block], list[Category], list
 class Amendment:
     item_no: str
     text: str
-    date: str
+    date: str | None
+    date_raw: str | None = None  # source value when it is not a valid date ("Invalid DateTime")
 
 
 @dataclass
@@ -288,6 +318,8 @@ class QAItem:
     manual_fixes: list[dict[str, Any]] = field(default_factory=list)
     dup_group: str | None = None
     topic_id: str | None = None
+    withdrawn: bool = False
+    withdrawn_date: str | None = None
     source_url: str | None = NPOO_KI_SOURCE_URL
     source_url_note: str | None = NPOO_KI_SOURCE_URL_NOTE
     retrieved_at: str = NPOO_KI_RETRIEVED_AT
@@ -339,17 +371,20 @@ def validate_main(block: Block, overridden: frozenset[str] = frozenset()) -> lis
     content is not validated because the fix replaces it.
     """
     labels = [lab for lab, _ in block.fields]
-    expected = MAIN_FIELDS + ([AMENDMENTS] if labels[-1:] == [AMENDMENTS] else [])
+    fields = WITHDRAWN_FIELDS if WITHDRAWN in labels else MAIN_FIELDS
+    expected = fields + ([AMENDMENTS] if labels[-1:] == [AMENDMENTS] else [])
     problems = []
     if labels != expected:
         problems.append(f"labels {labels} != expected {expected}")
         return problems
     if block.category_no is None:
         problems.append("block before any category header")
-    for lab in MAIN_FIELDS:
+    for lab in fields:
         if lab not in overridden and not _texts(block, lab):
             problems.append(f"empty field {lab!r}")
-    for lab in (ITEM_NO, CODE, RECEIVED, ANSWERED):
+    for lab in (ITEM_NO, CODE, RECEIVED, ANSWERED, WITHDRAWN):
+        if lab not in fields:
+            continue
         if lab not in overridden and _texts(block, lab) and _single(block, lab) is None:
             problems.append(f"field {lab!r} spans several lines")
     item_no = _single(block, ITEM_NO) or ""
@@ -367,6 +402,12 @@ def validate_main(block: Block, overridden: frozenset[str] = frozenset()) -> lis
         problems.append(f"bad date {_single(block, ANSWERED)!r}")
     if received and answered and answered < received:
         problems.append("answer date before received date")
+    if WITHDRAWN in fields:
+        withdrawn = _iso(_single(block, WITHDRAWN))
+        if not withdrawn:
+            problems.append(f"bad withdrawal date {_single(block, WITHDRAWN)!r}")
+        elif received and withdrawn < received:
+            problems.append("withdrawal date before received date")
     return problems
 
 
@@ -381,8 +422,9 @@ def validate_amendment(block: Block, parent_item_no: str | None) -> list[str]:
         problems.append(f"amendment {item_no!r} does not follow its parent ({parent_item_no!r})")
     if not _texts(block, AMENDMENT):
         problems.append("empty amendment text")
-    if not _iso(_single(block, AMENDED)):
-        problems.append(f"bad amendment date {_single(block, AMENDED)!r}")
+    raw_date = _single(block, AMENDED)
+    if not _iso(raw_date) and raw_date != INVALID_DATETIME:
+        problems.append(f"bad amendment date {raw_date!r}")
     return problems
 
 
@@ -430,6 +472,13 @@ def build_items(
             issues.append(rec)
         else:
             items.append(_make_item(block, amend_blocks, pages, ovr))
+            for ab in amend_blocks:
+                if _single(ab, AMENDED) == INVALID_DATETIME:
+                    issues.append(
+                        {"problem": "amendment_date_invalid", "severity": "warning",
+                         "item_no": _single(ab, ITEM_NO), "code": _single(block, CODE),
+                         "pages": ab.pages, "details": "kept with date = None"}
+                    )  # fmt: skip
         i = j
     for item_no, code in sorted(fixes.set_fields.keys() - used):
         issues.append(
@@ -457,8 +506,14 @@ def _make_item(
     for ab in amend_blocks:
         text, rep = _join(_texts(ab, AMENDMENT) or [])
         repairs += rep
+        raw_date = _single(ab, AMENDED)
         amendments.append(
-            Amendment((_single(ab, ITEM_NO) or "").rstrip("."), text, _iso(_single(ab, AMENDED)))
+            Amendment(
+                (_single(ab, ITEM_NO) or "").rstrip("."),
+                text,
+                _iso(raw_date),
+                None if _iso(raw_date) else raw_date,
+            )
         )
     assert block.category_no is not None and block.category_name is not None
     item = QAItem(
@@ -476,6 +531,8 @@ def _make_item(
         page_end=pages[-1],
         no_prior_opinion=NO_PRIOR_OPINION in " ".join(answer.lower().split()),
         text_repairs=sorted(set(repairs)),
+        withdrawn=_texts(block, WITHDRAWN) is not None,
+        withdrawn_date=_iso(_single(block, WITHDRAWN)),
     )
     for name, fix in (overrides or {}).items():
         setattr(item, name, fix.get("value"))
@@ -609,12 +666,15 @@ def summary(result: ParseResult) -> str:
     n_main_issues = sum(
         1 for r in result.issues if r["problem"] in ("invalid_block", "orphan_amendment")
     )
+    n_withdrawn = sum(it.withdrawn for it in result.items)
+    n_undated = sum(a.date is None for it in result.items for a in it.amendments)
     n_amend = sum(len(it.amendments) for it in result.items)
     lines = [
         (f"'Redni broj' blocks found: {result.n_blocks} (questions + amendments)"),
         f"Questions parsed cleanly: {len(result.items)} (with {n_amend} amendments attached)",
         f"Blocks with problems:     {n_main_issues}",
         f"Other issues:             {len(result.issues) - n_main_issues}",
+        f"Withdrawn answers kept: {n_withdrawn}; addenda without a valid date: {n_undated}",
         f"Items with NUL-caron repair: {sum(1 for it in result.items if it.text_repairs)}",
         (
             f"Answers containing 'Bez uvida u konkretnu prijavu': "

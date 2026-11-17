@@ -123,3 +123,91 @@ def test_real_pdf_known_facts(real):
     assert [(a.item_no, a.date) for a in items["4.2"].amendments] == [("4.2.1", "2022-05-02")]
     assert items["5.2"].code == "3t0AphE"
     assert "20.01.2022" in items["5.2"].answer  # wrong date in the official answer
+
+
+# --------------------------------------------------------------------------- withdrawn answers
+
+
+def withdrawn_block(no="1.1", code="abc12345"):
+    return [
+        L("Redni broj"), V(f"{no}."), L("Oznaka"), V(code),
+        L("Pitanje"), V("Je li 1,9987 % prihvatljivo?"),
+        L("Datum zaprimanja pitanja"), V("28.08.2024"),
+        L("Odgovor"), V("Nije prihvatljivo."),
+        L("Datum povlačenja odgovora"), V("10.09.2024"),
+        L("Nadopune"),
+        L("Redni broj"), V(f"{no}.1."), L("Nadopuna"), V("U odgovoru se potkrala greška."),
+        L("Datum nadopune"), V("Invalid DateTime"),
+        L("Redni broj"), V(f"{no}.2."), L("Nadopuna"), V("Rezultat 2,00 zadovoljava uvjet."),
+        L("Datum nadopune"), V("10.09.2024"),
+    ]  # fmt: skip
+
+
+def test_withdrawn_answer_is_kept_with_withdrawal_date():
+    res = parse_events(HEADER + withdrawn_block())
+    assert [i["problem"] for i in res.issues] == ["amendment_date_invalid"]
+    item = res.items[0]
+    assert item.withdrawn and item.withdrawn_date == "2024-09-10"
+    assert item.answer_date is None and item.answer == "Nije prihvatljivo."
+    first, second = item.amendments
+    assert (first.date, first.date_raw) == (None, "Invalid DateTime")  # not guessed
+    assert (second.date, second.date_raw) == ("2024-09-10", None)
+
+
+def test_ordinary_answer_is_not_withdrawn():
+    item = parse_events(HEADER + question_block("1.1")).items[0]
+    assert not item.withdrawn and item.withdrawn_date is None
+
+
+def test_withdrawal_before_received_is_invalid():
+    block = withdrawn_block()
+    block[block.index(V("10.09.2024"))] = V("01.08.2024")
+    res = parse_events(HEADER + block)
+    assert res.items == [] and "withdrawal date before received date" in res.issues[0]["details"]
+
+
+def test_title_wrapping_before_first_category_is_ignored():
+    events = [
+        Event("title", "NPOO.C1.1.1.R4-I1.02 - Potpora poduzećima za tranziciju na energetski", 1),
+        Event("stray", "gospodarstvo za 2024. godinu", 1),
+    ]
+    res = parse_events(events + HEADER + question_block("1.1"))
+    assert res.issues == [] and len(res.items) == 1
+
+
+def test_column_uses_first_visible_character():
+    from croer.ingestion.qa_parser import visible_x0
+
+    nbsp = {"c": "\xa0", "bbox": (144.0, 0, 148, 10)}
+    ten = {"c": "1", "bbox": (162.0, 0, 166, 10)}
+    assert visible_x0([nbsp, nbsp, ten], 144.0) == 162.0  # indented list item: value column
+    assert visible_x0([nbsp], 144.0) == 144.0
+
+
+# --------------------------------------------------------------------------- Tranzicija PDFs
+
+T22_QA = next(
+    iter(sorted((DEFAULT_PDF.parents[2] / "npoo_tranzicija_2022" / "qa").glob("*.pdf"))), None
+)
+T24_QA = next(
+    iter(sorted((DEFAULT_PDF.parents[2] / "npoo_tranzicija_2024" / "qa").glob("*.pdf"))), None
+)
+
+
+@pytest.mark.skipif(T22_QA is None, reason="Tranzicija 2022 Q&A PDF not in data/raw")
+def test_real_tranzicija_2022():
+    res = parse_pdf(T22_QA, fixes_path=None)
+    assert len(res.items) == 622 and res.issues == []
+    q148 = next(it for it in res.items if it.item_no == "1.48")
+    for line in ("10 Proizvodnja prehrambenih proizvoda", "24 Proizvodnja metala"):
+        assert line in q148.question  # NACE list indented with NBSP used to fall out
+
+
+@pytest.mark.skipif(T24_QA is None, reason="Tranzicija 2024 Q&A PDF not in data/raw")
+def test_real_tranzicija_2024_withdrawn_answers():
+    res = parse_pdf(T24_QA, fixes_path=None)
+    assert len(res.items) == 406
+    assert {i["problem"] for i in res.issues} == {"amendment_date_invalid"}
+    withdrawn = {it.item_no: it.withdrawn_date for it in res.items if it.withdrawn}
+    assert withdrawn == {"1.23": "2024-09-10", "3.62": "2024-08-26", "5.101": "2024-08-26"}
+    assert all(it.answer_date for it in res.items if not it.withdrawn)
