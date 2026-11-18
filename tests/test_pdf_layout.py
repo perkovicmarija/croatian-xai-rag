@@ -424,3 +424,29 @@ def test_continued_table_without_header_inherits_it():
     assert cur["table"]["header_rows"] == 0 and cur["table"]["header"] == ["RB", "Dokument"]
     assert cur["table"]["header_from_page"] == 46
     assert prev["table"]["cells"][-1]["text"] == "GFI-POD ili poreza na dohodak"
+
+
+def test_no_merge_when_column0_cells_are_omitted_and_mostly_empty():
+    # KI Prilog 6: Docling omits the empty column-0 cells; only section letters fill it
+    prev = {"page": 6, "type": "table", "bbox": [76, 70, 533, 800], "table": {"cells": [
+        _hcell(0, 1, "20"), _hcell(0, 2, "Kemikalije"), _hcell(0, 3, "9.285")]}}
+    cur = {"page": 7, "type": "table", "bbox": [76, 70, 533, 700], "table": {"cells": [
+        _hcell(0, 1, "21"), _hcell(0, 2, "Farmacija"), _hcell(0, 3, "16.120"),
+        _hcell(1, 1, "22"), _hcell(1, 2, "Guma"), _hcell(1, 3, "7.621"),
+        _hcell(2, 0, "D"), _hcell(2, 1, "Opskrba"), _hcell(2, 3, "12.289"),
+        _hcell(3, 1, "35"), _hcell(3, 2, "Opskrba"), _hcell(3, 3, "12.289")]}}
+    assert L.merge_continuation_rows([prev, cur], {6: 842.0}) == []
+
+
+def test_multirow_continuation_block_is_merged():
+    head = [_hcell(0, 0, "Br.", True), _hcell(0, 1, "Nepravilnost", True)]
+    prev = {"page": 28, "type": "table", "bbox": [60, 50, 535, 800], "table": {"cells": head + [
+        _hcell(1, 0, "5."), _hcell(1, 1, "a)")]}}
+    span = {**_hcell(1, 0, ""), "row_span": 2}
+    cur = {"page": 29, "type": "table", "bbox": [60, 50, 535, 800], "table": {
+        "header_rows": 1, "cells": [_hcell(0, 0, "Br."), _hcell(0, 1, "Nepravilnost"), span,
+                                    _hcell(1, 1, "b)"), _hcell(2, 1, "c)"),
+                                    _hcell(3, 0, "6."), _hcell(3, 1, "d)")]}}
+    assert L.merge_continuation_rows([prev, cur], {28: 842.0}) == [{"page": 29, "into_page": 28}]
+    assert prev["table"]["cells"][-1]["text"] == "a) b) c)"
+    assert sorted({c["row"] for c in cur["table"]["cells"]}) == [0, 1]

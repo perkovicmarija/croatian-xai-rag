@@ -802,6 +802,11 @@ def _table_block(pdf, item, page, chars, thin, box, use_azure, fallbacks,
 
 HEADER_MAX_WORDS_CELL = 25
 HEADER_MAX_WORDS_ROW = 50
+NUMERIC_CELL_RE = re.compile(r"^[\d.,%\s+-]*\d[\d.,%\s+-]*$")  # "9.599", "66,97", "25 %"
+
+
+def _nonempty_cols(cells: list[dict]) -> list[int]:
+    return sorted({c["col"] for c in cells if c["raw_text"].strip()})
 
 
 def _ncol(cells: list[dict]) -> int:
@@ -825,7 +830,8 @@ def own_header_rows(table: dict) -> int:
     while n < nr:
         row = _row_cells(cells, n)
         words = [len(c["raw_text"].split()) for c in row]
-        if not row or not all(c.get("header") for c in row) or \
+        numeric = any(NUMERIC_CELL_RE.match(c["raw_text"].strip()) for c in row)
+        if not row or not all(c.get("header") for c in row) or numeric or \
                 max(words, default=0) > HEADER_MAX_WORDS_CELL or sum(words) > HEADER_MAX_WORDS_ROW:
             break
         n += 1
@@ -882,7 +888,8 @@ def merge_continuation_rows(blocks: list[dict],
         continues = False
         if prev is not None and prev["type"] == "table" and prev["page"] == cur["page"] - 1 \
                 and page_first and cc and prev["table"]["cells"] \
-                and _ncol(prev["table"]["cells"]) == _ncol(cc):
+                and len(_nonempty_cols(prev["table"]["cells"])) == len(_nonempty_cols(cc)):
+            # same number of non-empty columns (a parser may merge or drop empty columns)
             h = (page_heights or {}).get(prev["page"], 842.0)
             continues = prev["bbox"][3] >= CONTINUATION_MIN_BOTTOM * h if prev.get("bbox") \
                 else True
@@ -898,32 +905,44 @@ def merge_continuation_rows(blocks: list[dict],
             t["caption"], t["header"] = pt.get("caption"), pt.get("header", [])
             t["header_from_page"] = pt.get("header_from_page", prev["page"])
             t["origin_header_rows_text"] = origin_rows
-            # continuation row: first row after the (repeated) header
-            first = _row_cells(cc, k)
-            col0 = [c for c in first if c["col"] == 0]
-            col0_empty = not col0 or not col0[0]["raw_text"].strip()
-            later = {c["row"] for c in cc if c["row"] > k}
-            filled = {c["row"] for c in cc if c["row"] > k and c["col"] == 0
-                      and c["raw_text"].strip()}
-            col0_usual = bool(later) and len(filled) >= 0.5 * len(later)
-            if col0_empty and col0_usual and any(c["raw_text"].strip() for c in first):
+            # continuation block: rows after the (repeated) header up to the first row whose
+            # first column is filled (one row, or several sub-rows of the continued item)
+            col_map = dict(zip(_nonempty_cols(cc), _nonempty_cols(pt["cells"]), strict=False))
+            col0_cells = [c for c in cc if c["col"] == 0 and c["row"] >= k]
+            start_rows = sorted(c["row"] for c in col0_cells if c["raw_text"].strip())
+            nr = max(c["row"] + c["row_span"] for c in cc)
+            end = start_rows[0] if start_rows else nr
+            block = [c for c in cc if k <= c["row"] < end]
+            # units of column 0: each column-0 cell (with its row span) and each row that has
+            # no column-0 cell at all (Docling omits empty cells); column 0 is "normally
+            # filled" when at least half of the units after the header have text
+            covered = {r for c in col0_cells for r in range(c["row"], c["row"] + c["row_span"])}
+            row_starts = {c["row"] for c in cc if c["row"] >= k}
+            units = len(col0_cells) + len(row_starts - covered)
+            col0_usual = units > 0 and len(start_rows) >= 0.5 * units
+            first_col0 = [c for c in col0_cells if c["row"] == k]
+            col0_empty = not first_col0 or not first_col0[0]["raw_text"].strip()
+            if end > k and col0_empty and col0_usual and any(
+                    c["raw_text"].strip() for c in block):
                 pc = pt["cells"]
                 last_row = max(c["row"] + c["row_span"] for c in pc) - 1
-                for c in first:
+                for c in sorted(block, key=lambda c: (c["row"], c["col"])):
                     if not c["raw_text"].strip():
                         continue
+                    pcol = col_map.get(c["col"], c["col"])
                     tgt = next((p for p in pc if p["row"] <= last_row < p["row"] + p["row_span"]
-                                and p["col"] <= c["col"] < p["col"] + p["col_span"]), None)
+                                and p["col"] <= pcol < p["col"] + p["col_span"]), None)
                     if tgt is None:
                         continue
                     for key in ("raw_text", "text", "review"):
                         tgt[key] = (tgt.get(key, "") + " " + c.get(key, "")).strip()
                     tgt["deleted_text"] = tgt.get("deleted_text", []) + c["deleted_text"]
                     tgt["added_text"] = tgt.get("added_text", []) + c["added_text"]
-                rest = [c for c in cc if c["row"] != k]
+                drop = end - k
+                rest = [c for c in cc if not (k <= c["row"] < end)]
                 for c in rest:
-                    if c["row"] > k:
-                        c["row"] -= 1
+                    if c["row"] >= end:
+                        c["row"] -= drop
                 t["cells"] = rest
                 t["continuation_row_merged_into_page"] = prev["page"]
                 for b in (prev, cur):
