@@ -47,7 +47,8 @@ from croer.paths import PROJECT_ROOT, RAW_DIR
 STRIKE_MAX_THICKNESS = 2.5  # pt; strike rules seen: 0.6 pt; footnote separator 1.5 pt
 STRIKE_BAND = (0.10, 0.50)  # (baseline - y) / font size
 STRIKE_MIN_COVERAGE = 0.80  # share of the segment's length that lies over characters
-STRIKE_MIN_CHAR_OVERLAP = 0.5  # share of a character's width the segment must cover
+STRIKE_MIN_CHAR_OVERLAP = 0.5
+STRIKE_MAX_WORD_GAP = 1.5  # x font size; larger gaps are not word spaces  # share of a character's width the segment must cover
 YELLOW_TOL = 0.15
 RULE_MAX_THICKNESS = 2.5
 RULE_CLUSTER_TOL = 2.0
@@ -170,7 +171,14 @@ def mark_chars(chars: list[Char], thin: list[Seg], yellow: list[Seg]) -> list[di
                 hits.append(ch)
         if not hits:
             continue
-        covered = _merged_length([(max(c.x0, s.x0), min(c.x1, s.x1)) for c in hits])
+        spans = [(max(c.x0, s.x0), min(c.x1, s.x1)) for c in hits]
+        # word gaps between struck characters of one line count as covered: justified text
+        # has wide spaces that are not drawn as characters
+        line = sorted(hits, key=lambda c: c.x0)
+        spans += [(a.x1, b.x0) for a, b in itertools.pairwise(line)
+                  if abs(a.baseline - b.baseline) < 0.5 * a.size
+                  and 0 < b.x0 - a.x1 <= STRIKE_MAX_WORD_GAP * a.size]
+        covered = _merged_length(spans)
         coverage = covered / max(s.x1 - s.x0, 0.1)
         if coverage < STRIKE_MIN_COVERAGE:
             continue
@@ -340,6 +348,21 @@ def heading_level(text: str, last_numbered: int | None) -> tuple[int, str | None
     if m:
         return (last_numbered or 0) + 1, m.group(1) + ")", "letter_below_numbered"
     return (last_numbered or 0) + 1, None, "unnumbered_below_numbered"
+
+
+def _toc_key(text: str) -> str:
+    return re.sub(r"[^\w]+", " ", _norm(text)).strip().casefold()
+
+
+def toc_levels(pdf_doc: Any) -> dict[str, int]:
+    """Heading title -> level from the document's own table of contents ("Sadržaj"), read
+    with guidelines_parser (level from the indentation of the entry). Used for unnumbered
+    headings (KI UzP has no heading numbers). Empty when there is no TOC."""
+    from croer.ingestion.guidelines_parser import page_lines, parse_toc
+
+    pages = [page_lines(pdf_doc[i])[1] for i in range(min(pdf_doc.page_count, 6))]
+    entries, _ = parse_toc(pages)
+    return {_toc_key(e.title): e.level for e in entries}
 
 
 # ------------------------------------------------------------------ tables
@@ -556,6 +579,8 @@ def assemble(pdf: Path, docling_doc: dict, use_azure: bool = True) -> tuple[list
         return cache[n]
 
     blocks, fallbacks, last_numbered, running = [], [], None, []
+    seen_article = False
+    toc = toc_levels(pdf_doc)
     seen = set()
     for ch in docling_doc["body"]["children"]:
         for kind, item in _walk(docling_doc, ch["$ref"]):
@@ -565,8 +590,10 @@ def assemble(pdf: Path, docling_doc: dict, use_azure: bool = True) -> tuple[list
             label = item.get("label")
             if label in DROP_LABELS or item.get("content_layer") == "furniture":
                 continue
-            if kind != "tables" and RUNNING_RE.match(item.get("text", "")):
-                running.append({"page": item["prov"][0]["page_no"], "text": item["text"]})
+            full = f"{item.get('marker', '')} {item.get('text', '')}".strip()
+            if kind != "tables" and (RUNNING_RE.match(item.get("text", ""))
+                                     or RUNNING_RE.match(full)):
+                running.append({"page": item["prov"][0]["page_no"], "text": full})
                 continue
             prov = item["prov"][0]
             n = prov["page_no"]
@@ -587,7 +614,18 @@ def assemble(pdf: Path, docling_doc: dict, use_azure: bool = True) -> tuple[list
                     rec["marker"] = item["marker"]
                 if label in ("section_header", "title"):
                     level, num, src = heading_level(m.text, last_numbered)
-                    if src == "numbering":
+                    if src == "article":
+                        seen_article = True
+                    if src == "numbering" and seen_article and "." in num:
+                        # "4.1. Korisnik dostavlja ..." inside an article (Opći uvjeti, Ugovor)
+                        # is a numbered paragraph, not a heading (Marija, 18 Nov 2026)
+                        rec.update({"type": "text", "heading_demoted": "numbered_paragraph"})
+                        blocks.append(rec)
+                        continue
+                    toc_level = toc.get(_toc_key(m.text))
+                    if src not in ("numbering", "article") and toc_level:
+                        level, src = toc_level, "toc"
+                    if src in ("numbering", "toc"):
                         last_numbered = level
                     rec.update({"level": level, "numbering": num, "level_source": src})
                     if src == "article":

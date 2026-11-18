@@ -178,3 +178,46 @@ def test_underline_is_not_a_row_rule(tmp_path):
     L.mark_chars(chars, thin, yellow)
     grid = L.pdf_grid((72, 100, 372.5, 160.5), thin, chars)
     assert grid["grid_rows"] == 1 and grid["nonempty_rows"] == 1
+
+
+def test_strike_over_justified_text_with_wide_spaces(tmp_path):
+    def draw(page):
+        x = 72
+        for w in ["pogonu", "koji", "su", "manji", "od", "20%", "nisu"]:
+            page.insert_text((x, 100), w, fontsize=FS)
+            x += pymupdf.get_text_length(w, fontsize=FS) + 12  # wide justified spaces
+
+    path, _ = make_page(tmp_path, draw)
+    doc = pymupdf.open(path)
+    p = doc[0]
+    a, b = word_box(p, "koji"), word_box(p, "20%")
+    strike(p, pymupdf.Rect(a.x0, a.y0, b.x1, b.y1))
+    doc.save(tmp_path / "t2.pdf")
+    page = pymupdf.open(tmp_path / "t2.pdf")[0]
+    chars = L.page_chars(page)
+    L.mark_chars(chars, *L.page_segments(page))
+    assert "".join(c.c for c in chars if c.struck) == "kojisumanjiod20%"
+
+
+def _text_item(i, label, text, y, marker=None):
+    it = {"self_ref": f"#/texts/{i}", "label": label, "text": text, "children": [],
+          "content_layer": "body",
+          "prov": [{"page_no": 1, "bbox": {"l": 72, "t": 842 - y, "r": 500, "b": 842 - y - 12,
+                                           "coord_origin": "BOTTOMLEFT"}}]}
+    if marker:
+        it["marker"] = marker
+    return it
+
+
+def test_running_header_list_item_dropped_and_article_paragraphs_demoted(tmp_path):
+    path, _ = make_page(tmp_path, lambda page: page.insert_text((72, 100), "x", fontsize=FS))
+    items = [_text_item(0, "list_item", "Izmjena Poziva", 40, marker="2."),
+             _text_item(1, "section_header", "Članak 4.", 100),
+             _text_item(2, "section_header", "4.1. Korisnik dostavlja podneske.", 130),
+             _text_item(3, "section_header", "Članak 5.", 160)]
+    doc = {"body": {"children": [{"$ref": f"#/texts/{i}"} for i in range(4)]},
+           "texts": items, "groups": [], "tables": []}
+    blocks, summary = L.assemble(path, doc)
+    assert [b["type"] for b in blocks] == ["section_header", "text", "section_header"]
+    assert blocks[1]["heading_demoted"] == "numbered_paragraph"
+    assert summary["running_headers_dropped"][0]["text"] == "2. Izmjena Poziva"
