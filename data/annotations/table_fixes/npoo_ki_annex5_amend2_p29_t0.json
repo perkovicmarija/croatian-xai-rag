@@ -15,7 +15,7 @@
  "method_detail": "Rows and columns from the ruled lines of the PDF (cells merged where no separating line is drawn), cell text from the PDF text layer inside each cell box (struck text included; the pipeline marks struck and highlighted text again from the page). Compared with the page image (source.png) cell by cell; manual corrections listed in notes.",
  "prepared_by": "assistant",
  "prepared_at": "2026-11-18",
- "verified_by": "",
+ "verified_by": "M.P.",
  "notes": "manual: split r4 c2 into two rows at \"Nepravilnosti povezene s povredom\" (separating line not detected; checked against the page image)",
  "cells": [
   {
@@ -226,5 +226,6 @@
     761.2
    ]
   }
- ]
+ ],
+ "verified_at": "2026-11-18"
 }
