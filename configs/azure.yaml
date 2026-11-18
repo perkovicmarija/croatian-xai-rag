@@ -18,9 +18,10 @@ openai:
       model_version: "2026-09-22"
       deployment_type: GlobalStandard
       tpm: 100000
-      # USD per 1M tokens. Fill in from the Azure pricing page before reporting costs;
-      # while null, the usage log records tokens and cost_usd = null.
-      price_per_1m_tokens: {input: null, cached_input: null, output: null}
+      # USD per 1M tokens. PROVISIONAL (Marija, 18 Nov 2026): OpenAI price list; to be checked
+      # in Azure Cost Management. cached_input null = billed as input.
+      price_per_1m_tokens: {input: 0.10, cached_input: null, output: 0.50}
+      price_note: "provisional, OpenAI price list; check in Azure Cost Management"
 
 document_intelligence:
   endpoint_env: AZURE_DI_ENDPOINT
