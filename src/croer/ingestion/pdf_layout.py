@@ -51,6 +51,7 @@ STRIKE_MIN_CHAR_OVERLAP = 0.5  # share of a character's width the segment must c
 YELLOW_TOL = 0.15
 RULE_MAX_THICKNESS = 2.5
 RULE_CLUSTER_TOL = 2.0
+UNDERLINE_MIN_COVERAGE = 0.7
 RULE_MIN_LENGTH = 40.0  # pt; shorter horizontal segments are not row rules
 TABLE_MIN_WORD_RECALL = 0.95
 TABLE_MIN_CELL_ORDER = 0.97  # min share of a cell's characters aligned in PDF order
@@ -354,6 +355,19 @@ def _cluster(values: list[float], tol: float = RULE_CLUSTER_TOL) -> list[float]:
     return [sum(c) / len(c) for c in out]
 
 
+def is_underline(s: Seg, chars: list[Char]) -> bool:
+    """A horizontal segment just below the baseline of the characters above it, mostly
+    covered by them (underlined words are not row rules)."""
+    ymid = (s.y0 + s.y1) / 2
+    above = [c for c in chars if not c.c.isspace() and c.size > 0
+             and -0.05 * c.size <= ymid - c.baseline <= 0.35 * c.size
+             and min(c.x1, s.x1) > max(c.x0, s.x0)]
+    if not above:
+        return False
+    covered = _merged_length([(max(c.x0, s.x0), min(c.x1, s.x1)) for c in above])
+    return covered / max(s.x1 - s.x0, 0.1) >= UNDERLINE_MIN_COVERAGE
+
+
 def pdf_grid(box, thin: list[Seg], chars: list[Char]) -> dict:
     """Non-empty rows and columns of the ruled grid inside `box` (None if not ruled)."""
     x0, y0, x1, y1 = box
@@ -362,7 +376,7 @@ def pdf_grid(box, thin: list[Seg], chars: list[Char]) -> dict:
               and s.y1 <= y1 + pad and not s.strike]
     min_len = min(RULE_MIN_LENGTH, 0.2 * (x1 - x0))  # drops underlines of short words
     ys = _cluster([(s.y0 + s.y1) / 2 for s in inside
-                   if s.horizontal and s.x1 - s.x0 >= min_len])
+                   if s.horizontal and s.x1 - s.x0 >= min_len and not is_underline(s, chars)])
     xs = _cluster([(s.x0 + s.x1) / 2 for s in inside if s.vertical])
     if len(ys) < 2 or len(xs) < 2:
         return {"ruled": False}

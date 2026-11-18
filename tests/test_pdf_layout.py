@@ -162,3 +162,19 @@ def test_table_fallback_to_azure_when_docling_fails(tmp_path, monkeypatch):
     good = [_cell(1, 1, "45", (172, 120, 272, 140)) if c["text"] == "45" else c for c in bad]
     blocks, summary = L.assemble(path, _docling_doc(good, box))
     assert blocks[0]["table"]["source"] == "docling" and not summary["azure_fallbacks"]
+
+
+def test_underline_is_not_a_row_rule(tmp_path):
+    def draw(page):
+        _ruled_table(page, 72, 100, [300], [60])
+        page.insert_text((80, 120), "Prijavitelj ne unosi vrijednosti ovog pokazatelja", fontsize=FS)
+        r = page.search_for("ne unosi vrijednosti")[0]
+        page.draw_rect(pymupdf.Rect(r.x0, r.y1 - 1.5, r.x1, r.y1 - 1.0), color=None, fill=(0, 0, 0))
+        page.insert_text((80, 145), "Dokaz: Odobren ZNS", fontsize=FS)
+
+    _, page = make_page(tmp_path, draw)
+    chars = L.page_chars(page)
+    thin, yellow = L.page_segments(page)
+    L.mark_chars(chars, thin, yellow)
+    grid = L.pdf_grid((72, 100, 372.5, 160.5), thin, chars)
+    assert grid["grid_rows"] == 1 and grid["nonempty_rows"] == 1
