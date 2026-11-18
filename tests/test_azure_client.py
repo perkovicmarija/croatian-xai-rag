@@ -142,3 +142,12 @@ def test_config_errors_are_not_retried(tmp_path):
     with pytest.raises(urllib.error.URLError):
         chat.complete(MSG)
     assert len(calls) == 1
+
+
+def test_repeat_index_is_in_key_but_not_sent(tmp_path):
+    chat, t = make_chat(tmp_path, [(200, ok_body(), {}), (200, ok_body(), {})])
+    chat.complete(MSG, seed=42, repeat=0)
+    chat.complete(MSG, seed=42, repeat=1)
+    chat.complete(MSG, seed=42, repeat=1)
+    assert len(t.calls) == 2
+    assert all(b"repeat" not in call[3] for call in t.calls)

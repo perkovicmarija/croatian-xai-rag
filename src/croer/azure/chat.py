@@ -66,9 +66,15 @@ class AzureChat(AzureBase):
             ) / 1e6
         return out
 
-    def complete(self, messages: list[dict], **params) -> dict:
-        """One cached chat completion. `params` go into the request body unchanged."""
+    def complete(self, messages: list[dict], repeat: int | None = None, **params) -> dict:
+        """One cached chat completion. `params` go into the request body unchanged.
+
+        `repeat` (e.g. 0..4) is part of the cache key only and is never sent: it allows a
+        deliberate repeatability test of an otherwise identical call.
+        """
         spec = self.spec(messages, params)
+        if repeat is not None:
+            spec["repeat"] = repeat
         key = self.secret(self.config["openai"]["key_env"])
         deployment = self.secret(self.dep_cfg["deployment_env"])
 
