@@ -1,9 +1,12 @@
 """Generate the train/validation/test split ONCE (frozen afterwards; decisions 17 and 18 Nov 2026).
 
-* Groups are topics (`topic_id`). Similar questions of Tranzicija 2022 and Tranzicija 2024
-  (same similarity as the duplicate detection: SequenceMatcher ratio >= 0.90 on normalised
-  questions) are merged into one topic first, so a question and its near-copy in the other call
-  never fall into different splits.
+* Groups are topics (`topic_id`). Similar questions of Tranzicija 2022 and Tranzicija 2024 are
+  merged into one topic first, so a question and its near-copy in the other call never fall into
+  different splits. Similarity as in the duplicate detection (SequenceMatcher ratio on normalised
+  questions), threshold CROSS_CALL_THRESHOLD = the review threshold 0.60: no cross-call pair
+  reaches the automatic 0.90 (highest 0.704), while the three pairs above 0.60 are the same
+  topic (e.g. "kupnja viličara" / "nabava električnog viličara"); merging too much only costs
+  split balance, merging too little leaks.
 * KI is split on its own (stratified by category); Tranzicija 2022 and 2024 are split together
   (stratified by call and category). Fractions 0.6/0.2/0.2, seed 42 (`split_by_group`).
 * Output data/splits/splits.json; refuses to overwrite an existing file.
@@ -20,11 +23,12 @@ from collections import Counter
 from pathlib import Path
 
 from croer.data.splits import DEFAULT_FRACTIONS, split_by_group
-from croer.ingestion.qa_duplicates import AUTO_THRESHOLD, normalize_question, similar_pairs
+from croer.ingestion.qa_duplicates import REVIEW_THRESHOLD, normalize_question, similar_pairs
 from croer.paths import PROCESSED_DIR, SPLITS_DIR
 from croer.provenance import git_hash
 
 SEED = 42
+CROSS_CALL_THRESHOLD = REVIEW_THRESHOLD
 TRANZICIJA = ("npoo_tranzicija_2022", "npoo_tranzicija_2024")
 
 
@@ -41,7 +45,7 @@ def cross_call_topics(items: list[dict]) -> tuple[dict[str, str], list[dict]]:
     tr = [q for q in items if q["call"] in TRANZICIJA]
     topic = {q["question_id"]: f"{q['call']}:{q['topic_id']}" for q in tr}
     pairs = similar_pairs([normalize_question(q["question"]) for q in tr],
-                          min_ratio=AUTO_THRESHOLD)
+                          min_ratio=CROSS_CALL_THRESHOLD)
     merges = []
     for p in pairs:
         a, b = tr[p.a], tr[p.b]
@@ -79,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         "created_at": dt.date.today().isoformat(), "git_hash": git_hash(), "seed": SEED,
         "fractions": DEFAULT_FRACTIONS, "group_key": "topic_id (+ cross-call merges)",
         "stratify": {"npoo_ki": "category", "tranzicija_2022+2024": "call + category"},
-        "cross_call_similarity_threshold": AUTO_THRESHOLD,
+        "cross_call_similarity_threshold": CROSS_CALL_THRESHOLD,
         "cross_call_merges": merges,
         "question_groups": {q["question_id"]: q["split_group"] for q in items},
         "questions": questions,
