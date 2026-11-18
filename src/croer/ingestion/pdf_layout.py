@@ -758,7 +758,7 @@ def _table_block(pdf, item, page, chars, thin, box, use_azure, fallbacks,
         for c in cells:
             c["box"] = [round(v, 1) for v in c["box"]]
         return {"table": {"source": "manual_fix", "check": f_check, "docling_check": check,
-                          "azure": None, "cells": cells,
+                          "azure": None, "cells": cells, "header_rows": fix.get("header_rows"),
                           "manual_fix": {"fix_id": fix["fix_id"], "method": fix["method"],
                                          "verified_by": fix.get("verified_by", "")}},
                 "text": render_table(cells, "text", markers=False),
@@ -800,38 +800,114 @@ def _table_block(pdf, item, page, chars, thin, box, use_azure, fallbacks,
             "added_text": [a for c in cells for a in c["added_text"]]}
 
 
+HEADER_MAX_WORDS_CELL = 25
+HEADER_MAX_WORDS_ROW = 50
+
+
+def _ncol(cells: list[dict]) -> int:
+    return max(c["col"] + c["col_span"] for c in cells) if cells else 0
+
+
+def _row_cells(cells: list[dict], r: int) -> list[dict]:
+    return [c for c in cells if c["row"] == r]
+
+
+def own_header_rows(table: dict) -> int:
+    """Number of leading header rows of a table on its own page.
+
+    Manual fixes state it (`header_rows`). Otherwise: leading rows that Docling or Azure flag
+    as column headers and that look like a header (short cells); a glossary row
+    ("TRL | TRL se odnosi na ...") or a continued data row is never a header."""
+    if table.get("header_rows") is not None:
+        return table["header_rows"]
+    cells, n = table["cells"], 0
+    nr = max((c["row"] + c["row_span"] for c in cells), default=0)
+    while n < nr:
+        row = _row_cells(cells, n)
+        words = [len(c["raw_text"].split()) for c in row]
+        if not row or not all(c.get("header") for c in row) or \
+                max(words, default=0) > HEADER_MAX_WORDS_CELL or sum(words) > HEADER_MAX_WORDS_ROW:
+            break
+        n += 1
+    return n
+
+
+def header_labels(cells: list[dict], n: int) -> tuple[str | None, list[str]]:
+    """(caption, column labels) from the first n rows: a row spanning all columns is the table
+    caption; other rows give the column labels (several rows joined with " / ")."""
+    nc = _ncol(cells)
+    caption, labels = [], [[] for _ in range(nc)]
+    for r in range(n):
+        row = _row_cells(cells, r)
+        if len(row) == 1 and row[0]["col_span"] == nc:
+            caption.append(row[0]["text"] if "text" in row[0] else row[0]["raw_text"])
+            continue
+        for c in row:
+            t = (c["text"] if "text" in c else c["raw_text"]).strip()
+            for k in range(c["col"], c["col"] + c["col_span"]):
+                if t and t not in labels[k]:
+                    labels[k].append(t)
+    return (" ".join(caption) or None), [" / ".join(x) for x in labels]
+
+
+def _norm_row(cells: list[dict], r: int) -> list[str]:
+    return [re.sub(r"\W+", " ", c["raw_text"]).strip().casefold()
+            for c in sorted(_row_cells(cells, r), key=lambda c: c["col"])]
+
+
 def merge_continuation_rows(blocks: list[dict],
                             page_heights: dict[int, float] | None = None) -> list[dict]:
-    """A table that starts a page with a row whose first column is empty continues the last
-    row of the table that ended the previous page: append that row's cell texts to the
-    previous table's last row (same number of columns) and drop the row (Marija, 18 Nov)."""
+    """Link tables that continue across pages and set every table's header.
+
+    A table continues the previous one when it is the first block of its page, the previous
+    block is a table that reaches the bottom of the previous page, and both have the same number
+    of columns. Such a table inherits the header of the table where it starts (Marija, 18 Nov):
+    its leading rows count as a header only if they repeat that header; otherwise it has no
+    header row of its own. The first row after its (repeated) header is a continuation of the
+    previous table's last row when its first column is empty and column 0 is normally filled:
+    that row is appended to the previous table's last row and dropped.
+    Sets table["header_rows"], ["caption"], ["header"] (column labels) and ["header_from_page"].
+    Returns the merged continuation rows."""
     merged = []
-    i = 1
+    i = 0
     while i < len(blocks):
         cur = blocks[i]
+        if cur["type"] != "table":
+            i += 1
+            continue
+        t = cur["table"]
+        cc = t["cells"]
         prev = next((b for b in reversed(blocks[:i]) if b["type"] not in ("footnote",)), None)
         page_first = all(b["page"] != cur["page"] for b in blocks[:i])
-        if (cur["type"] == "table" and prev is not None and prev["type"] == "table"
-                and prev["page"] == cur["page"] - 1 and page_first):
-            pc, cc = prev["table"]["cells"], cur["table"]["cells"]
-            ncol = lambda cells: max(c["col"] + c["col_span"] for c in cells)
-            first = [c for c in cc if c["row"] == 0]
+        continues = False
+        if prev is not None and prev["type"] == "table" and prev["page"] == cur["page"] - 1 \
+                and page_first and cc and prev["table"]["cells"] \
+                and _ncol(prev["table"]["cells"]) == _ncol(cc):
+            h = (page_heights or {}).get(prev["page"], 842.0)
+            continues = prev["bbox"][3] >= CONTINUATION_MIN_BOTTOM * h if prev.get("bbox") \
+                else True
+        own = own_header_rows(t)
+        if continues:
+            pt = prev["table"]
+            origin_rows = pt.get("origin_header_rows_text", [])
+            k = 0  # leading rows that repeat the origin header
+            while k < len(origin_rows) and _norm_row(cc, k) == origin_rows[k]:
+                k += 1
+            t["header_rows"] = k
+            t["header_repeated"] = k > 0
+            t["caption"], t["header"] = pt.get("caption"), pt.get("header", [])
+            t["header_from_page"] = pt.get("header_from_page", prev["page"])
+            t["origin_header_rows_text"] = origin_rows
+            # continuation row: first row after the (repeated) header
+            first = _row_cells(cc, k)
             col0 = [c for c in first if c["col"] == 0]
-            # Docling omits empty cells, so a missing column-0 cell counts as empty
             col0_empty = not col0 or not col0[0]["raw_text"].strip()
-            # ... and column 0 is normally filled in this table (KI Prilog 6 leaves it empty
-            # in most rows: there an empty column 0 is not a continuation)
-            later = {c["row"] for c in cc if c["row"] > 0}
-            filled = {c["row"] for c in cc if c["row"] > 0 and c["col"] == 0
+            later = {c["row"] for c in cc if c["row"] > k}
+            filled = {c["row"] for c in cc if c["row"] > k and c["col"] == 0
                       and c["raw_text"].strip()}
             col0_usual = bool(later) and len(filled) >= 0.5 * len(later)
-            # ... and the previous table runs to the bottom of its page (a row can only be
-            # cut by the page end; Tranzicija 2024 UzP p. 72 ends mid-page)
-            h = (page_heights or {}).get(prev["page"], 842.0)
-            reaches_bottom = prev["bbox"][3] >= CONTINUATION_MIN_BOTTOM * h if prev.get(
-                "bbox") else True
-            if (pc and cc and ncol(pc) == ncol(cc) and col0_empty and col0_usual
-                    and reaches_bottom and any(c["raw_text"].strip() for c in first)):
+            if col0_empty and col0_usual and any(c["raw_text"].strip() for c in first):
+                pc = pt["cells"]
                 last_row = max(c["row"] + c["row_span"] for c in pc) - 1
                 for c in first:
                     if not c["raw_text"].strip():
@@ -840,23 +916,30 @@ def merge_continuation_rows(blocks: list[dict],
                                 and p["col"] <= c["col"] < p["col"] + p["col_span"]), None)
                     if tgt is None:
                         continue
-                    for k in ("raw_text", "text", "review"):
-                        tgt[k] = (tgt.get(k, "") + " " + c.get(k, "")).strip()
+                    for key in ("raw_text", "text", "review"):
+                        tgt[key] = (tgt.get(key, "") + " " + c.get(key, "")).strip()
                     tgt["deleted_text"] = tgt.get("deleted_text", []) + c["deleted_text"]
                     tgt["added_text"] = tgt.get("added_text", []) + c["added_text"]
-                rest = [c for c in cc if c["row"] > 0]
+                rest = [c for c in cc if c["row"] != k]
                 for c in rest:
-                    c["row"] -= 1
-                cur["table"]["cells"] = rest
-                cur["table"]["continuation_row_merged_into_page"] = prev["page"]
+                    if c["row"] > k:
+                        c["row"] -= 1
+                t["cells"] = rest
+                t["continuation_row_merged_into_page"] = prev["page"]
                 for b in (prev, cur):
                     b["text"] = render_table(b["table"]["cells"], "text", markers=False)
                     b["deleted_text"] = [d for c in b["table"]["cells"] for d in c["deleted_text"]]
                     b["added_text"] = [a for c in b["table"]["cells"] for a in c["added_text"]]
                 merged.append({"page": cur["page"], "into_page": prev["page"]})
-                if not rest:
+                if len({c["row"] for c in rest}) <= k:  # nothing but the repeated header left
                     blocks.pop(i)
                     continue
+        else:
+            t["header_rows"] = own
+            t["header_repeated"] = False
+            t["caption"], t["header"] = header_labels(cc, own)
+            t["header_from_page"] = cur["page"] if own else None
+            t["origin_header_rows_text"] = [_norm_row(cc, r) for r in range(own)]
         i += 1
     return merged
 

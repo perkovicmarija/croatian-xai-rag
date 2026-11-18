@@ -381,3 +381,46 @@ def test_manual_table_fix_replaces_docling_and_keeps_markup(tmp_path):
     assert t["source"] == "manual_fix" and t["manual_fix"]["fix_id"] == "t_p1_t0"
     assert "| Zagreb | 50 |" in blocks[0]["text"] and blocks[0]["deleted_text"] == ["45"]
     assert summary["table_fixes_applied"] == ["t_p1_t0"] and not summary["table_fixes_unmatched"]
+
+
+def _hcell(r, c, text, header=False, col_span=1):
+    return {**_tcell(r, c, text), "header": header, "col_span": col_span}
+
+
+def test_glossary_row_is_not_a_header():
+    t = {"cells": [_hcell(0, 0, "TRL", True), _hcell(0, 1, " ".join(["riječ"] * 40), True),
+                   _hcell(1, 0, "Troškovi", False), _hcell(1, 1, "Troškovi su ...", False)]}
+    assert L.own_header_rows(t) == 0
+
+
+def test_repeated_header_and_continuation_row_after_it():
+    head = [_hcell(0, 0, "Br.", True), _hcell(0, 1, "Nepravilnost", True),
+            _hcell(0, 2, "Opis", True)]
+    prev = {"page": 28, "type": "table", "bbox": [60, 50, 535, 800], "table": {"cells": head + [
+        _hcell(1, 0, "5."), _hcell(1, 1, "Promjena vlasništva"), _hcell(1, 2, "početak")]}}
+    cur = {"page": 29, "type": "table", "bbox": [60, 50, 535, 800], "table": {
+        "header_rows": 1, "cells": [
+            _hcell(0, 0, "Br."), _hcell(0, 1, "Nepravilnost"), _hcell(0, 2, "Opis"),
+            _hcell(1, 2, "nastavak"),
+            _hcell(2, 0, "6."), _hcell(2, 1, "Informiranje"), _hcell(2, 2, "opis 6")]}}
+    blocks = [prev, cur]
+    merged = L.merge_continuation_rows(blocks, {28: 842.0})
+    assert merged == [{"page": 29, "into_page": 28}]
+    assert prev["table"]["cells"][-1]["text"] == "početak nastavak"
+    assert cur["table"]["header_rows"] == 1 and cur["table"]["header_repeated"]
+    assert cur["table"]["header"] == ["Br.", "Nepravilnost", "Opis"]
+    assert {c["row"] for c in cur["table"]["cells"]} == {0, 1}
+
+
+def test_continued_table_without_header_inherits_it():
+    prev = {"page": 46, "type": "table", "bbox": [70, 60, 550, 790], "table": {"cells": [
+        _hcell(0, 0, "RB", True), _hcell(0, 1, "Dokument", True),
+        _hcell(1, 0, "10."), _hcell(1, 1, "GFI-POD ili")]}}
+    cur = {"page": 47, "type": "table", "bbox": [70, 60, 550, 700], "table": {"cells": [
+        _hcell(0, 0, "", True), _hcell(0, 1, "poreza na dohodak", True),
+        _hcell(1, 0, "11."), _hcell(1, 1, "Dokazi"), _hcell(2, 0, "12."),
+        _hcell(2, 1, "Glavni projekt")]}}
+    L.merge_continuation_rows([prev, cur], {46: 842.0})
+    assert cur["table"]["header_rows"] == 0 and cur["table"]["header"] == ["RB", "Dokument"]
+    assert cur["table"]["header_from_page"] == 46
+    assert prev["table"]["cells"][-1]["text"] == "GFI-POD ili poreza na dohodak"
