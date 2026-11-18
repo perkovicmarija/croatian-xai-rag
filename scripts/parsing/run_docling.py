@@ -38,10 +38,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pages", type=Path, required=True)
     ap.add_argument("--out-root", type=Path, required=True)
+    ap.add_argument("--skip-existing", action="store_true",
+                    help="skip entries whose docling.json exists (resume after a time-out)")
     args = ap.parse_args()
     conv, opts = converter()
     for spec in json.loads(args.pages.read_text(encoding="utf-8")):
         out = args.out_root / spec["id"]
+        if args.skip_existing and (out / "docling.json").exists():
+            continue
         out.mkdir(parents=True, exist_ok=True)
         kw = {}
         if "page" in spec:

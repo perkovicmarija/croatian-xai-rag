@@ -1,0 +1,21 @@
+#!/bin/bash
+# Docling on all guideline and annex PDFs of one call (scripts/parsing/parse_call_pdfs.py list).
+# Submit: qsub -v CALL=npoo_ki scripts/supek/docling_call.pbs   (resumes: --skip-existing)
+#PBS -N docling_call
+#PBS -q cpu-test
+#PBS -l select=1:ncpus=8:mem=24GB
+#PBS -l walltime=01:00:00
+#PBS -j oe
+cd "$PBS_O_WORKDIR"
+export WORK=/lustre/scratch/mperkovi2
+export HF_HOME=$WORK/hf_cache
+export HF_HUB_OFFLINE=1
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+echo "call: $CALL"
+apptainer exec -B /lustre \
+  --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" \
+  --env DOCLING_ARTIFACTS_PATH=$WORK/docling_models \
+  --env OMP_NUM_THREADS=8 \
+  "$SIF" $WORK/venvs/docling/bin/python scripts/parsing/run_docling.py \
+  --pages data/interim/docling/$CALL/docs.json --out-root data/interim/docling/$CALL --skip-existing
