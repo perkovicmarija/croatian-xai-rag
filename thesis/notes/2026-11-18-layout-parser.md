@@ -100,7 +100,7 @@ Problems found and fixed while building it:
   only by unit tests. "Članak 7."–"Članak 9." get level 2 with `article`. Single pages carry no
   heading context from earlier pages ("A)" on KI UzP p. 12 gets level 1). A full-document run
   keeps the context.
-- Limits: 14 pages; the random sample has 7 of 10 pages from Tranzicija 2022 and none from
+- Limits: 14 pages; the random sample has 8 of 10 pages from Tranzicija 2022, 2 from KI and none from
   Tranzicija 2024; most random pages have no tables or markup.
 
 ## Manual check (5 pages chosen for Marija)

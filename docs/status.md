@@ -1,7 +1,7 @@
 # Project status
 
 Read this at the start of every session; update it at the end of every task (CLAUDE.md).
-Last updated: **17 Nov 2026**.
+Last updated: **18 Nov 2026**.
 
 ## Current state
 
@@ -12,20 +12,29 @@ Last updated: **17 Nov 2026**.
   Tranzicija 2024 406/406. Six external legal acts downloaded (`data/raw/legal/`).
 - **Parsers**: Q&A, UzP (with yellow highlights), notices, external references, forms
   (docx/xlsx, `croer.ingestion.forms_parser`, keeps highlight and strikethrough).
-  Not done yet: annex PDFs, passage builder (`docs/schemas.md` §2), `corpus.jsonl`.
+  **PDF layout parser** (`croer.ingestion.pdf_layout`, decision 18 Nov): Docling structure +
+  PyMuPDF amendment markup (valid text without struck text; `deleted_text`, `added_text`) +
+  Azure DI fallback for tables failing the automatic check. Checked on 14 pages
+  (`thesis/notes/2026-11-18-layout-parser.md`): 7/8 tables pass with Docling, Azure never used,
+  1 table (Tranzicija 2024 Prilog 3 p. 4) fails with both and keeps Docling, marked.
+  Not done yet: full-document run for UzP and annexes, passage builder (`docs/schemas.md` §2),
+  `corpus.jsonl`.
 - **Splits**: not generated yet (`data/splits/` is empty). Once generated they are frozen
   (decision 17 Nov).
 - **Azure**: `rg-croer`, Sweden Central. Judge candidate `gpt-6-luna` 2026-09-22 probed;
-  Document Intelligence works (API 2024-11-30). Shared client `croer.azure` (cache, retry,
-  usage log). Notes: `thesis/notes/2026-11-17-azure-setup.md`.
-- **PDF parsing comparison** (PyMuPDF, Docling, Azure DI on 4 hard table pages) done:
-  `thesis/notes/2026-11-17-parsing-comparison.md`. No parser chosen yet.
+  **not fully repeatable** (seed 42, temperature 0, reasoning none: 4/5 identical), so the cached
+  output is the result of record. Provisional prices 0.10/0.50 USD per 1M tokens (to check in
+  Azure Cost Management); Document Intelligence price null. Document Intelligence works (API
+  2024-11-30). Shared client `croer.azure` (cache with `repeat` index, retry, usage log).
+  Notes: `thesis/notes/2026-11-17-azure-setup.md`.
+- **Dependencies**: `uv.lock` maintained on Supek with uv 0.13.9 (`docs/supek.md`).
 
 ## Open decisions (and why they are open)
 
 | Decision | Who | Why open / what it depends on |
 | --- | --- | --- |
-| **PDF parser for UzP and annexes** (PyMuPDF, Docling, Azure DI, or a combination) | Marija | She asked to see the comparison first and decide herself. Trade-off: Azure/Docling give correct tables but lose struck-through text (amendment markup that the outdated scenarios need); PyMuPDF keeps markup but breaks tables |
+| Layout parser output acceptable? | Marija | Manual check of 5 pages pending (list in `thesis/notes/2026-11-18-layout-parser.md`, paths in `data/interim/layout_check/index.tsv`) |
+| What to do with tables that fail both Docling and Azure | Marija | Now: Docling kept and marked `check.passed = false` (1 of 8 tables on the check pages) |
 | **Final LLM judge**: `gpt-6-luna` vs `gpt-oss-120b` | Marija, on data | Chosen by agreement with 150 manually rated examples, which do not exist yet |
 | Main generator model | after the pilot | By accuracy and calibration on pilot questions (decision 17 Nov) |
 | Workshop (EACL SRW 15 Dec or SlavicNLP 9 Jan) | supervisor, 6 Dec | Depends on pilot results |
@@ -34,20 +43,20 @@ Last updated: **17 Nov 2026**.
 
 ## Next steps
 
-1. Marija chooses the PDF parser (or a combination) → parse annexes and UzP for all three calls.
-2. Fill Azure prices in `configs/azure.yaml` (tokens and pages are already logged).
-3. Run `uv lock` on the laptop (`pyproject.toml` gained `python-docx`, `openpyxl`).
-4. Review topic-group candidates → generate and freeze splits (seed 42, by `topic_id`).
-5. Passage builder → `corpus.jsonl` with version metadata.
-6. Pilot: 30 KI train questions × 6 scenarios, all three models, by **6 Dec 2026**.
-7. Judge: repeatability test of `gpt-6-luna` (`seed`, `temperature=0`,
-   `reasoning_effort="none"`); later 150 manually rated examples for the judge choice.
-8. Pending manual fix: KI Q&A 3.53 has "Invalid DateTime" as answer date in the source PDF.
+1. Marija checks 5 pages of the layout parser output.
+2. Full-document Docling run (CPU job) for all UzP and annex PDFs of the three calls, then
+   assembly with `croer.ingestion.pdf_layout` (keep heading context across pages).
+3. Review topic-group candidates → generate and freeze splits (seed 42, by `topic_id`).
+4. Passage builder → `corpus.jsonl` with version metadata.
+5. Pilot: 30 KI train questions × 6 scenarios, all three models, by **6 Dec 2026**.
+6. Judge: 150 manually rated examples for the choice between `gpt-6-luna` and `gpt-oss-120b`;
+   confirm Luna prices in Azure Cost Management.
+7. Pending manual fix: KI Q&A 3.53 has "Invalid DateTime" as answer date in the source PDF.
 
 ## Jobs in progress
 
-None (17 Nov 2026, `qstat -u mperkovi2` empty). Finished today: 1880193 (network check),
-1880214 (Docling comparison).
+None (18 Nov 2026, `qstat -u mperkovi2` empty). Finished: 1880193 (network check, 17 Nov),
+1880214 (Docling comparison, 17 Nov), 1881382 (Docling on the 14 layout-check pages, 18 Nov).
 
 ## Things Marija said that are not recorded elsewhere
 
@@ -57,5 +66,8 @@ None (17 Nov 2026, `qstat -u mperkovi2` empty). Finished today: 1880193 (network
   concrete examples.
 - Ask before installing anything new into a venv on scratch (she approved the Docling venv on
   17 Nov).
+- She does not use the laptop for this project: everything (including `uv lock`) runs on Supek.
+- Struck-through and highlighted text in amended documents is content, not formatting: never
+  drop it silently; keep it as `deleted_text` / `added_text`.
 - Earlier sessions were cleared before this file existed, so instructions given only in those
   chats may be missing here. Marija: add anything that is missing.

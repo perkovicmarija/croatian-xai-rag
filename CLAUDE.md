@@ -155,8 +155,11 @@ paper text later becomes the skeleton of the thesis chapters.
   Every call through `croer.azure` (cache, retry, usage log). **Compute nodes have no internet**:
   Azure calls run on the login node with the container's Python (the dev venv has no SSL).
   Notes: `thesis/notes/2026-11-17-azure-setup.md`.
-- PDF parsing comparison on 4 hard table pages (PyMuPDF, Docling, Azure DI) done; **parser choice
-  pending Marija's decision** (`thesis/notes/2026-11-17-parsing-comparison.md`). Forms (docx/xlsx)
-  are read directly: `croer.ingestion.forms_parser`.
+- PDF parsing (18 Nov): **Docling main parser, PyMuPDF layer for amendment markup (struck text
+  removed into `deleted_text`, yellow kept as `added_text`), Azure DI only as fallback for tables
+  failing the automatic check** (`croer.ingestion.pdf_layout`). Checked on 14 pages; full-document
+  run pending (`thesis/notes/2026-11-18-layout-parser.md`). Forms (docx/xlsx) are read directly:
+  `croer.ingestion.forms_parser`. `gpt-6-luna` is not fully repeatable (4/5 identical); the
+  cached output is the result of record.
 - Next: the pilot: 30 NPOO questions × 6 scenarios, by 6 Dec 2026. The pilot decides whether a
   workshop paper is submitted (see `docs/decisions.md`).
