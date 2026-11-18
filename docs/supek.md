@@ -95,8 +95,11 @@ PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python -m pytest -q
 /lustre/scratch/mperkovi2/venvs/dev/bin/ruff check src tests
 ```
 
-Do not run `uv lock` with this uv (0.13.9): it rewrites `uv.lock` to a newer lockfile revision
-than the laptop uses. Update the lock on the laptop.
+`uv.lock` is maintained **on Supek** (Marija does not use the laptop for this project; decision
+18 Nov 2026) with **uv 0.13.9** from the dev venv (lockfile `revision = 5`):
+`/lustre/scratch/mperkovi2/venvs/dev/bin/uv lock`. uv uses its own TLS, so it works from the login
+node although the dev venv's Python has no SSL. If uv is ever upgraded, record the new version
+here, because the lockfile revision can change.
 
 ## Network and Azure
 
