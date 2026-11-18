@@ -104,3 +104,27 @@ Also found while downloading (not in the list above; candidates to check):
   KI 4.1 and 2.35 (see `thesis/notes/2026-11-17-intangible-assets.md`).
 - **01.01.2025, Zakon o gradnji NN 145/2024**: a change *during* Tranzicija 2024 (answers from
   12.06.2024 to 18.06.2025), plus provisions of NN 125/2019 that only took effect on 01.01.2025.
+
+### Natural case: the savings rulebook cited without NN 96/23 in Tranzicija 2024 UzP
+
+Checked 18 Nov 2026 (PDF text layer of all four UzP versions). The Pravilnik o sustavu za
+praćenje, mjerenje i verifikaciju ušteda energije was amended by NN 96/2023 (in force
+31.08.2023), before the call opened.
+
+| UzP version (valid) | Places citing the rulebook | Citation |
+|---|---|---|
+| original (06.06.2024–15.07.2024) | p. 9, 15, 34, 47, 70 (×2) | **all six without 96/23**: "NN 98/21, 30/22" |
+| amend1_corr (24.07.2024–30.01.2025) | p. 9, 15, 47 | "NN 98/21, 30/22, 96/23" (96/23 added, highlighted on p. 47) |
+| | p. 34, 71 (×2) | still "NN 98/21, 30/22" |
+| amend2 (30.01.2025–23.04.2025) and amend3 (23.04.2025–30.06.2025) | p. 9, 16, 49 / p. 35, 73 (×2) | same as amend1: three places with 96/23, three without |
+
+Two natural cases for the benchmark:
+
+1. **Outdated reference at publication**: the original UzP cites a rulebook version already
+   superseded when the call opened (outdated evidence inside an official, valid document).
+2. **Inconsistency within one version**: from the first amendment on, the same UzP cites the
+   rulebook both with and without NN 96/23 (a natural internal contradiction about which
+   version applies; the text in force is the one with 96/23).
+
+Any question about the savings calculation or the Proračun ušteda answered after 31.08.2023 should
+rely on the version with 96/23.
