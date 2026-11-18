@@ -61,3 +61,10 @@ def test_large_table_split_by_row_with_labels():
 def test_split_long_respects_max_words():
     text = ". ".join(["Ovo je rečenica s nekoliko riječi"] * 100) + "."
     assert all(C.n_words(x) <= C.MAX_WORDS for x in C.split_long(text))
+
+
+def test_reconstruct_text_restores_struck_and_drops_highlighted():
+    review = ("Izvor provjere: Obrazac GFI-POD (odnosno ~~DOH~~ <mark>Obrazac P-PPI</mark> "
+              "(~~pozicija 4.3.1.~~ <mark>ukupni primici</mark>))")
+    assert C.reconstruct_text(review) == \
+        "Izvor provjere: Obrazac GFI-POD (odnosno DOH (pozicija 4.3.1.))"

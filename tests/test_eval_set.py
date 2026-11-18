@@ -40,3 +40,13 @@ def test_later_version_only_when_valid_version_missing():
 
 def test_no_date():
     assert valid_docs(DOCS, None) == ([], "no_date", [])
+
+
+def test_reconstructed_version_is_used_and_labelled():
+    docs = [DOCS[2], {"doc_id": "c_annex3_amend1_reconstructed", "version_id":
+                      "amend1_reconstructed", "doc_type": "annex", "valid_from": "2022-04-20",
+                      "valid_to": "2022-05-11", "reconstructed_from_markup": True,
+                      "reconstruction_confidence": "exact"}]
+    ids, status, missing = valid_docs(docs, "2022-04-21")
+    assert ids == ["c_annex3_amend1_reconstructed"] and status == "reconstructed_exact"
+    assert missing == []

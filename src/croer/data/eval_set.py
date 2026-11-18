@@ -15,6 +15,8 @@ used only for scenario S3 (Marija, 18 Nov 2026). valid_version_status:
   (e.g. KI answers before the 2nd amendment of 11.05.2022: the original and the 1st amendment
   are no longer published); the earliest available version is listed instead and the family is
   named in missing_valid_versions;
+* "reconstructed_probable" / "reconstructed_exact": the valid version is reconstructed from the
+  markup of a later amendment (KI before 11.05.2022; weakest confidence among the families);
 * "no_date": no answer date.
 
     PYTHONPATH=src python -m croer.data.eval_set
@@ -48,7 +50,7 @@ def load_docs(path: Path) -> dict[str, list[dict]]:
 def valid_docs(docs: list[dict], date: str | None) -> tuple[list[str], str, list[str]]:
     if not date:
         return [], "no_date", []
-    ids, missing = [], []
+    ids, missing, reconstructed = [], [], []
     families: dict[str, list[dict]] = defaultdict(list)
     for d in docs:
         if d.get("doc_type") == "notice":
@@ -62,12 +64,23 @@ def valid_docs(docs: list[dict], date: str | None) -> tuple[list[str], str, list
                and (not d.get("valid_to") or date < d["valid_to"])]
         if hit:
             ids.append(hit[-1]["doc_id"])
+            if hit[-1].get("reconstructed_from_markup"):
+                reconstructed.append(hit[-1].get("reconstruction_confidence") or "?")
         elif versions and versions[0].get("valid_from") and date < versions[0]["valid_from"]:
             ids.append(versions[0]["doc_id"])
             missing.append(fam)
         elif versions:  # after the last validity end (call closed): last version
             ids.append(versions[-1]["doc_id"])
-    return ids, ("later_version_only" if missing else "exact"), missing
+    if missing:
+        status = "later_version_only"
+    elif reconstructed:
+        # KI before 11.05.2022: versions reconstructed from the 2nd amendment's markup; the
+        # weakest confidence of the families decides ("probable" < "exact" < "unchanged")
+        status = "reconstructed_" + min(reconstructed, key=["probable", "exact",
+                                                              "unchanged"].index)
+    else:
+        status = "exact"
+    return ids, status, missing
 
 
 def build(call: str, docs: list[dict]) -> list[dict]:

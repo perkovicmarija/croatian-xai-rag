@@ -251,6 +251,66 @@ def simple_passages(rec: dict, kind: str) -> list[dict]:
              "deleted_text": [], "added_text": []} for t in split_long(rec["text"])]
 
 
+# ------------------------------------------------------------------ reconstruction (KI)
+
+# KI: the documents valid before the 2nd amendment (11.05.2022) are no longer published. The
+# 2nd amendment marks its changes (struck = old text, highlighted = new text), so the earlier
+# wording is reconstructed by restoring struck and dropping highlighted text (decision 18 Nov
+# 2026). Confidence per document family (thesis/notes/2026-11-18-reconstruction.md):
+#   exact     changed only by the 2nd amendment (Prilozi 3, 4, 5): markup = diff to the 1st
+#   unchanged no markup and not listed as changed in either amendment notice
+#   probable  changed by both amendments (UzP, Prilog 6): markup is most likely relative to the
+#             1st amendment, which cannot be proven without that document
+RECONSTRUCT = {"call": "npoo_ki", "from_version": "amend2", "version": "amend1_reconstructed",
+               "valid_from": "2022-04-20", "valid_to": "2022-05-11"}
+PROBABLE_FAMILIES = {"npoo_ki_uzp", "npoo_ki_annex6"}
+
+
+def reconstruct_text(review: str) -> str:
+    """Text before the amendment from a review string (~~struck~~, <mark>added</mark>)."""
+    t = re.sub(r"<mark>.*?</mark>", " ", review, flags=re.DOTALL)
+    t = re.sub(r"~~(.*?)~~", r"\1", t, flags=re.DOTALL)
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r" +([.,;:)])", r"\1", t)
+    t = re.sub(r"\( +", "(", t)
+    return t.strip()
+
+
+def reconstruct_blocks(blocks: list[dict]) -> list[dict]:
+    out = []
+    for b in blocks:
+        b = json.loads(json.dumps(b))
+        if b["type"] == "table":
+            for c in b["table"]["cells"]:
+                c["text"] = reconstruct_text(c.get("review") or c.get("text") or "")
+                c["deleted_text"], c["added_text"] = [], []
+        elif b.get("review") is not None:
+            b["text"] = reconstruct_text(b["review"])
+        b["deleted_text"], b["added_text"] = [], []
+        out.append(b)
+    return out
+
+
+def reconstruct_form(rec: dict) -> dict:
+    rec = json.loads(json.dumps(rec))
+    for b in rec["blocks"]:
+        if b["type"] in ("paragraph", "heading"):
+            b["text"] = reconstruct_text(b["text"])
+        elif b["type"] == "table":
+            b["rows"] = [[reconstruct_text(c) for c in r] for r in b["rows"]]
+    rec["markup"] = {"struck": [], "highlighted": []}
+    return rec
+
+
+def _reconstructed_meta(meta: dict, has_markup: bool) -> dict:
+    fam = meta["doc_id"][: -(len(meta["version_id"]) + 1)]
+    conf = "probable" if fam in PROBABLE_FAMILIES else ("exact" if has_markup else "unchanged")
+    return {**meta, "doc_id": f"{fam}_{RECONSTRUCT['version']}",
+            "version_id": RECONSTRUCT["version"], "valid_from": RECONSTRUCT["valid_from"],
+            "valid_to": RECONSTRUCT["valid_to"], "reconstructed_from_markup": True,
+            "reconstructed_from": meta["doc_id"], "reconstruction_confidence": conf}
+
+
 # ------------------------------------------------------------------ build
 
 
@@ -264,6 +324,9 @@ def _with_meta(doc: dict, passages: list[dict]) -> list[dict]:
                "synthetic": False, "split": "corpus"}
         if "table_rows" in p:
             rec["table_rows"] = p["table_rows"]
+        if doc.get("reconstructed_from_markup"):
+            rec["reconstructed_from_markup"] = True
+            rec["reconstruction_confidence"] = doc["reconstruction_confidence"]
         out.append(rec)
     return out
 
@@ -279,11 +342,21 @@ def build_call(call: str) -> tuple[list[dict], list[dict]]:
         meta = {k: blocks[0].get(k) for k in DOC_FIELDS}
         docs.append({**meta, "source": "layout", "pages": len({b["page"] for b in blocks})})
         passages += _with_meta(meta, layout_passages(blocks))
+        if call == RECONSTRUCT["call"] and meta["version_id"] == RECONSTRUCT["from_version"]:
+            marked = any(b.get("deleted_text") or b.get("added_text") for b in blocks)
+            rmeta = _reconstructed_meta(meta, marked)
+            docs.append({**rmeta, "source": "layout"})
+            passages += _with_meta(rmeta, layout_passages(reconstruct_blocks(blocks)))
     for line in (base / "forms.jsonl").read_text(encoding="utf-8").splitlines():
         rec = json.loads(line)
         meta = {k: rec.get(k) for k in DOC_FIELDS}
         docs.append({**meta, "source": "forms"})
         passages += _with_meta(meta, form_passages(rec))
+        if call == RECONSTRUCT["call"] and meta["version_id"] == RECONSTRUCT["from_version"]:
+            marked = bool(rec["markup"]["struck"])  # form highlights are the amendment label
+            rmeta = _reconstructed_meta(meta, marked)
+            docs.append({**rmeta, "source": "forms"})
+            passages += _with_meta(rmeta, form_passages(reconstruct_form(rec)))
     for name, kind in (("notices.jsonl", "notice"), ("call_page.jsonl", "call_page")):
         f = base / name
         if not f.exists():
