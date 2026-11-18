@@ -139,8 +139,17 @@ def layout_passages(blocks: list[dict]) -> list[dict]:
     def flush():
         nonlocal pending
         if pending:
-            for part in split_long(pending["text"]):
-                out.append({**pending, "text": part})
+            last = out[-1] if out else None
+            if (n_words(pending["text"]) < MIN_WORDS and last is not None
+                    and last["kind"] == "text" and last["section"] == pending["section"]
+                    and n_words(last["text"]) + n_words(pending["text"]) <= MAX_WORDS):
+                # short block at the end of a section: append to the previous passage
+                last["text"] += "\n" + pending["text"]
+                last["deleted_text"] += pending["deleted_text"]
+                last["added_text"] += pending["added_text"]
+            else:
+                for part in split_long(pending["text"]):
+                    out.append({**pending, "text": part})
             pending = None
 
     for b in blocks:
@@ -150,9 +159,21 @@ def layout_passages(blocks: list[dict]) -> list[dict]:
             path[:] = [p for p in path if p[0] < level] + [(level, b["text"])]
             continue
         if b["type"] == "table":
+            intro = None
+            if pending and pending["section"] == section() and \
+                    n_words(pending["text"]) < MIN_WORDS:
+                intro, pending = pending, None  # short lead-in text becomes the table's intro
             flush()
-            for p in table_passages(b):
+            for j, p in enumerate(table_passages(b)):
+                if intro and j == 0 and n_words(intro["text"]) + n_words(p["text"]) <= MAX_WORDS:
+                    p = {**p, "text": intro["text"] + "\n" + p["text"],
+                         "deleted_text": intro["deleted_text"] + p["deleted_text"],
+                         "added_text": intro["added_text"] + p["added_text"]}
+                    intro = None
                 out.append({**p, "page": b["page"], "section": section()})
+            if intro:
+                pending = intro
+                flush()
             continue
         if b["type"] not in TEXT_TYPES or not (b.get("text") or "").strip():
             continue
