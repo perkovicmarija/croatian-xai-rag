@@ -27,7 +27,7 @@ DIACRITICS = re.compile(r"[čćđšžČĆĐŠŽ]")
 
 
 def clean(text: str) -> str:
-    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)  # Azure page-number comments
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.DOTALL)  # Azure page-number comments
     text = re.sub(r"<[^>]+>", " ", text)  # html tables, <br>, <mark>, <sup>
     return re.sub(r"[|*#_~`>]", " ", text)
 
