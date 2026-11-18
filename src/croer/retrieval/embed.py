@@ -43,6 +43,8 @@ def encode(texts: list[str], tok, model, device) -> np.ndarray:
             h = model(**enc).last_hidden_state[:, 0]
         h = torch.nn.functional.normalize(h.float(), dim=-1)
         out.append((idx, h.cpu().numpy()))
+        if (i // BATCH) % 10 == 0:
+            print(f"  {min(i + BATCH, len(texts))}/{len(texts)}", flush=True)
     emb = np.zeros((len(texts), out[0][1].shape[1]), dtype=np.float32)
     for idx, h in out:
         emb[idx] = h

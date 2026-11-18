@@ -1,0 +1,15 @@
+#!/bin/bash
+# BGE-M3 dense embeddings on CPU (fallback when the GPU test queue is full).
+#PBS -N embed_cpu3h
+#PBS -q cpu
+#PBS -l select=1:ncpus=16:mem=32GB
+#PBS -l walltime=03:00:00
+#PBS -j oe
+cd "$PBS_O_WORKDIR"
+export WORK=/lustre/scratch/mperkovi2
+export HF_HOME=$WORK/hf_cache
+export HF_HUB_OFFLINE=1
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+apptainer exec -B /lustre --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" --env HF_HUB_OFFLINE=1 --env OMP_NUM_THREADS=16 \
+  "$SIF" python3 -m croer.retrieval.embed
