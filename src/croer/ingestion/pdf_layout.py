@@ -661,6 +661,38 @@ def assemble(pdf: Path, docling_doc: dict, use_azure: bool = True) -> tuple[list
     return blocks, summary
 
 
+SEVERITY_ORDER = ("shape", "word_recall", "cell_order")
+
+
+def severity(check: dict) -> tuple[int, ...]:
+    """Failure severity for choosing between two failing tables: the shape of the table matters
+    more than word coverage, which matters more than the order inside one cell."""
+    return tuple(int(r in check["reasons"]) for r in SEVERITY_ORDER)
+
+
+def text_layer_lines(chars: list[Char]) -> str:
+    """Characters as text, line by line (lines by baseline, top to bottom; left to right)."""
+    lines: list[list[Char]] = []
+    for c in sorted((c for c in chars if not c.c.isspace()), key=lambda c: (c.baseline, c.x0)):
+        if lines and abs(lines[-1][0].baseline - c.baseline) <= 0.5 * max(c.size, 1):
+            lines[-1].append(c)
+        else:
+            lines.append([c])
+    return "\n".join(chars_text(sorted(line, key=lambda c: c.x0)) for line in lines)
+
+
+def with_text_layer(cells: list[dict], chars: list[Char], pad: float = 1.5) -> list[dict]:
+    """Replace each cell's text by the PDF text layer inside its box (keeps Azure's OCR text
+    as `ocr_text` for the record)."""
+    out = []
+    for c in cells:
+        if c["box"]:
+            text = text_layer_lines(chars_in(chars, c["box"], pad=pad))
+            c = {**c, "ocr_text": c["raw_text"], "raw_text": text.replace("\n", " ")}
+        out.append(c)
+    return out
+
+
 def _table_block(pdf, item, page, chars, thin, box, use_azure, fallbacks) -> dict:
     page_h = page.rect.height
     region = chars_in(chars, box, pad=2)
@@ -678,11 +710,16 @@ def _table_block(pdf, item, page, chars, thin, box, use_azure, fallbacks) -> dic
         if az_tables is None:
             az_info = {"cache_miss": True}
         if az_tables is not None and best is not None and _overlap(box, best["box"]) > 0.3:
-            a_cells = azure_cells(best["table"])
+            # Azure gives the structure; the cell text is taken from the PDF text layer inside
+            # each cell box, so no OCR errors enter the corpus (Marija, 18 Nov 2026)
+            a_cells = with_text_layer(azure_cells(best["table"]), chars)
             a_check = check_table(a_cells, grid, region, chars)
             az_info = {"check": a_check, "api_version": best["api_version"],
-                       "model_id": best["model_id"], "cache_key": best["cache_key"]}
-            if a_check["passed"]:
+                       "model_id": best["model_id"], "cache_key": best["cache_key"],
+                       "cell_text": "pdf_text_layer"}
+            # use Azure when it passes, or when both fail and Azure's failure is milder
+            # (shape > word recall > cell order); on a tie Docling stays
+            if a_check["passed"] or severity(a_check) < severity(check):
                 cells, source = a_cells, "azure_di"
         fallbacks.append({"page": n, "bbox": [round(v, 1) for v in box],
                           "docling_check": check, "azure": az_info,

@@ -310,3 +310,38 @@ def test_no_merge_when_previous_table_ends_mid_page():
     cur = {"page": 73, "type": "table", "bbox": [57, 70, 537, 700], "table": {"cells": [
         _tcell(0, 1, "Načelo DNSH znači"), _tcell(1, 0, "DNSH"), _tcell(1, 1, "- ublažavanju")]}}
     assert L.merge_continuation_rows([prev, cur], {72: 842.0}) == []
+
+
+def test_severity_order():
+    assert L.severity({"reasons": ["cell_order"]}) < L.severity({"reasons": ["shape"]})
+    assert L.severity({"reasons": ["word_recall"]}) < L.severity({"reasons": ["shape"]})
+    assert L.severity({"reasons": []}) < L.severity({"reasons": ["cell_order"]})
+
+
+def test_azure_cells_take_text_from_pdf_layer(tmp_path, monkeypatch):
+    def draw(page):
+        _ruled_table(page, 72, 100, [100, 100], [20, 20])
+        page.insert_text((80, 114), "Regija", fontsize=FS)
+        page.insert_text((180, 114), "Intenzitet", fontsize=FS)
+        page.insert_text((80, 134), "Zagreb", fontsize=FS)
+        page.insert_text((180, 134), "45", fontsize=FS)
+
+    path, _ = make_page(tmp_path, draw)
+    box = (72, 100, 272.5, 140.5)
+    bad = [_cell(0, 0, "Regija", (72, 100, 172, 120)), _cell(0, 1, "Intenzitet", (172, 100, 272, 120)),
+           _cell(1, 0, "Zagreb", (72, 120, 172, 140)), _cell(1, 2, "45", (172, 120, 272, 140))]
+    ocr = [(0, 0, "Regija", (72, 100, 172, 120)), (0, 1, "lntenzitet", (172, 100, 272, 120)),
+           (1, 0, "Zagrcb", (72, 120, 172, 140)), (1, 1, "45", (172, 120, 272, 140))]
+    az_table = {"cells": [
+        {"rowIndex": r, "columnIndex": c, "content": t,
+         "boundingRegions": [{"polygon": [x0 / 72, y0 / 72, x1 / 72, y0 / 72, x1 / 72,
+                                          y1 / 72, x0 / 72, y1 / 72]}]}
+        for r, c, t, (x0, y0, x1, y1) in ocr]}
+    monkeypatch.setattr(L, "azure_page_tables", lambda pdf, n: [
+        {"box": box, "table": az_table, "api_version": "2024-11-30",
+         "model_id": "prebuilt-layout", "cache_key": "k"}])
+    blocks, _ = L.assemble(path, _docling_doc(bad, box))
+    t = blocks[0]["table"]
+    assert t["source"] == "azure_di"
+    assert "| Zagreb | 45 |" in blocks[0]["text"] and "Zagrcb" not in blocks[0]["text"]
+    assert any(c.get("ocr_text") == "Zagrcb" for c in t["cells"])
