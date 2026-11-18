@@ -302,3 +302,11 @@ def test_no_merge_when_column0_is_usually_empty():
         _tcell(0, 1, "21"), _tcell(0, 2, "Farmacija"), _tcell(1, 1, "22"),
         _tcell(1, 2, "Guma"), _tcell(2, 0, "D"), _tcell(2, 1, "35"), _tcell(3, 1, "36")]}}
     assert L.merge_continuation_rows([prev, cur]) == []
+
+
+def test_no_merge_when_previous_table_ends_mid_page():
+    prev = {"page": 72, "type": "table", "bbox": [57, 70, 537, 500], "table": {"cells": [
+        _tcell(0, 0, "Načela"), _tcell(0, 1, "Načelo ekonomičnosti")]}}
+    cur = {"page": 73, "type": "table", "bbox": [57, 70, 537, 700], "table": {"cells": [
+        _tcell(0, 1, "Načelo DNSH znači"), _tcell(1, 0, "DNSH"), _tcell(1, 1, "- ublažavanju")]}}
+    assert L.merge_continuation_rows([prev, cur], {72: 842.0}) == []

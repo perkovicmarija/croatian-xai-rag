@@ -58,6 +58,7 @@ RULE_MIN_LENGTH = 40.0  # pt; shorter horizontal segments are not row rules
 TABLE_MIN_WORD_RECALL = 0.95
 TABLE_MIN_CELL_ORDER = 0.97  # min share of a cell's characters aligned in PDF order
 ORDER_MIN_CHARS = 20
+CONTINUATION_MIN_BOTTOM = 0.75  # share of page height the previous table must reach
 ORDER_MIN_MISSING = 3  # characters; fewer missing (clipped first letters) is not a disorder
 CELL_PAD = 4.0  # pt around a cell box; Docling cell boxes can clip the first letter of a line
 DROP_LABELS = {"page_header", "page_footer"}
@@ -653,7 +654,7 @@ def assemble(pdf: Path, docling_doc: dict, use_azure: bool = True) -> tuple[list
                     if src == "article":
                         rec["article"] = num.split()[-1]
             blocks.append(rec)
-    merged = merge_continuation_rows(blocks)
+    merged = merge_continuation_rows(blocks, {n: cache[n][0].rect.height for n in cache})
     summary = {"pages": sorted(cache), "running_headers_dropped": running,
                "continuation_rows_merged": merged, "strike_segments": {n: cache[n][3] for n in sorted(cache)},
                "azure_fallbacks": fallbacks}
@@ -698,7 +699,8 @@ def _table_block(pdf, item, page, chars, thin, box, use_azure, fallbacks) -> dic
             "added_text": [a for c in cells for a in c["added_text"]]}
 
 
-def merge_continuation_rows(blocks: list[dict]) -> list[dict]:
+def merge_continuation_rows(blocks: list[dict],
+                            page_heights: dict[int, float] | None = None) -> list[dict]:
     """A table that starts a page with a row whose first column is empty continues the last
     row of the table that ended the previous page: append that row's cell texts to the
     previous table's last row (same number of columns) and drop the row (Marija, 18 Nov)."""
@@ -722,8 +724,13 @@ def merge_continuation_rows(blocks: list[dict]) -> list[dict]:
             filled = {c["row"] for c in cc if c["row"] > 0 and c["col"] == 0
                       and c["raw_text"].strip()}
             col0_usual = bool(later) and len(filled) >= 0.5 * len(later)
+            # ... and the previous table runs to the bottom of its page (a row can only be
+            # cut by the page end; Tranzicija 2024 UzP p. 72 ends mid-page)
+            h = (page_heights or {}).get(prev["page"], 842.0)
+            reaches_bottom = prev["bbox"][3] >= CONTINUATION_MIN_BOTTOM * h if prev.get(
+                "bbox") else True
             if (pc and cc and ncol(pc) == ncol(cc) and col0_empty and col0_usual
-                    and any(c["raw_text"].strip() for c in first)):
+                    and reaches_bottom and any(c["raw_text"].strip() for c in first)):
                 last_row = max(c["row"] + c["row_span"] for c in pc) - 1
                 for c in first:
                     if not c["raw_text"].strip():
