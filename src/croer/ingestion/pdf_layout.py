@@ -48,7 +48,8 @@ STRIKE_MAX_THICKNESS = 2.5  # pt; strike rules seen: 0.6 pt; footnote separator 
 STRIKE_BAND = (0.10, 0.50)  # (baseline - y) / font size
 STRIKE_MIN_COVERAGE = 0.80  # share of the segment's length that lies over characters
 STRIKE_MIN_CHAR_OVERLAP = 0.5
-STRIKE_MAX_WORD_GAP = 1.5  # x font size; larger gaps are not word spaces  # share of a character's width the segment must cover
+STRIKE_MAX_WORD_GAP = 1.5
+STRIKE_MAX_TAIL = 1.5  # x font size; a strike may run this far past the struck text  # x font size; larger gaps are not word spaces  # share of a character's width the segment must cover
 YELLOW_TOL = 0.15
 RULE_MAX_THICKNESS = 2.5
 RULE_CLUSTER_TOL = 2.0
@@ -57,6 +58,7 @@ RULE_MIN_LENGTH = 40.0  # pt; shorter horizontal segments are not row rules
 TABLE_MIN_WORD_RECALL = 0.95
 TABLE_MIN_CELL_ORDER = 0.97  # min share of a cell's characters aligned in PDF order
 ORDER_MIN_CHARS = 20
+ORDER_MIN_MISSING = 3  # characters; fewer missing (clipped first letters) is not a disorder
 CELL_PAD = 4.0  # pt around a cell box; Docling cell boxes can clip the first letter of a line
 DROP_LABELS = {"page_header", "page_footer"}
 
@@ -179,7 +181,12 @@ def mark_chars(chars: list[Char], thin: list[Seg], yellow: list[Seg]) -> list[di
                   if abs(a.baseline - b.baseline) < 0.5 * a.size
                   and 0 < b.x0 - a.x1 <= STRIKE_MAX_WORD_GAP * a.size]
         covered = _merged_length(spans)
-        coverage = covered / max(s.x1 - s.x0, 0.1)
+        # a strike usually runs a little past the struck text (over the following space or
+        # tab: "15.", "od " in Tranzicija 2022 UzP amend1 p. 47); that tail does not count
+        size = sorted(c.size for c in hits)[len(hits) // 2]
+        tail = (s.x1 - s.x0) - (max(c.x1 for c in hits) - min(c.x0 for c in hits))
+        allowance = min(max(tail, 0.0), STRIKE_MAX_TAIL * size)
+        coverage = covered / max(s.x1 - s.x0 - allowance, 0.1)
         if coverage < STRIKE_MIN_COVERAGE:
             continue
         for ch in hits:
@@ -276,7 +283,7 @@ def transfer_marks(text: str, chars: list[Char]) -> Marked:
         pos = b
     clean.append(text[pos:])
     review.append(_mark_added(text, pos, len(text), hl))
-    return Marked(text=_join(clean), raw_text=text,
+    return Marked(text=fix_line_break_hyphen(_join(clean)), raw_text=text,
                   deleted_text=[text[a:b].strip() for a, b in runs],
                   added_text=[a for a in added if a], match_ratio=round(ratio, 3),
                   review=re.sub(r"[ \t]+", " ", "".join(review)).strip())
@@ -303,6 +310,15 @@ def _mark_added(text: str, a: int, b: int, hl: list[bool]) -> str:
         i = a + rb
     out.append(text[i:b])
     return "".join(out)
+
+
+LINE_BREAK_HYPHEN_RE = re.compile(r"(?<![\w.,])([A-Za-z]|\d+)([-+]) (\d+)(?![\w,])")
+
+
+def fix_line_break_hyphen(text: str) -> str:
+    """'n- 1' -> 'n-1', 'm+ 2' -> 'm+2' (a line break after the sign). Only the form
+    letter-or-number, sign, number; '2023- godini' or '5 - 9,99 %' are left alone."""
+    return LINE_BREAK_HYPHEN_RE.sub(r"\1\2\3", text)
 
 
 def _join(parts: list[str]) -> str:
@@ -437,8 +453,14 @@ def check_table(cells: list[dict], grid: dict, region_chars: list[Char],
     res = {"rows": rows, "cols": cols, "word_recall": round(recall, 3), **grid}
     order = 1.0
     if page_chars_ is not None:
-        ratios = [transfer_marks(c["raw_text"], chars_in(page_chars_, c["box"], CELL_PAD)).match_ratio
-                  for c in cells if c["box"] and len(c["raw_text"].strip()) >= ORDER_MIN_CHARS]
+        ratios = []
+        for c in cells:
+            if not c["box"] or len(c["raw_text"].strip()) < ORDER_MIN_CHARS:
+                continue
+            r = transfer_marks(c["raw_text"], chars_in(page_chars_, c["box"], CELL_PAD)).match_ratio
+            missing = (1 - r) * len("".join(c["raw_text"].split()))
+            if missing >= ORDER_MIN_MISSING:  # one clipped letter is not a disorder
+                ratios.append(r)
         order = min(ratios, default=1.0)
     res["min_cell_order"] = round(order, 3)
     shape_ok = (not grid.get("ruled")) or (rows == grid["nonempty_rows"]
@@ -631,7 +653,9 @@ def assemble(pdf: Path, docling_doc: dict, use_azure: bool = True) -> tuple[list
                     if src == "article":
                         rec["article"] = num.split()[-1]
             blocks.append(rec)
-    summary = {"pages": sorted(cache), "running_headers_dropped": running, "strike_segments": {n: cache[n][3] for n in sorted(cache)},
+    merged = merge_continuation_rows(blocks)
+    summary = {"pages": sorted(cache), "running_headers_dropped": running,
+               "continuation_rows_merged": merged, "strike_segments": {n: cache[n][3] for n in sorted(cache)},
                "azure_fallbacks": fallbacks}
     return blocks, summary
 
@@ -669,12 +693,60 @@ def _table_block(pdf, item, page, chars, thin, box, use_azure, fallbacks) -> dic
     used_check = az_info["check"] if source == "azure_di" else check
     return {"table": {"source": source, "check": used_check, "docling_check": check,
                       "azure": az_info, "cells": cells},
-            "text": render_table(cells, "text"),
+            "text": render_table(cells, "text", markers=False),
             "deleted_text": [d for c in cells for d in c["deleted_text"]],
             "added_text": [a for c in cells for a in c["added_text"]]}
 
 
-def render_table(cells: list[dict], key: str = "text") -> str:
+def merge_continuation_rows(blocks: list[dict]) -> list[dict]:
+    """A table that starts a page with a row whose first column is empty continues the last
+    row of the table that ended the previous page: append that row's cell texts to the
+    previous table's last row (same number of columns) and drop the row (Marija, 18 Nov)."""
+    merged = []
+    i = 1
+    while i < len(blocks):
+        cur = blocks[i]
+        prev = next((b for b in reversed(blocks[:i]) if b["type"] not in ("footnote",)), None)
+        page_first = all(b["page"] != cur["page"] for b in blocks[:i])
+        if (cur["type"] == "table" and prev is not None and prev["type"] == "table"
+                and prev["page"] == cur["page"] - 1 and page_first):
+            pc, cc = prev["table"]["cells"], cur["table"]["cells"]
+            ncol = lambda cells: max(c["col"] + c["col_span"] for c in cells)
+            first = [c for c in cc if c["row"] == 0]
+            col0 = [c for c in first if c["col"] == 0]
+            if pc and cc and ncol(pc) == ncol(cc) and col0 and not col0[0]["raw_text"].strip():
+                last_row = max(c["row"] + c["row_span"] for c in pc) - 1
+                for c in first:
+                    if not c["raw_text"].strip():
+                        continue
+                    tgt = next((p for p in pc if p["row"] <= last_row < p["row"] + p["row_span"]
+                                and p["col"] <= c["col"] < p["col"] + p["col_span"]), None)
+                    if tgt is None:
+                        continue
+                    for k in ("raw_text", "text", "review"):
+                        tgt[k] = (tgt.get(k, "") + " " + c.get(k, "")).strip()
+                    tgt["deleted_text"] = tgt.get("deleted_text", []) + c["deleted_text"]
+                    tgt["added_text"] = tgt.get("added_text", []) + c["added_text"]
+                rest = [c for c in cc if c["row"] > 0]
+                for c in rest:
+                    c["row"] -= 1
+                cur["table"]["cells"] = rest
+                cur["table"]["continuation_row_merged_into_page"] = prev["page"]
+                for b in (prev, cur):
+                    b["text"] = render_table(b["table"]["cells"], "text", markers=False)
+                    b["deleted_text"] = [d for c in b["table"]["cells"] for d in c["deleted_text"]]
+                    b["added_text"] = [a for c in b["table"]["cells"] for a in c["added_text"]]
+                merged.append({"page": cur["page"], "into_page": prev["page"]})
+                if not rest:
+                    blocks.pop(i)
+                    continue
+        i += 1
+    return merged
+
+
+def render_table(cells: list[dict], key: str = "text", markers: bool = True) -> str:
+    """Markdown table. Spanned positions show ↑ / ← with markers=True (review); empty
+    otherwise (valid text, clean.md)."""
     if not cells:
         return ""
     nr = max(c["row"] + c["row_span"] for c in cells)
@@ -685,7 +757,7 @@ def render_table(cells: list[dict], key: str = "text") -> str:
         for r in range(c["row"], c["row"] + c["row_span"]):
             for k in range(c["col"], c["col"] + c["col_span"]):
                 if (r, k) != (c["row"], c["col"]):
-                    grid[r][k] = "↑" if k == c["col"] else "←"
+                    grid[r][k] = ("↑" if k == c["col"] else "←") if markers else ""
     lines = ["| " + " | ".join(r) + " |" for r in grid]
     lines.insert(1, "|" + "---|" * nc)
     return "\n".join(lines)
@@ -702,7 +774,7 @@ def render(blocks: list[dict], key: str = "text") -> str:
             k = "review" if key == "review" else "text"
             out.append(f"<!-- table source: {b['table']['source']}, check passed: "
                        f"{b['table']['check']['passed']} -->")
-            out.append(render_table(b["table"]["cells"], k))
+            out.append(render_table(b["table"]["cells"], k, markers=key == "review"))
             continue
         text = b.get(key) or b.get("text", "")
         if b["type"] in ("section_header", "title"):

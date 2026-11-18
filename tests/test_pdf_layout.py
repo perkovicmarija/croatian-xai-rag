@@ -221,3 +221,65 @@ def test_running_header_list_item_dropped_and_article_paragraphs_demoted(tmp_pat
     assert [b["type"] for b in blocks] == ["section_header", "text", "section_header"]
     assert blocks[1]["heading_demoted"] == "numbered_paragraph"
     assert summary["running_headers_dropped"][0]["text"] == "2. Izmjena Poziva"
+
+
+T22_PRILOG3 = (L.RAW_DIR / "npoo_tranzicija_2022" / "annexes"
+               / "Prilog 3. Kriteriji postupka dodjele_1 izmjena.pdf")
+
+
+@pytest.mark.skipif(not T22_PRILOG3.exists(), reason="raw PDF not present")
+def test_real_page_justified_strike_tranzicija_2022_prilog3_p14():
+    """Criterion 1.6: 'koji su manji od 20%' is struck in a justified line (wide word gaps);
+    the three struck 'neto' must stay detected (Marija's manual check, 18 Nov 2026)."""
+    page = pymupdf.open(T22_PRILOG3)[13]
+    chars = L.page_chars(page)
+    L.mark_chars(chars, *L.page_segments(page))
+    struck = L.chars_text([c for c in chars if c.struck])
+    assert "kojisumanjiod20%" in struck.replace(" ", "")
+    assert struck.replace(" ", "").count("neto") == 3
+
+
+def test_line_break_hyphen():
+    f = L.fix_line_break_hyphen
+    assert f("za godinu n- 1)") == "za godinu n-1)"
+    assert f("u godini m+ 2.") == "u godini m+2."
+    assert f("u 2023- godini") == "u 2023- godini"
+    assert f("5 - 9,99%") == "5 - 9,99%"
+
+
+def _tcell(r, c, text):
+    return {"row": r, "col": c, "row_span": 1, "col_span": 1, "raw_text": text, "text": text,
+            "review": text, "deleted_text": [], "added_text": [], "box": None}
+
+
+def test_continuation_row_merged_into_previous_page_table():
+    prev = {"page": 9, "type": "table", "table": {"cells": [
+        _tcell(0, 0, "Pokazatelj"), _tcell(0, 1, "Opis"),
+        _tcell(1, 0, "Prihod"), _tcell(1, 1, "Prihod od prodaje")]}}
+    cur = {"page": 10, "type": "table", "table": {"cells": [
+        _tcell(0, 0, ""), _tcell(0, 1, "ostali dostupni izvori"),
+        _tcell(1, 0, "Broj inovacija"), _tcell(1, 1, "Pokazatelj mjeri")]}}
+    blocks = [prev, cur]
+    merged = L.merge_continuation_rows(blocks)
+    assert merged == [{"page": 10, "into_page": 9}]
+    assert prev["table"]["cells"][3]["text"] == "Prihod od prodaje ostali dostupni izvori"
+    assert [c["row"] for c in cur["table"]["cells"]] == [0, 0]
+    assert "←" not in L.render_table(cur["table"]["cells"], "text", markers=False)
+
+
+def test_strike_running_past_the_word_is_accepted(tmp_path):
+    def draw(page):
+        page.insert_text((72, 100), "Izvod ne smije biti stariji od 10 dana od prije dana",
+                         fontsize=FS)
+
+    path, _ = make_page(tmp_path, draw)
+    doc = pymupdf.open(path)
+    p = doc[0]
+    r = p.search_for("od prije")[0]
+    od = pymupdf.Rect(r.x0, r.y0, r.x0 + pymupdf.get_text_length("od", fontsize=FS), r.y1)
+    strike(p, od, x1=od.x1 + 5)  # runs over the following space
+    doc.save(tmp_path / "t2.pdf")
+    page = pymupdf.open(tmp_path / "t2.pdf")[0]
+    chars = L.page_chars(page)
+    L.mark_chars(chars, *L.page_segments(page))
+    assert "".join(c.c for c in chars if c.struck) == "od"

@@ -99,5 +99,28 @@ def main() -> None:
                                    encoding="utf-8")
 
 
+def refresh() -> None:
+    """Re-render the pages already listed in index.tsv from the current layout output."""
+    import csv
+
+    rows = list(csv.reader((OUT / "index.tsv").open(encoding="utf-8"), delimiter="\t"))[1:]
+    for r in rows:
+        pid, call, page = r[0], r[1], int(r[4])
+        doc_id = pid.rsplit("_p", 1)[0]
+        blocks = [json.loads(x) for x in (PROCESSED_DIR / call / "layout" / doc_id /
+                                          "blocks.jsonl").read_text(encoding="utf-8")
+                  .splitlines()]
+        blocks = [b for b in blocks if b["page"] == page]
+        d = OUT / pid
+        with (d / "blocks.jsonl").open("w", encoding="utf-8") as fh:
+            for b in blocks:
+                fh.write(json.dumps(b, ensure_ascii=False) + "\n")
+        (d / "clean.md").write_text(render(blocks, "text"), encoding="utf-8")
+        (d / "review.md").write_text(render(blocks, "review"), encoding="utf-8")
+        print("refreshed", pid)
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+
+    refresh() if "--refresh" in sys.argv else main()
