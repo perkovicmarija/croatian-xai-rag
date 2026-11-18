@@ -50,12 +50,16 @@ def encode(texts: list[str], tok, model, device) -> np.ndarray:
 
 
 def main() -> None:
+    import os
+
     import torch
-    from huggingface_hub import snapshot_download
+    from huggingface_hub import hf_hub_download
     from transformers import AutoModel, AutoTokenizer
 
     t0 = time.time()
-    path = snapshot_download(MODEL, local_files_only=True)
+    # only the files needed for the dense vectors are downloaded, so take the snapshot folder of
+    # one of them instead of requiring the full repository
+    path = os.path.dirname(hf_hub_download(MODEL, "config.json", local_files_only=True))
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(path)
     dtype = torch.float16 if device == "cuda" else torch.float32  # fp16 is slow on CPU
