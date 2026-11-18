@@ -1,5 +1,9 @@
 # 2026-11-18: Layout parser on all guideline and annex PDFs of the three calls
 
+> **Superseded numbers:** after the manual check and fixes, the re-run gives 86 failing tables
+> (56 groups), 14 Azure fallbacks, 130 struck and 219 highlighted runs, and 270 decimal headings.
+> See `thesis/notes/2026-11-18-layout-manual-check.md`.
+
 Parser: `croer.ingestion.pdf_layout` (Docling structure, PyMuPDF amendment markup, Azure DI table
 fallback; method in `thesis/notes/2026-11-18-layout-parser.md`). Legal acts are not parsed here
 (later from HTML by article). Forms (docx/xlsx) are read directly by `forms_parser`, which
