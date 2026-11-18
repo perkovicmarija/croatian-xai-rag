@@ -157,8 +157,10 @@ paper text later becomes the skeleton of the thesis chapters.
   Notes: `thesis/notes/2026-11-17-azure-setup.md`.
 - PDF parsing (18 Nov): **Docling main parser, PyMuPDF layer for amendment markup (struck text
   removed into `deleted_text`, yellow kept as `added_text`), Azure DI only as fallback for tables
-  failing the automatic check** (`croer.ingestion.pdf_layout`). Checked on 14 pages; full-document
-  run pending (`thesis/notes/2026-11-18-layout-parser.md`). Forms (docx/xlsx) are read directly:
+  failing the automatic check** (`croer.ingestion.pdf_layout`). Run on all 43 call PDFs
+  (1,204 pages; 90 of 495 tables fail the check and stay marked):
+  `thesis/notes/2026-11-18-full-layout-run.md`. Assembly runs as a PBS job with cache-only Azure
+  (`CROER_AZURE_OFFLINE=1`); missed Azure pages are fetched on the login node. Forms (docx/xlsx) are read directly:
   `croer.ingestion.forms_parser`. `gpt-6-luna` is not fully repeatable (4/5 identical); the
   cached output is the result of record.
 - Next: the pilot: 30 NPOO questions × 6 scenarios, by 6 Dec 2026. The pilot decides whether a
