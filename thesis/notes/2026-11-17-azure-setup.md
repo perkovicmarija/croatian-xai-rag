@@ -75,8 +75,21 @@ repeatability test would need a `repeat` index in the cache key).
 Usage so far (from the log): 8 chat calls (2 rejected with 400), 126 prompt and 52 completion
 tokens; Document Intelligence 4 pages.
 
+## Repeatability (18 Nov 2026, `scripts/azure/judge_repeatability.py`)
+
+Same prompt 5 times ("Objasni u četiri do pet rečenica razliku između potpore male vrijednosti (de
+minimis) i potpore dodijeljene prema Uredbi o općem skupnom izuzeću (GBER)..."), with
+`reasoning_effort="none"`, `temperature=0`, `seed=42`, `max_completion_tokens=400`. Each repeat
+has its own cache entry (`repeat` index in the cache key, never sent). Result
+(`results/azure_probe/judge_repeatability.json`): **4 of 5 outputs identical** (239 completion
+tokens), **the 5th differs** (215 tokens) from character 54 on. Response model
+`gpt-6-luna-2026-09-22` in all five; `system_fingerprint` null. So the API is not
+deterministic even with seed and temperature 0, and the cached output is the result of record.
+
+Prices since 18 Nov: 0.10 / 0.50 USD per 1M input / output tokens, provisional (OpenAI price
+list; check in Azure Cost Management).
+
 ## Open points
 
-- Fill in prices in `configs/azure.yaml` (tokens and pages are already logged).
-- Repeatability test for the judge (`seed`, `temperature=0`, `reasoning_effort="none"`).
+- Confirm the provisional prices in Azure Cost Management; Document Intelligence price is null.
 - Judge choice: 150 manually rated examples, `gpt-6-luna` against `gpt-oss-120b`.
