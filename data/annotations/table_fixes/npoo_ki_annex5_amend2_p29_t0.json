@@ -1,0 +1,230 @@
+{
+ "fix_id": "npoo_ki_annex5_amend2_p29_t0",
+ "doc_id": "npoo_ki_annex5_amend2",
+ "source_file": "npoo_ki/annexes/Prilog 5. Pravila o financijskim korekcijama_2.izmjena Poziva.pdf",
+ "sha256": "0f989783a6f5e9995d1b59136818241e367dcd062ecc90cc934bb7053819196b",
+ "page": 29,
+ "table_index_on_page": 0,
+ "table_bbox": [
+  62.9,
+  48.8,
+  535.5,
+  762.5
+ ],
+ "method": "prepisano sa slike",
+ "method_detail": "Rows and columns from the ruled lines of the PDF (cells merged where no separating line is drawn), cell text from the PDF text layer inside each cell box (struck text included; the pipeline marks struck and highlighted text again from the page). Compared with the page image (source.png) cell by cell; manual corrections listed in notes.",
+ "prepared_by": "assistant",
+ "prepared_at": "2026-11-18",
+ "verified_by": "",
+ "notes": "manual: split r4 c2 into two rows at \"Nepravilnosti povezene s povredom\" (separating line not detected; checked against the page image)",
+ "cells": [
+  {
+   "row": 0,
+   "col": 0,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Br.",
+   "box": [
+    63.7,
+    49.9,
+    110.5,
+    96.4
+   ]
+  },
+  {
+   "row": 0,
+   "col": 1,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Nepravilnost",
+   "box": [
+    110.5,
+    49.9,
+    195.3,
+    96.4
+   ]
+  },
+  {
+   "row": 0,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Opis / Primjeri\n(ne predstavljaju zatvoren broj, već služe\nisključivo kao najučestaliji primjeri i orijentiri za\nprocjenu sličnih nepravilnosti)",
+   "box": [
+    195.3,
+    49.9,
+    418.6,
+    96.4
+   ]
+  },
+  {
+   "row": 0,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Financijska korekcija",
+   "box": [
+    418.6,
+    49.9,
+    535.1,
+    96.4
+   ]
+  },
+  {
+   "row": 1,
+   "col": 0,
+   "row_span": 4,
+   "col_span": 1,
+   "text": "",
+   "box": [
+    63.7,
+    96.4,
+    110.5,
+    552.2
+   ]
+  },
+  {
+   "row": 1,
+   "col": 1,
+   "row_span": 4,
+   "col_span": 1,
+   "text": "proizvodne\naktivnosti izvan\nprogramskog\npodručja,\n(b) promjena\nvlasništva nad\npredmetnom\ninfrastrukturom\nčime se\ntrgovačkom\ndruštvu ili javnom\ntijelu da je\nneopravdana\nprednost\n(c) značajne\npromjene koje\nutječu na njezinu\nprirodu, ciljeve ili\nprovedbene uvjete\nzbog kojih bi se\ndoveli u pitanje\nnjezini prvotni\nciljevi",
+   "box": [
+    110.5,
+    96.4,
+    195.3,
+    552.2
+   ]
+  },
+  {
+   "row": 1,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "ostvaren, prihod je udvostručen – uvjeti potpore su\nizmijenjeni.",
+   "box": [
+    195.3,
+    96.4,
+    418.6,
+    227.3
+   ]
+  },
+  {
+   "row": 1,
+   "col": 3,
+   "row_span": 3,
+   "col_span": 1,
+   "text": "",
+   "box": [
+    418.6,
+    96.4,
+    535.1,
+    356.1
+   ]
+  },
+  {
+   "row": 2,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Financijska korekcija se ne primjenjuje u slučajevima\nprijenosa prava vlasništva nad postrojenjem i\nopremom, ako se prijenos obavlja s države na jedinicu\nlokalne/regionalne samouprave, bez drugih izmjena\nprojekta",
+   "box": [
+    195.3,
+    227.3,
+    418.6,
+    286.6
+   ]
+  },
+  {
+   "row": 3,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Uslijed prestanka poslovanja, odnosno likvidacije iz\nrazloga koji nisu posljedica socio-ekonomskih, ili\nvanjski faktora ili više sile.\nFinancijske korekcije se ne primjenjuju u slučaju\npokretanja stečajnog postupka.",
+   "box": [
+    195.3,
+    286.6,
+    418.6,
+    356.1
+   ]
+  },
+  {
+   "row": 4,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Prodaja infrastrukturnih dijelova\n–poduzeće je iskoristilo 1 milijun kuna iz fondova za\nnabavu proizvodne opreme. U skladu s projektnim\nprijedlogom, predviđeno je udvostručenje prihoda\ntvrtke tri godine nakon provedbe projekta.\nNaknadnom provjerom nadležnog tijela utvrđeno je\nda je dvije godine nakon završetka projekta poduzeće\nprodalo dio kupljene opreme koja je izvorno\nnabavljena za 300.000,00 kuna (od čega je\n200.000,00 kuna bila potpora iz fondova - 67%\npotpora). Poduzeće je prodalo dio opreme za cijenu\nkoja odgovara tržišnoj vrijednosti od 200.000,00\nkuna. U zamjenu poduzeće je kupilo novi dio opreme\nza 150.000,00 kuna koja služi za istu namjenu i\nosigurava planirano povećanje prihoda. Na taj način\nnema bitnijih izmjena projekta, ciljevi su postignuti,\nali je poduzeće pribavilo korist od 50.000,00 kuna.",
+   "box": [
+    195.3,
+    356.1,
+    418.6,
+    551.9
+   ]
+  },
+  {
+   "row": 4,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Jednostavna korekcija -\nodbijanje neprihvatljivog\ntroška",
+   "box": [
+    418.6,
+    356.1,
+    535.1,
+    552.2
+   ]
+  },
+  {
+   "row": 5,
+   "col": 0,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "6.",
+   "box": [
+    63.7,
+    552.2,
+    110.5,
+    761.2
+   ]
+  },
+  {
+   "row": 5,
+   "col": 1,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Ne primjenjuju se\nzahtjevi\ninformiranja i\nvidljivosti",
+   "box": [
+    110.5,
+    552.2,
+    195.3,
+    761.2
+   ]
+  },
+  {
+   "row": 5,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Nepravilnosti povezene s povredom pravila vezanih\nuz mjere informiranja i komunikacije:\n1. Nepostojanje propisanog osnovnog\nelemenata vidljivosti (Amblem (zastavica) Unije i\ntekst „Europska unija“) kod promidžbenih materijala\nili pripreme i provedbe komunikacijskih aktivnosti -\n100% troška izrade materijala ili pripreme i provedbe\naktivnosti\n2. Djelomično korištenje dodatnih elemenata\nvidljivosti (pored postojećeg obveznog Amblema\n(zastavice) Unije i teksta „Europska unija“) – 25%\ntroška izrade materijala ili pripreme i provedbe\nkomunikacijskih aktivnosti\n3. Neprovođenje i nekorištenje\nkomunikacijskih alata te neprovođenje",
+   "box": [
+    195.3,
+    551.9,
+    418.6,
+    761.2
+   ]
+  },
+  {
+   "row": 5,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Kako je navedeno u koloni\n3.",
+   "box": [
+    418.6,
+    552.2,
+    535.1,
+    761.2
+   ]
+  }
+ ]
+}

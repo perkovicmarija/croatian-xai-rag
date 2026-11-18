@@ -1,0 +1,165 @@
+{
+ "fix_id": "npoo_ki_annex5_amend2_p19_t0",
+ "doc_id": "npoo_ki_annex5_amend2",
+ "source_file": "npoo_ki/annexes/Prilog 5. Pravila o financijskim korekcijama_2.izmjena Poziva.pdf",
+ "sha256": "0f989783a6f5e9995d1b59136818241e367dcd062ecc90cc934bb7053819196b",
+ "page": 19,
+ "table_index_on_page": 0,
+ "table_bbox": [
+  70.2,
+  48.4,
+  525.4,
+  598.0
+ ],
+ "method": "prepisano sa slike",
+ "method_detail": "Rows and columns from the ruled lines of the PDF (cells merged where no separating line is drawn), cell text from the PDF text layer inside each cell box (struck text included; the pipeline marks struck and highlighted text again from the page). Compared with the page image (source.png) cell by cell; manual corrections listed in notes.",
+ "prepared_by": "assistant",
+ "prepared_at": "2026-11-18",
+ "verified_by": "",
+ "notes": "",
+ "cells": [
+  {
+   "row": 0,
+   "col": 0,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Br.",
+   "box": [
+    71.1,
+    49.9,
+    94.1,
+    96.4
+   ]
+  },
+  {
+   "row": 0,
+   "col": 1,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Nepravilnost",
+   "box": [
+    94.1,
+    49.9,
+    184.5,
+    96.4
+   ]
+  },
+  {
+   "row": 0,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Opis / Primjeri (ne predstavljaju zatvoren broj,\nveć služe isključivo kao najučestaliji primjeri i\norijentiri za procjenu sličnih nepravilnosti)",
+   "box": [
+    184.5,
+    49.9,
+    411.4,
+    96.4
+   ]
+  },
+  {
+   "row": 0,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Financijska korekcija",
+   "box": [
+    411.4,
+    49.9,
+    524.5,
+    96.4
+   ]
+  },
+  {
+   "row": 1,
+   "col": 0,
+   "row_span": 1,
+   "col_span": 4,
+   "text": "Izvršavanje ugovora",
+   "box": [
+    71.1,
+    96.4,
+    524.5,
+    137.1
+   ]
+  },
+  {
+   "row": 2,
+   "col": 0,
+   "row_span": 2,
+   "col_span": 1,
+   "text": "21.",
+   "box": [
+    71.1,
+    137.1,
+    94.1,
+    597.6
+   ]
+  },
+  {
+   "row": 2,
+   "col": 1,
+   "row_span": 2,
+   "col_span": 1,
+   "text": "Izmjena elemenata\nugovora određenih\nu pozivu na\nnadmetanje ili\ndokumentaciji o\nnabavi suprotno\nrelevantnim\npravilima 9\nIzmjena se smatra\nznačajnom ako 10:\n(a) naručitelj\nizmjenom\nunosi uvjete,\nkoji da su bili\ndio prvotnog\npostupka\njavne nabave,\nbi omogućili\nuključivanje\ndrugih\nponuditelja\nrazličitih od\nonih koji su\nprvotno\nodabrani,\n(b) dodjela\nugovora\nugovaratelju\nrazličitom od\nonog kojem je\nprvotno\ndodijeljen\nugovor,\n(c) naručitelj\nznačajno\npovećava\nopseg ugovora\nkoji sadržava\nradove/usluge/\nrobe koje nisu",
+   "box": [
+    94.1,
+    137.1,
+    184.5,
+    597.6
+   ]
+  },
+  {
+   "row": 2,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Izmjena elemenata ugovora uključuje, ali nisu\nograničeni na, cijenu, prirodu radova, rok završetka,\nuvjete plaćanja i korištene materijale.",
+   "box": [
+    184.5,
+    137.1,
+    411.4,
+    206.5
+   ]
+  },
+  {
+   "row": 2,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "25%\nod iznosa inicijalnog\nugovora i vrijednosti\ndodatnog iznosa ugovora\nproizašlog iz izmjene\nelemenata ugovora",
+   "box": [
+    411.4,
+    137.1,
+    524.5,
+    206.5
+   ]
+  },
+  {
+   "row": 3,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Izmjena ugovora o javnoj nabavi tijekom njegova\ntrajanja smatra se značajnom ako njome ugovor\npostaje značajno različit po svojoj naravi od prvotno\nzaključenog.\nIzmjena se u svakom slučaju smatra značajnom ako je\nispunjen jedan ili više sljedećih uvjeta:\n1. izmjenom se unose uvjeti koji bi, da su bili dio\nprvotnog postupka nabave, dopustili prihvaćanje\ndrugih natjecatelja od onih koji su prvotno odabrani ili\nprihvaćanje ponude različite od ponude koja je izvorno\nprihvaćena ili privlačenje dodatnih sudionika u\npostupak javne nabave\n2. izmjenom se mijenja ekonomska ravnoteža ugovora\nu korist ugovaratelja na način koji nije predviđen\nprvotnim ugovorom\n3. izmjenom se značajno povećava opseg ugovora\n4. ako novi ugovaratelj zamijeni onoga kojemu je\nprvotno javni naručitelj dodijelio ugovor, osim u\nslučajevima iz članka 318. ovoga Zakona.",
+   "box": [
+    184.5,
+    206.5,
+    411.4,
+    597.6
+   ]
+  },
+  {
+   "row": 3,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "",
+   "box": [
+    411.4,
+    206.5,
+    524.5,
+    597.6
+   ]
+  }
+ ]
+}

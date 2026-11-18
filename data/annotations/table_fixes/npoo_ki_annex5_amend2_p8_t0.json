@@ -1,0 +1,360 @@
+{
+ "fix_id": "npoo_ki_annex5_amend2_p8_t0",
+ "doc_id": "npoo_ki_annex5_amend2",
+ "source_file": "npoo_ki/annexes/Prilog 5. Pravila o financijskim korekcijama_2.izmjena Poziva.pdf",
+ "sha256": "0f989783a6f5e9995d1b59136818241e367dcd062ecc90cc934bb7053819196b",
+ "page": 8,
+ "table_index_on_page": 0,
+ "table_bbox": [
+  70.4,
+  47.8,
+  525.6,
+  702.5
+ ],
+ "method": "prepisano sa slike",
+ "method_detail": "Rows and columns from the ruled lines of the PDF (cells merged where no separating line is drawn), cell text from the PDF text layer inside each cell box (struck text included; the pipeline marks struck and highlighted text again from the page). Compared with the page image (source.png) cell by cell; manual corrections listed in notes.",
+ "prepared_by": "assistant",
+ "prepared_at": "2026-11-18",
+ "verified_by": "",
+ "notes": "",
+ "cells": [
+  {
+   "row": 0,
+   "col": 0,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Br.",
+   "box": [
+    71.1,
+    49.9,
+    94.1,
+    96.4
+   ]
+  },
+  {
+   "row": 0,
+   "col": 1,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Nepravilnost",
+   "box": [
+    94.1,
+    49.9,
+    184.5,
+    96.4
+   ]
+  },
+  {
+   "row": 0,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Opis / Primjeri (ne predstavljaju zatvoren broj,\nveć služe isključivo kao najučestaliji primjeri i\norijentiri za procjenu sličnih nepravilnosti)",
+   "box": [
+    184.5,
+    49.9,
+    411.4,
+    96.4
+   ]
+  },
+  {
+   "row": 0,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Financijska korekcija",
+   "box": [
+    411.4,
+    49.9,
+    524.5,
+    96.4
+   ]
+  },
+  {
+   "row": 1,
+   "col": 0,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "",
+   "box": [
+    71.1,
+    96.4,
+    94.1,
+    172.5
+   ]
+  },
+  {
+   "row": 1,
+   "col": 1,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "",
+   "box": [
+    94.1,
+    96.4,
+    184.5,
+    172.5
+   ]
+  },
+  {
+   "row": 1,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "su primjerene s obzirom na važnost ugovora\nza unutarnje tržište EU, i\n− oglašeni su bitni podatci o ugovoru koji je\npredmet javne nabave, vrsti javne nabave i\npoziv da se kontaktiraju nadležne osobe\nnaručitelja. 4",
+   "box": [
+    184.5,
+    96.4,
+    411.4,
+    172.5
+   ]
+  },
+  {
+   "row": 1,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "",
+   "box": [
+    411.4,
+    96.4,
+    524.5,
+    172.5
+   ]
+  },
+  {
+   "row": 2,
+   "col": 0,
+   "row_span": 2,
+   "col_span": 1,
+   "text": "4.",
+   "box": [
+    71.1,
+    172.5,
+    94.1,
+    447.8
+   ]
+  },
+  {
+   "row": 2,
+   "col": 1,
+   "row_span": 2,
+   "col_span": 1,
+   "text": "Umjetna podjela\nugovora o javnoj\nnabavi\n(nabava usluga,\nrobe ili radova,\numjetno je\npodijeljena, čime se\nizbjegava objava\npoziva na\nnadmetanje u\nskladu s\nprimjenjivim\npravilima (objava u\nSlužbenom listu EU\nili EOJN; te se taj\nnačin konkurentniji\npostupak\nzamjenjuje s manje\nkonkurentnim\npostupkom javne\nnabave",
+   "box": [
+    94.1,
+    172.5,
+    184.5,
+    447.8
+   ]
+  },
+  {
+   "row": 2,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Umjetna podjela javne nabave je rezultirala situacijom\nu kojoj poziv na nadmetanje nije objavljen u skladu s\npropisanim i primjenjivim pravilima objave (npr.\nobjava u Službenom listu Europske unije)",
+   "box": [
+    184.5,
+    172.5,
+    411.4,
+    242.0
+   ]
+  },
+  {
+   "row": 2,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "100%\n(agregirano) 5\nod ugovorenog iznosa",
+   "box": [
+    411.4,
+    172.5,
+    524.5,
+    242.0
+   ]
+  },
+  {
+   "row": 3,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Poziv za dostavu ponuda nije objavljen na propisan\nnačin, ali je objavljen na način da je gospodarski\nsubjekt koji se nalazi u drugoj državi članici imao\npristup odgovarajućim informacijama o javnoj nabavi,\nprije izbora ponuditelja, te je bio u mogućnosti iskazati\ninteres za sudjelovanjem u nadmetanju:\n− poziv na nadmetanje je objavljen na nacionalnoj\nrazini (sukladno nacionalnom zakonodavstvu)\n− poštivani su temeljni standardi kod objave poziva\nna nadmetanje (npr. objavljen je na internetu ili\noglasnoj ploči i takva objava pružala je dovoljno\ninformacija zainteresiranim gospodarskim\nsubjektima).",
+   "box": [
+    184.5,
+    242.0,
+    411.4,
+    447.8
+   ]
+  },
+  {
+   "row": 3,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "25% (agregirano) od\nugovorenog iznosa",
+   "box": [
+    411.4,
+    242.0,
+    524.5,
+    447.8
+   ]
+  },
+  {
+   "row": 4,
+   "col": 0,
+   "row_span": 2,
+   "col_span": 1,
+   "text": "5.",
+   "box": [
+    71.1,
+    447.8,
+    94.1,
+    597.8
+   ]
+  },
+  {
+   "row": 4,
+   "col": 1,
+   "row_span": 2,
+   "col_span": 1,
+   "text": "Slučajevi koji ne\nopravdavaju\nkorištenje\nnatjecateljskog\npostupka uz\npregovore ili\nnatjecateljskog\ndijaloga\nili pregovaračkog\npostupka s\nprethodnom\nobjavom poziva za\nnadmetanje",
+   "box": [
+    94.1,
+    447.8,
+    184.5,
+    597.8
+   ]
+  },
+  {
+   "row": 4,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Ugovor je sklopljen korištenjem navedenih postupaka\nu situacijama koje nisu propisane primjenjivim\npravilima o javnoj nabavi",
+   "box": [
+    184.5,
+    447.8,
+    411.4,
+    526.0
+   ]
+  },
+  {
+   "row": 4,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "25 % od ugovorenog\niznosa",
+   "box": [
+    411.4,
+    447.8,
+    524.5,
+    526.0
+   ]
+  },
+  {
+   "row": 5,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Slučajevi u kojima je naručitelj osigurao potpunu\ntransparentnost, uključujući i opravdanje za korištenje\ntih postupaka u dokumentaciji o nabavi, nije ograničio\nbroj sposobnih natjecatelja za podnošenje inicijalne\nponude, a jednak tretman svih ponuditelja je osiguran\ntijekom pregovora o nadmetanju.",
+   "box": [
+    184.5,
+    526.0,
+    411.4,
+    597.8
+   ]
+  },
+  {
+   "row": 5,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Ispravak se može\numanjiti na 10% ili 5 %\nod ugovorenog iznosa,\novisno o ozbiljnosti\nnepravilnosti",
+   "box": [
+    411.4,
+    526.0,
+    524.5,
+    597.8
+   ]
+  },
+  {
+   "row": 6,
+   "col": 0,
+   "row_span": 2,
+   "col_span": 1,
+   "text": "6.",
+   "box": [
+    71.1,
+    597.8,
+    94.1,
+    701.7
+   ]
+  },
+  {
+   "row": 6,
+   "col": 1,
+   "row_span": 2,
+   "col_span": 1,
+   "text": "Nesukladnost:\n- s rokovima za\nzaprimanje ponuda,\n- s rokovima za\nzaprimanje",
+   "box": [
+    94.1,
+    597.8,
+    184.5,
+    701.7
+   ]
+  },
+  {
+   "row": 6,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Ako je smanjenje rokova propisanih pravilima o\njavnoj nabavi ≥ 50 %",
+   "box": [
+    184.5,
+    597.8,
+    411.4,
+    651.0
+   ]
+  },
+  {
+   "row": 6,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "25% od ugovorenog\niznosa",
+   "box": [
+    411.4,
+    597.8,
+    524.5,
+    651.0
+   ]
+  },
+  {
+   "row": 7,
+   "col": 2,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "Ako je smanjenje rokova propisanih pravilima o\njavnoj nabavi ≥ 30%, ali ne prelazi 50%",
+   "box": [
+    184.5,
+    651.0,
+    411.4,
+    701.7
+   ]
+  },
+  {
+   "row": 7,
+   "col": 3,
+   "row_span": 1,
+   "col_span": 1,
+   "text": "10% od ugovorenog\niznosa",
+   "box": [
+    411.4,
+    651.0,
+    524.5,
+    701.7
+   ]
+  }
+ ]
+}
