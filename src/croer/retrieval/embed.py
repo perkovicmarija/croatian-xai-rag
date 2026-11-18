@@ -22,6 +22,7 @@ MODEL = "BAAI/bge-m3"
 MAX_LENGTH = 1024
 BATCH = 64
 OUT = RESULTS_DIR / "embeddings" / "bge-m3"
+# both the GPU and the CPU job write here; the first to finish is used, the other is cancelled
 
 
 def passage_text(p: dict) -> str:
@@ -57,7 +58,8 @@ def main() -> None:
     path = snapshot_download(MODEL, local_files_only=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(path)
-    model = AutoModel.from_pretrained(path, torch_dtype=torch.float16).to(device).eval()
+    dtype = torch.float16 if device == "cuda" else torch.float32  # fp16 is slow on CPU
+    model = AutoModel.from_pretrained(path, torch_dtype=dtype).to(device).eval()
     passages = [json.loads(x) for x in CORPUS_PATH.read_text(encoding="utf-8").splitlines()]
     questions = [json.loads(x) for x in EVAL_PATH.read_text(encoding="utf-8").splitlines()]
     pe = encode([passage_text(p) for p in passages], tok, model, device)
@@ -68,7 +70,7 @@ def main() -> None:
     (OUT / "passage_ids.json").write_text(json.dumps([p["passage_id"] for p in passages]))
     (OUT / "question_ids.json").write_text(json.dumps([q["question_id"] for q in questions]))
     meta = {"model": MODEL, "revision": path.rstrip("/").split("/")[-1], "max_length": MAX_LENGTH,
-            "pooling": "cls, l2-normalised", "dtype": "float16", "device": device,
+            "pooling": "cls, l2-normalised", "dtype": str(dtype), "device": device,
             "git_hash": git_hash(), "passages": len(passages), "questions": len(questions),
             "seconds": round(time.time() - t0, 1)}
     (OUT / "meta.json").write_text(json.dumps(meta, indent=1))
