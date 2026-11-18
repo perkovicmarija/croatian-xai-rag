@@ -1,0 +1,164 @@
+"""Layout parser: strike/highlight detection, valid text, headings, table check and fallback.
+
+Synthetic PDFs built with PyMuPDF; no Docling, no network.
+"""
+
+import pytest
+
+pymupdf = pytest.importorskip("pymupdf")
+
+from croer.ingestion import pdf_layout as L
+
+FS = 11
+
+
+def make_page(tmp_path, draw):
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    draw(page)
+    path = tmp_path / "t.pdf"
+    doc.save(path)
+    return path, pymupdf.open(path)[0]
+
+
+def word_box(page, word):
+    return page.search_for(word)[0]
+
+
+def strike(page, rect, thickness=0.6, x1=None):
+    y = rect.y1 - 0.30 * FS - thickness / 2 - 0.2 * FS  # mid letter height above baseline
+    page.draw_rect(pymupdf.Rect(rect.x0, y, x1 or rect.x1, y + thickness), color=None,
+                   fill=(0, 0, 0))
+
+
+def test_strike_highlight_and_footnote_line(tmp_path):
+    def draw(page):
+        page.draw_rect(pymupdf.Rect(150, 88, 330, 103), color=None, fill=(1, 1, 0))
+        page.insert_text((72, 100), "prijavitelja u 2023. godini za koju prijavitelj ima",
+                         fontsize=FS)
+        page.insert_text((72, 780), "EBITDA = POSLOVNI PRIHODI", fontsize=FS)
+
+    path, page = make_page(tmp_path, draw)
+    doc = pymupdf.open(path)
+    p = doc[0]
+    strike(p, word_box(p, "2023."))
+    fn = word_box(p, "PRIHODI")
+    strike(p, fn, thickness=1.5, x1=526)  # separator line running far past the text
+    doc.save(tmp_path / "t2.pdf")
+    page = pymupdf.open(tmp_path / "t2.pdf")[0]
+
+    chars = L.page_chars(page)
+    thin, yellow = L.page_segments(page)
+    accepted = L.mark_chars(chars, thin, yellow)
+    struck = "".join(c.c for c in chars if c.struck)
+    assert struck == "2023."
+    assert len(accepted) == 1
+    assert not any(c.struck for c in chars if c.cy > 700)  # footnote not struck
+    hl = "".join(c.c for c in chars if c.highlighted)
+    assert "za koju" in hl
+
+    line = [c for c in chars if c.cy < 200]
+    m = L.transfer_marks("prijavitelja u 2023. godini za koju prijavitelj ima", line)
+    assert m.text == "prijavitelja u godini za koju prijavitelj ima"
+    assert m.deleted_text == ["2023."]
+    assert any("za koju" in a for a in m.added_text)
+    assert "~~2023.~~" in m.review
+
+
+def test_hyphen_artefact_next_to_strike_is_removed(tmp_path):
+    def draw(page):
+        page.insert_text((72, 100), "za 2023. godinu prije", fontsize=FS)
+
+    path, page = make_page(tmp_path, draw)
+    doc = pymupdf.open(path)
+    strike(doc[0], word_box(doc[0], "2023."))
+    doc.save(tmp_path / "t2.pdf")
+    page = pymupdf.open(tmp_path / "t2.pdf")[0]
+    chars = L.page_chars(page)
+    L.mark_chars(chars, *L.page_segments(page))
+    # Azure-like text: the strike line was read as a hyphen
+    m = L.transfer_marks("za 2023- godinu prije", chars)
+    assert m.text == "za godinu prije"
+
+
+@pytest.mark.parametrize("text, last, expected", [
+    ("1.8. Vrste, iznosi i intenziteti potpora", None, (2, "1.8", "numbering")),
+    ("5.2.1. Prihvatljivi troškovi", 2, (3, "5.2.1", "numbering")),
+    ("5. ODRŽIVOST PROJEKTA", None, (1, "5", "numbering")),
+    ("A) Regionalne potpore za ulaganje", 2, (3, "A)", "letter_below_numbered")),
+    ("Članak 7.", None, (2, "Članak 7", "article")),
+    ("Napomena:", 1, (2, None, "unnumbered_below_numbered")),
+])
+def test_heading_level(text, last, expected):
+    assert L.heading_level(text, last) == expected
+
+
+def _ruled_table(page, x0, y0, widths, heights):
+    xs = [x0]
+    for w in widths:
+        xs.append(xs[-1] + w)
+    ys = [y0]
+    for h in heights:
+        ys.append(ys[-1] + h)
+    for y in ys:
+        page.draw_rect(pymupdf.Rect(xs[0], y, xs[-1], y + 0.5), color=None, fill=(0.2, 0.5, 0.6))
+    for x in xs:
+        page.draw_rect(pymupdf.Rect(x, ys[0], x + 0.5, ys[-1]), color=None, fill=(0.2, 0.5, 0.6))
+    return xs, ys
+
+
+def _docling_doc(cells, box, page_h=842):
+    l, t, r, b = box
+    return {
+        "body": {"children": [{"$ref": "#/tables/0"}]},
+        "texts": [], "groups": [],
+        "tables": [{"self_ref": "#/tables/0", "label": "table", "children": [],
+                    "content_layer": "body",
+                    "prov": [{"page_no": 1, "bbox": {"l": l, "t": page_h - t, "r": r,
+                                                     "b": page_h - b,
+                                                     "coord_origin": "BOTTOMLEFT"}}],
+                    "data": {"table_cells": cells}}],
+    }
+
+
+def _cell(r, c, text, box):
+    return {"start_row_offset_idx": r, "end_row_offset_idx": r + 1, "start_col_offset_idx": c,
+            "end_col_offset_idx": c + 1, "text": text,
+            "bbox": {"l": box[0], "t": box[1], "r": box[2], "b": box[3],
+                     "coord_origin": "TOPLEFT"}}
+
+
+def test_table_fallback_to_azure_when_docling_fails(tmp_path, monkeypatch):
+    def draw(page):
+        _ruled_table(page, 72, 100, [100, 100], [20, 20])
+        page.insert_text((80, 114), "Regija", fontsize=FS)
+        page.insert_text((180, 114), "Intenzitet", fontsize=FS)
+        page.insert_text((80, 134), "Zagreb", fontsize=FS)
+        page.insert_text((180, 134), "45", fontsize=FS)
+
+    path, _ = make_page(tmp_path, draw)
+    box = (72, 100, 272.5, 140.5)
+    # Docling: value shifted into a third column -> shape check fails
+    bad = [_cell(0, 0, "Regija", (72, 100, 172, 120)), _cell(0, 1, "Intenzitet", (172, 100, 272, 120)),
+           _cell(1, 0, "Zagreb", (72, 120, 172, 140)), _cell(1, 2, "45", (172, 120, 272, 140))]
+    az_table = {"cells": [
+        {"rowIndex": r, "columnIndex": c, "content": t,
+         "boundingRegions": [{"polygon": [x0 / 72, y0 / 72, x1 / 72, y0 / 72, x1 / 72,
+                                          y1 / 72, x0 / 72, y1 / 72]}]}
+        for r, c, t, (x0, y0, x1, y1) in [
+            (0, 0, "Regija", (72, 100, 172, 120)), (0, 1, "Intenzitet", (172, 100, 272, 120)),
+            (1, 0, "Zagreb", (72, 120, 172, 140)), (1, 1, "45", (172, 120, 272, 140))]]}
+    monkeypatch.setattr(L, "azure_page_tables", lambda pdf, n: [
+        {"box": box, "table": az_table, "api_version": "2024-11-30",
+         "model_id": "prebuilt-layout", "cache_key": "k"}])
+
+    blocks, summary = L.assemble(path, _docling_doc(bad, box))
+    t = blocks[0]["table"]
+    assert t["docling_check"]["reasons"] == ["shape"]
+    assert t["source"] == "azure_di" and t["check"]["passed"]
+    assert summary["azure_fallbacks"][0]["used"] == "azure_di"
+    assert "| Zagreb | 45 |" in blocks[0]["text"]
+
+    good = [_cell(1, 1, "45", (172, 120, 272, 140)) if c["text"] == "45" else c for c in bad]
+    blocks, summary = L.assemble(path, _docling_doc(good, box))
+    assert blocks[0]["table"]["source"] == "docling" and not summary["azure_fallbacks"]
