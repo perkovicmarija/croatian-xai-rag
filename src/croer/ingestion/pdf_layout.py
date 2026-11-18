@@ -714,7 +714,10 @@ def merge_continuation_rows(blocks: list[dict]) -> list[dict]:
             ncol = lambda cells: max(c["col"] + c["col_span"] for c in cells)
             first = [c for c in cc if c["row"] == 0]
             col0 = [c for c in first if c["col"] == 0]
-            if pc and cc and ncol(pc) == ncol(cc) and col0 and not col0[0]["raw_text"].strip():
+            # Docling omits empty cells, so a missing column-0 cell counts as empty
+            col0_empty = not col0 or not col0[0]["raw_text"].strip()
+            if (pc and cc and ncol(pc) == ncol(cc) and col0_empty
+                    and any(c["raw_text"].strip() for c in first)):
                 last_row = max(c["row"] + c["row_span"] for c in pc) - 1
                 for c in first:
                     if not c["raw_text"].strip():

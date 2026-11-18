@@ -283,3 +283,13 @@ def test_strike_running_past_the_word_is_accepted(tmp_path):
     chars = L.page_chars(page)
     L.mark_chars(chars, *L.page_segments(page))
     assert "".join(c.c for c in chars if c.struck) == "od"
+
+
+def test_continuation_row_without_column0_cell():
+    prev = {"page": 9, "type": "table", "table": {"cells": [
+        _tcell(0, 0, "A"), _tcell(0, 1, "B"), _tcell(0, 2, "C")]}}
+    cur = {"page": 10, "type": "table", "table": {"cells": [
+        _tcell(0, 2, "nastavak"), _tcell(1, 0, "D"), _tcell(1, 1, "E"), _tcell(1, 2, "F")]}}
+    blocks = [prev, cur]
+    assert L.merge_continuation_rows(blocks) == [{"page": 10, "into_page": 9}]
+    assert prev["table"]["cells"][2]["text"] == "C nastavak"
