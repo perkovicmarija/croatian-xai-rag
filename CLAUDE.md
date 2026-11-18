@@ -164,5 +164,8 @@ paper text later becomes the skeleton of the thesis chapters.
   (`CROER_AZURE_OFFLINE=1`); missed Azure pages are fetched on the login node. Forms (docx/xlsx) are read directly:
   `croer.ingestion.forms_parser`. `gpt-6-luna` is not fully repeatable (4/5 identical); the
   cached output is the result of record.
+- Corpus, eval set and frozen split (18 Nov): `data/processed/corpus.jsonl`, `eval.jsonl`,
+  `data/splits/splits.json` (never regenerate); pilot list proposed, not yet frozen
+  (`thesis/notes/2026-11-18-corpus-eval-splits.md`).
 - Next: the pilot: 30 NPOO questions × 6 scenarios, by 6 Dec 2026. The pilot decides whether a
   workshop paper is submitted (see `docs/decisions.md`).

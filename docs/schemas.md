@@ -145,3 +145,25 @@ as written.
 | `gold_evidence[].chunk_id` | `gold_evidence[].passage_id` | naming |
 | `data/interim/npoo_ki/` | `data/processed/npoo_ki/` | this repository has no `interim/` |
 | `runs/<date>_<name>/` | `results/` | this repository's layout |
+
+## 8. Built corpus and evaluation set (18 Nov 2026)
+
+`data/processed/corpus.jsonl` (`python -m croer.data.corpus`), one passage per line:
+`passage_id`, `doc_id`, `call`, `call_code`, `doc_type`, `version_id`, `valid_from`, `valid_to`,
+`source_url`, `source_file`, `page`, `section` (heading path), `kind` (`text`, `table`,
+`table_row`, `sheet`, `notice`, `call_page`), `text` (valid text, struck text removed),
+`deleted_text`, `added_text`, `n_words`, `table_rows`, `synthetic`, `split`.
+`data/processed/corpus_docs.jsonl`: one record per document (metadata, source).
+
+`data/processed/eval.jsonl` (`python -m croer.data.eval_set`), one question per line:
+`question_id` (`<call>:<item_no>`), `call`, `call_code`, `code`, `item_no`, `category_no`,
+`category_name`, `question`, `answer`, `answer_amendments`, `as_of_date`, `as_of_date_issue`,
+`withdrawn`, `withdrawn_date`, `topic_id`, `external_refs`, `external_only`, `doc_refs`,
+`valid_doc_ids`, `valid_version_status` (`exact` / `later_version_only` / `no_date`),
+`missing_valid_versions`, `answer_verbatim_in_docs`.
+
+`data/splits/splits.json` (frozen): `questions` {question_id: split}, `question_groups`,
+`cross_call_merges`, `counts`, seed, fractions, git hash.
+
+`data/annotations/table_fixes/<fix_id>.json`: manual table fix (PDF sha256, page, table box,
+`header_rows`, `method`, `verified_by`, cells with row, col, spans, text, box).
