@@ -8,7 +8,7 @@ from croer.data.manifest import read_manifest
 from croer.paths import ANNOTATIONS_DIR
 
 FIXES = sorted((ANNOTATIONS_DIR / "table_fixes").glob("*.json"))
-REQUIRED = {"fix_id", "doc_id", "source_file", "sha256", "page", "table_bbox", "method",
+REQUIRED = {"fix_id", "doc_id", "source_file", "sha256", "page", "table_bbox", "header_rows", "method",
             "verified_by", "cells"}
 
 
