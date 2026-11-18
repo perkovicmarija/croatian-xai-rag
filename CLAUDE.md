@@ -159,7 +159,7 @@ paper text later becomes the skeleton of the thesis chapters.
   removed into `deleted_text`, yellow kept as `added_text`), Azure DI only as fallback for tables
   failing the automatic check** (`croer.ingestion.pdf_layout`). Run on all 43 call PDFs
   (1,204 pages; after the manual check and fixes 86 of 495 tables fail the check and stay
-  marked): `thesis/notes/2026-11-18-full-layout-run.md`,
+  marked; 12 manual table fixes in `data/annotations/table_fixes/`): `thesis/notes/2026-11-18-full-layout-run.md`,
   `thesis/notes/2026-11-18-layout-manual-check.md`. Assembly runs as a PBS job with cache-only Azure
   (`CROER_AZURE_OFFLINE=1`); missed Azure pages are fetched on the login node. Forms (docx/xlsx) are read directly:
   `croer.ingestion.forms_parser`. `gpt-6-luna` is not fully repeatable (4/5 identical); the

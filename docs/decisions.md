@@ -33,6 +33,9 @@
 | 18 Nov 2026 | `gpt-6-luna` provisional prices 0.10 USD input / 0.50 USD output per 1M tokens (OpenAI price list); to be checked in Azure Cost Management. Document Intelligence price stays null | Marija; cost reporting needs a number, marked provisional in `configs/azure.yaml` |
 | 18 Nov 2026 | `uv.lock` is maintained on Supek with uv 0.13.9 (lockfile revision 5) | Marija does not use the laptop for this project |
 | 18 Nov 2026 | **`gpt-6-luna` is not fully repeatable** with `seed=42`, `temperature=0`, `reasoning_effort="none"`: 4 of 5 identical outputs, the 5th differs from the 54th character on (`results/azure_probe/judge_repeatability.json`). Judge calls are therefore cached and the cached answer is the result of record; judge agreement should be reported on cached outputs | Measured; reproducibility comes from the cache, not from the API |
+| 18 Nov 2026 | **Tables failing both parsers: take the milder failure** (shape > word recall > order inside one cell; tie → Docling). **Azure tables take their cell text from the PDF text layer** (PyMuPDF characters inside each cell box; Azure's OCR text kept as `ocr_text`) | Marija: the shape of a table matters more than one cell's order; OCR errors must not enter the corpus |
+| 18 Nov 2026 | **Manual table fixes only for priority tables** (all KI tables with real errors, then the most-cited by Q&A answers), in `data/annotations/table_fixes/` (one file per table: PDF sha256, page, `method = "prepisano sa slike"`, empty `verified_by` until Marija checks), applied by the pipeline like `qa_manual_fixes`. 12 fixes on 18 Nov | Manual work where it matters for the pilot and for cited evidence |
+| 18 Nov 2026 | False alarms of the table check are **not** reduced for now | Marija |
 
 ## Open questions for the supervisor
 
