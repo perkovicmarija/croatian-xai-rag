@@ -716,7 +716,13 @@ def merge_continuation_rows(blocks: list[dict]) -> list[dict]:
             col0 = [c for c in first if c["col"] == 0]
             # Docling omits empty cells, so a missing column-0 cell counts as empty
             col0_empty = not col0 or not col0[0]["raw_text"].strip()
-            if (pc and cc and ncol(pc) == ncol(cc) and col0_empty
+            # ... and column 0 is normally filled in this table (KI Prilog 6 leaves it empty
+            # in most rows: there an empty column 0 is not a continuation)
+            later = {c["row"] for c in cc if c["row"] > 0}
+            filled = {c["row"] for c in cc if c["row"] > 0 and c["col"] == 0
+                      and c["raw_text"].strip()}
+            col0_usual = bool(later) and len(filled) >= 0.5 * len(later)
+            if (pc and cc and ncol(pc) == ncol(cc) and col0_empty and col0_usual
                     and any(c["raw_text"].strip() for c in first)):
                 last_row = max(c["row"] + c["row_span"] for c in pc) - 1
                 for c in first:

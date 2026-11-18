@@ -293,3 +293,12 @@ def test_continuation_row_without_column0_cell():
     blocks = [prev, cur]
     assert L.merge_continuation_rows(blocks) == [{"page": 10, "into_page": 9}]
     assert prev["table"]["cells"][2]["text"] == "C nastavak"
+
+
+def test_no_merge_when_column0_is_usually_empty():
+    prev = {"page": 6, "type": "table", "table": {"cells": [
+        _tcell(0, 0, ""), _tcell(0, 1, "20"), _tcell(0, 2, "Kemikalije")]}}
+    cur = {"page": 7, "type": "table", "table": {"cells": [
+        _tcell(0, 1, "21"), _tcell(0, 2, "Farmacija"), _tcell(1, 1, "22"),
+        _tcell(1, 2, "Guma"), _tcell(2, 0, "D"), _tcell(2, 1, "35"), _tcell(3, 1, "36")]}}
+    assert L.merge_continuation_rows([prev, cur]) == []
