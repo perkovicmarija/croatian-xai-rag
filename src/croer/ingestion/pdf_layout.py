@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
 import itertools
 import json
 import os
@@ -42,14 +43,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from croer.paths import PROJECT_ROOT, RAW_DIR
+from croer.paths import ANNOTATIONS_DIR, PROJECT_ROOT, RAW_DIR
 
 STRIKE_MAX_THICKNESS = 2.5  # pt; strike rules seen: 0.6 pt; footnote separator 1.5 pt
 STRIKE_BAND = (0.10, 0.50)  # (baseline - y) / font size
 STRIKE_MIN_COVERAGE = 0.80  # share of the segment's length that lies over characters
 STRIKE_MIN_CHAR_OVERLAP = 0.5
 STRIKE_MAX_WORD_GAP = 1.5
-STRIKE_MAX_TAIL = 1.5  # x font size; a strike may run this far past the struck text  # x font size; larger gaps are not word spaces  # share of a character's width the segment must cover
+STRIKE_MAX_TAIL = 1.5
+TEXT_LAYER_GAP = 0.12  # x font size: a wider gap between two letters is a word space
+TEXT_LAYER_GAP_WITH_SPACES = 0.6  # lines that carry space characters: only tab-like gaps  # x font size; a strike may run this far past the struck text  # x font size; larger gaps are not word spaces  # share of a character's width the segment must cover
 YELLOW_TOL = 0.15
 RULE_MAX_THICKNESS = 2.5
 RULE_CLUSTER_TOL = 2.0
@@ -202,13 +205,14 @@ def mark_chars(chars: list[Char], thin: list[Seg], yellow: list[Seg]) -> list[di
     return accepted
 
 
-def chars_text(chars: list[Char]) -> str:
-    """Join characters, adding a space at gaps and line changes (spans carry no spaces)."""
+def chars_text(chars: list[Char], gap: float = 0.25) -> str:
+    """Join characters, adding a space at gaps (> gap x font size) and line changes."""
+    gap_ratio = gap
     out, prev = [], None
     for c in chars:
         if prev is not None and not c.c.isspace() and not prev.c.isspace():
             new_line = abs(c.baseline - prev.baseline) > 0.5 * max(c.size, 1)
-            gap = c.x0 - prev.x1 > 0.25 * max(c.size, 1) or c.x1 < prev.x0
+            gap = c.x0 - prev.x1 > gap_ratio * max(c.size, 1) or c.x1 < prev.x0
             if new_line or gap:
                 out.append(" ")
         out.append(c.c)
@@ -585,11 +589,16 @@ def _walk(doc: dict, ref: str):
             yield from _walk(doc, ch["$ref"])
 
 
-def assemble(pdf: Path, docling_doc: dict, use_azure: bool = True) -> tuple[list[dict], dict]:
+def assemble(pdf: Path, docling_doc: dict, use_azure: bool = True,
+             table_fixes: list[dict] | None = None) -> tuple[list[dict], dict]:
     """Blocks in reading order with valid text and markup; plus a page-level summary."""
     import pymupdf
 
     pdf_doc = pymupdf.open(pdf)
+    sha = hashlib.sha256(Path(pdf).read_bytes()).hexdigest()
+    fixes = [f for f in (load_table_fixes() if table_fixes is None else table_fixes)
+             if f["sha256"] == sha]
+    applied: list[str] = []
     cache: dict[int, tuple] = {}
 
     def page_info(n: int):
@@ -625,8 +634,11 @@ def assemble(pdf: Path, docling_doc: dict, use_azure: bool = True) -> tuple[list
             rec: dict[str, Any] = {"page": n, "type": label,
                                    "bbox": [round(v, 1) for v in box]}
             if kind == "tables":
+                page_fixes = [f for f in fixes if f["page"] == n]
                 rec.update(_table_block(pdf, item, page, chars, thin, box, use_azure,
-                                        fallbacks))
+                                        fallbacks, page_fixes))
+                if rec["table"].get("manual_fix"):
+                    applied.append(rec["table"]["manual_fix"]["fix_id"])
             else:
                 region = chars_in(chars, box)
                 m = transfer_marks(item.get("text", ""), region)
@@ -656,9 +668,29 @@ def assemble(pdf: Path, docling_doc: dict, use_azure: bool = True) -> tuple[list
             blocks.append(rec)
     merged = merge_continuation_rows(blocks, {n: cache[n][0].rect.height for n in cache})
     summary = {"pages": sorted(cache), "running_headers_dropped": running,
-               "continuation_rows_merged": merged, "strike_segments": {n: cache[n][3] for n in sorted(cache)},
+               "continuation_rows_merged": merged,
+               "table_fixes_applied": applied,
+               "table_fixes_unmatched": [f["fix_id"] for f in fixes if f["fix_id"] not in applied], "strike_segments": {n: cache[n][3] for n in sorted(cache)},
                "azure_fallbacks": fallbacks}
     return blocks, summary
+
+
+TABLE_FIXES_DIR = ANNOTATIONS_DIR / "table_fixes"
+TABLE_FIX_MIN_OVERLAP = 0.5
+
+
+def load_table_fixes(directory: Path = TABLE_FIXES_DIR) -> list[dict]:
+    """Manual table fixes (data/annotations/table_fixes/*.json), applied like qa_manual_fixes."""
+    if not directory.exists():
+        return []
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(directory.glob("*.json"))]
+
+
+def fix_cells(fix: dict) -> list[dict]:
+    return [{"row": c["row"], "col": c["col"], "row_span": c["row_span"],
+             "col_span": c["col_span"], "header": False,
+             "raw_text": re.sub(r"\s+", " ", c["text"]).strip(), "box": tuple(c["box"])}
+            for c in fix["cells"]]
 
 
 SEVERITY_ORDER = ("shape", "word_recall", "cell_order")
@@ -673,12 +705,27 @@ def severity(check: dict) -> tuple[int, ...]:
 def text_layer_lines(chars: list[Char]) -> str:
     """Characters as text, line by line (lines by baseline, top to bottom; left to right)."""
     lines: list[list[Char]] = []
-    for c in sorted((c for c in chars if not c.c.isspace()), key=lambda c: (c.baseline, c.x0)):
+    for c in sorted(chars, key=lambda c: (c.baseline, c.x0)):
         if lines and abs(lines[-1][0].baseline - c.baseline) <= 0.5 * max(c.size, 1):
             lines[-1].append(c)
         else:
             lines.append([c])
-    return "\n".join(chars_text(sorted(line, key=lambda c: c.x0)) for line in lines)
+    out = []
+    for line in lines:
+        # drop space characters that lie over a letter of the same line (a stray space a little
+        # below the line otherwise splits a word: "i znosa")
+        letters = [c for c in line if not c.c.isspace()]
+        line = [c for c in line if not c.c.isspace()
+                or not any(x.x0 - 0.1 <= c.cx <= x.x1 + 0.1 for x in letters)]
+        # a line with real space characters needs no inferred spaces (justified text spreads
+        # letters); only lines without spaces get a space at every wider gap
+        has_spaces = any(c.c.isspace() for c in line)
+        gap = TEXT_LAYER_GAP_WITH_SPACES if has_spaces else TEXT_LAYER_GAP
+        text = re.sub(r"\s+", " ", chars_text(sorted(line, key=lambda c: c.x0),
+                                              gap=gap)).strip()
+        if text:
+            out.append(text)
+    return "\n".join(out)
 
 
 def with_text_layer(cells: list[dict], chars: list[Char], pad: float = 1.5) -> list[dict]:
@@ -693,13 +740,30 @@ def with_text_layer(cells: list[dict], chars: list[Char], pad: float = 1.5) -> l
     return out
 
 
-def _table_block(pdf, item, page, chars, thin, box, use_azure, fallbacks) -> dict:
+def _table_block(pdf, item, page, chars, thin, box, use_azure, fallbacks,
+                 page_fixes=()) -> dict:
     page_h = page.rect.height
     region = chars_in(chars, box, pad=2)
     grid = pdf_grid(box, thin, chars)
     cells = docling_cells(item, page_h)
     check = check_table(cells, grid, region, chars)
     source, az_info = "docling", None
+    fix = next((f for f in page_fixes if min(_overlap(box, f["table_bbox"]),
+                                             _overlap(f["table_bbox"], box))
+                >= TABLE_FIX_MIN_OVERLAP), None)
+    if fix is not None:
+        cells = fix_cells(fix)
+        f_check = check_table(cells, grid, region, chars)
+        _mark_cells(cells, chars, box)
+        for c in cells:
+            c["box"] = [round(v, 1) for v in c["box"]]
+        return {"table": {"source": "manual_fix", "check": f_check, "docling_check": check,
+                          "azure": None, "cells": cells,
+                          "manual_fix": {"fix_id": fix["fix_id"], "method": fix["method"],
+                                         "verified_by": fix.get("verified_by", "")}},
+                "text": render_table(cells, "text", markers=False),
+                "deleted_text": [d for c in cells for d in c["deleted_text"]],
+                "added_text": [a for c in cells for a in c["added_text"]]}
     if not check["passed"] and use_azure:
         n = item["prov"][0]["page_no"]
         try:

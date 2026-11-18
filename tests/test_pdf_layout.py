@@ -345,3 +345,39 @@ def test_azure_cells_take_text_from_pdf_layer(tmp_path, monkeypatch):
     assert t["source"] == "azure_di"
     assert "| Zagreb | 45 |" in blocks[0]["text"] and "Zagrcb" not in blocks[0]["text"]
     assert any(c.get("ocr_text") == "Zagrcb" for c in t["cells"])
+
+
+def test_manual_table_fix_replaces_docling_and_keeps_markup(tmp_path):
+    import hashlib
+
+    def draw(page):
+        _ruled_table(page, 72, 100, [100, 100], [20, 20])
+        page.insert_text((80, 114), "Regija", fontsize=FS)
+        page.insert_text((180, 114), "Intenzitet", fontsize=FS)
+        page.insert_text((80, 134), "Zagreb", fontsize=FS)
+        page.insert_text((180, 134), "45 50", fontsize=FS)
+
+    path, _ = make_page(tmp_path, draw)
+    doc = pymupdf.open(path)
+    strike(doc[0], word_box(doc[0], "45"))
+    doc.save(tmp_path / "t2.pdf")
+    path = tmp_path / "t2.pdf"
+    box = (72, 100, 272.5, 140.5)
+    bad = [_cell(0, 0, "Regija Intenzitet", (72, 100, 272, 120)),
+           _cell(1, 0, "Zagreb 45 50", (72, 120, 272, 140))]
+    fix = {"fix_id": "t_p1_t0", "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+           "page": 1, "table_bbox": list(box), "method": "prepisano sa slike", "verified_by": "",
+           "cells": [{"row": 0, "col": 0, "row_span": 1, "col_span": 1, "text": "Regija",
+                      "box": [72, 100, 172, 120]},
+                     {"row": 0, "col": 1, "row_span": 1, "col_span": 1, "text": "Intenzitet",
+                      "box": [172, 100, 272, 120]},
+                     {"row": 1, "col": 0, "row_span": 1, "col_span": 1, "text": "Zagreb",
+                      "box": [72, 120, 172, 140]},
+                     {"row": 1, "col": 1, "row_span": 1, "col_span": 1, "text": "45 50",
+                      "box": [172, 120, 272, 140]}]}
+    blocks, summary = L.assemble(path, _docling_doc(bad, box), use_azure=False,
+                                 table_fixes=[fix])
+    t = blocks[0]["table"]
+    assert t["source"] == "manual_fix" and t["manual_fix"]["fix_id"] == "t_p1_t0"
+    assert "| Zagreb | 50 |" in blocks[0]["text"] and blocks[0]["deleted_text"] == ["45"]
+    assert summary["table_fixes_applied"] == ["t_p1_t0"] and not summary["table_fixes_unmatched"]
