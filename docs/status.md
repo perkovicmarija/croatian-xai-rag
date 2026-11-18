@@ -28,6 +28,14 @@ Last updated: **18 Nov 2026**.
   passages; legal acts not yet included), `data/processed/eval.jsonl` (1,348 questions with
   `valid_doc_ids` for their answer date). No `qa_answer` in the corpus; 4 answers quote a corpus
   document verbatim (flagged `answer_verbatim_in_docs`).
+- **Pilot frozen** (18 Nov, `data/splits/pilot.json`): 30 KI train questions, 5 labelled natural
+  cases.
+- **KI reconstruction** (18 Nov): 12 KI documents before 11.05.2022 rebuilt from the 2nd
+  amendment's markup (`amend1_reconstructed`; exact for Prilozi 3–5, probable for UzP and
+  Prilog 6); corpus 132 documents, 9,006 passages; KI eval: 127 exact, 192
+  reconstructed_probable (`thesis/notes/2026-11-18-reconstruction.md`).
+- **Manual table fixes**: sample of 3 verified without error (M.P.); the other 9 are checked only
+  when they become evidence for a pilot question.
 - **Splits: frozen** on 18 Nov (`data/splits/splits.json`): KI 193/64/63, Tranzicija 2022
   372/126/124, Tranzicija 2024 245/83/78 (train/validation/test); 3 cross-call topic merges.
   Never regenerate (the generator refuses; test guards it).
@@ -44,9 +52,8 @@ Last updated: **18 Nov 2026**.
 | Decision | Who | Why open / what it depends on |
 | --- | --- | --- |
 | Layout parser output acceptable? | Marija | First 5 pages and 4 of the 12-page sample checked by Marija (1 missed strike, 3 minor errors, all fixed); I compared all 12 pages (list in the manual-check note). Remaining known Docling issues: row-boundary errors in long multi-line cells, one not caught by the check (Tranzicija 2024 UzP amend3 p. 73) |
-| Verify the remaining 9 manual table fixes | Marija | 3 verified (M.P.); review copies in `data/interim/table_fix_review/` |
-| **Pilot list** (30 questions, 5 labelled natural cases) | Marija | Proposal in `data/interim/pilot_proposal.tsv`; freeze after approval |
-| **KI questions answered before the 2nd amendment (192 of 320)** | Marija | The documentation valid then (original, 1st amendment) is no longer published; eval lists the 2nd-amendment version (`later_version_only`). Options: (a) keep them only as natural outdated cases; (b) reconstruct the earlier wording where the 2nd amendment marks it (struck text back, highlighted text out; partial); (c) exclude them from the main KI evaluation. The pilot pool is limited to the 44 questions with an exact version (plus 3 labelled natural cases) |
+| Confirm the 4 answers that quote corpus documents | Marija | `data/interim/answer_quotes_review.md` (tick boxes) |
+| Pilot evidence and key facts | Marija | Ticks in `data/interim/pilot_review.md` (after the draft is generated); final annotations are made from the ticks |
 | **Final LLM judge**: `gpt-6-luna` vs `gpt-oss-120b` | Marija, on data | Chosen by agreement with 150 manually rated examples, which do not exist yet |
 | Main generator model | after the pilot | By accuracy and calibration on pilot questions (decision 17 Nov) |
 | Workshop (EACL SRW 15 Dec or SlavicNLP 9 Jan) | supervisor, 6 Dec | Depends on pilot results |
@@ -55,23 +62,23 @@ Last updated: **18 Nov 2026**.
 
 ## Next steps
 
-1. Marija approves the pilot list → freeze it (`data/splits/pilot.json`, committed).
-2. Marija decides on the 192 KI questions without their valid version (options above).
-3. Retrieval index over `corpus.jsonl` (BGE-M3, FAISS IndexFlatIP; GPU job), filtered by
-   `valid_doc_ids`.
-4. Scenario builder S0–S5 for the pilot questions; pilot run with all three models by
-   **6 Dec 2026**.
-5. Marija verifies the remaining 9 table fixes.
-6. Judge: 150 manually rated examples (`gpt-6-luna` vs `gpt-oss-120b`); confirm Luna prices.
-7. Pending manual fix: KI Q&A 3.53 has "Invalid DateTime" as answer date in the source PDF.
-8. Legal acts into the corpus from HTML by article (later).
+1. BGE-M3 embeddings (jobs below) → semantic pairs Tranzicija 2022/2024 for analysis
+   (`scripts/analysis/cross_call_semantic_pairs.py`) and pilot candidates
+   (`scripts/pilot/evidence_draft.py candidates`).
+2. Luna draft (`evidence_draft.py judge`, login node via the container) →
+   `data/annotations/pilot_evidence_draft.jsonl` → `data/interim/pilot_review.md`
+   (`scripts/pilot/review_file.py`).
+3. Marija ticks `pilot_review.md` → final pilot annotations; confirms the 4 answer quotes.
+4. Scenario builder S0–S5 for the pilot; pilot run with all three models by **6 Dec 2026**.
+5. Judge choice: 150 manually rated examples (`gpt-6-luna` vs `gpt-oss-120b`).
+6. Pending manual fix: KI Q&A 3.53 has "Invalid DateTime" as answer date in the source PDF.
+7. Legal acts into the corpus from HTML by article (later).
 
 ## Jobs in progress
 
-None (18 Nov 2026, `qstat -u mperkovi2` empty). Finished: 1880193 (network check, 17 Nov),
-1880214 (Docling comparison, 17 Nov), 1881382 (Docling on the 14 layout-check pages, 18 Nov),
-1881418–1881420 (Docling, all call PDFs), 1881477–1881520 (layout assembly; final:
-1881518–1881520).
+- 1881542 (cpu-test): BGE-M3 embeddings on CPU; 1881540 (gpu-test): the same on GPU, queued.
+  The first to finish is used, the other is cancelled. Output `results/embeddings/bge-m3/`.
+- Finished earlier: 1880193, 1880214, 1881382, 1881418–1881420, 1881477–1881520 (layout).
 
 ## Things Marija said that are not recorded elsewhere
 
@@ -96,6 +103,9 @@ None (18 Nov 2026, `qstat -u mperkovi2` empty). Finished: 1880193 (network check
   first page; continuation rows go to the previous page's last row.
 - The split is generated once and never regenerated; KI alone, Tranzicija 2022+2024 together
   with similar topics merged across the calls.
+- KI results are reported twice: questions with the exact documentation version, and all
+  questions with the reconstructed pre-11.05.2022 version.
+- Similar Tranzicija 2022/2024 questions are paired semantically for analysis only.
 - Pilot: at most 5 of 30 questions chosen on purpose as natural cases (labelled), the rest random.
 - Before writing code for a new pipeline step (corpus, eval, splits, pilot), show Marija a plan
   in a few points; show the pilot selection before freezing it.
