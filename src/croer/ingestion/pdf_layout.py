@@ -35,6 +35,7 @@ import argparse
 import difflib
 import itertools
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -465,12 +466,24 @@ def _overlap(a, b) -> float:
     return w * h / max((a[2] - a[0]) * (a[3] - a[1]), 1e-6)
 
 
+class AzureCacheMiss(RuntimeError):
+    """Azure fallback needed but not cached, and the network is off (compute node)."""
+
+
 def azure_page_tables(pdf: Path, page_no: int) -> list[dict]:
-    """Azure DI tables on one page: cache first; on a miss, run the call in the container."""
+    """Azure DI tables on one page: cache first; on a miss, run the call in the container.
+
+    With CROER_AZURE_OFFLINE=1 (PBS jobs: compute nodes have no internet) a miss raises
+    AzureCacheMiss; the page is recorded and fetched later from the login node
+    (scripts/parsing/parse_call_pdfs.py fetch-azure).
+    """
     from croer.azure import AzureLayout
 
+    rec = AzureLayout().cached(pdf, pages=str(page_no))
+    if rec is None and os.environ.get("CROER_AZURE_OFFLINE") == "1":
+        raise AzureCacheMiss(f"{pdf}:{page_no}")
     try:
-        rec = AzureLayout().analyze(pdf, pages=str(page_no))
+        rec = rec or AzureLayout().analyze(pdf, pages=str(page_no))
     except (OSError, ValueError):  # dev venv has no SSL (URLError): send from the container
         sif = "/lustre/scratch/mperkovi2/containers/vllm-0.32.0-cu129.sif"
         code = ("import sys; from pathlib import Path; from croer.azure import AzureLayout; "
@@ -580,9 +593,14 @@ def _table_block(pdf, item, page, chars, thin, box, use_azure, fallbacks) -> dic
     source, az_info = "docling", None
     if not check["passed"] and use_azure:
         n = item["prov"][0]["page_no"]
-        best = max(azure_page_tables(pdf, n), key=lambda t: _overlap(box, t["box"]),
-                   default=None)
-        if best is not None and _overlap(box, best["box"]) > 0.3:
+        try:
+            az_tables = azure_page_tables(pdf, n)
+        except AzureCacheMiss:
+            az_tables = None
+        best = max(az_tables or [], key=lambda t: _overlap(box, t["box"]), default=None)
+        if az_tables is None:
+            az_info = {"cache_miss": True}
+        if az_tables is not None and best is not None and _overlap(box, best["box"]) > 0.3:
             a_cells = azure_cells(best["table"])
             a_check = check_table(a_cells, grid, region, chars)
             az_info = {"check": a_check, "api_version": best["api_version"],

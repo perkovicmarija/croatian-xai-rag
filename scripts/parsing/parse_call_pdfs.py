@@ -4,7 +4,11 @@
               raw manifest) -> input for scripts/supek/docling_call.pbs (one job per call)
     assemble  after Docling: croer.ingestion.pdf_layout per document ->
               data/processed/<call>/layout/<doc_id>/ (blocks.jsonl, clean.md, review.md,
-              summary.json) and data/processed/layout_report.json
+              summary.json) and data/processed/<call>/layout_report.json. Runs as a PBS job
+              (scripts/supek/layout_assemble.pbs) with CROER_AZURE_OFFLINE=1: Azure fallbacks
+              that are not cached are recorded as misses
+    fetch-azure  login node: send the missed Azure calls (container Python, cached), then
+              re-run assemble
 
 Legal acts are not parsed here (they will be parsed from HTML by article).
 
@@ -63,9 +67,9 @@ def assemble(calls: list[str]) -> None:
     from croer.ingestion.pdf_layout import write_outputs
     from croer.provenance import git_hash
 
-    report_path = PROCESSED_DIR / "layout_report.json"
-    report = json.loads(report_path.read_text()) if report_path.exists() else {}
     for call in calls:
+        report_path = PROCESSED_DIR / call / "layout_report.json"
+        report = {}
         docs = json.loads((DOCLING_DIR / call / "docs.json").read_text(encoding="utf-8"))
         for d in docs:
             dj = DOCLING_DIR / call / d["id"] / "docling.json"
@@ -87,6 +91,8 @@ def assemble(calls: list[str]) -> None:
                                    .get("check", {}).get("reasons")}
                                   for t in tables if not t["table"]["check"]["passed"]],
                 "tables_azure": [t["page"] for t in tables if t["table"]["source"] == "azure_di"],
+                "azure_cache_misses": sorted({f["page"] for f in summary["azure_fallbacks"]
+                                              if (f["azure"] or {}).get("cache_miss")}),
                 "deleted": sum(len(b["deleted_text"]) for b in blocks),
                 "added": sum(len(b["added_text"]) for b in blocks),
                 "headings": len(heads),
@@ -107,13 +113,32 @@ def assemble(calls: list[str]) -> None:
                                    encoding="utf-8")
 
 
+def fetch_azure(calls: list[str]) -> None:
+    import subprocess
+
+    sif = "/lustre/scratch/mperkovi2/containers/vllm-0.32.0-cu129.sif"
+    code = ("import sys; from pathlib import Path; from croer.azure import AzureLayout; "
+            "a = AzureLayout(); pdf = Path(sys.argv[1]); "
+            "[print(pdf.name, p, a.analyze(pdf, pages=p)['cached']) for p in sys.argv[2:]]")
+    for call in calls:
+        report = json.loads((PROCESSED_DIR / call / "layout_report.json").read_text())
+        for r in report.values():
+            if r["azure_cache_misses"]:
+                subprocess.run(["apptainer", "exec", "-B", "/lustre", "--env",
+                                f"PYTHONPATH={DATA_DIR.parent / 'src'}", sif, "python3", "-c",
+                                code, str(RAW_DIR / r["file"]),
+                                *map(str, r["azure_cache_misses"])], check=True)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["list", "assemble"])
+    ap.add_argument("step", choices=["list", "assemble", "fetch-azure"])
     ap.add_argument("--call", action="append", choices=sorted(CALLS))
     a = ap.parse_args()
     if a.step == "list":
         for call, docs in list_docs().items():
             print(call, len(docs), [d["id"] for d in docs])
+    elif a.step == "fetch-azure":
+        fetch_azure(a.call or sorted(CALLS))
     else:
         assemble(a.call or sorted(CALLS))

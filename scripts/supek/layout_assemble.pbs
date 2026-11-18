@@ -1,0 +1,14 @@
+#!/bin/bash
+# Layout assembly (croer.ingestion.pdf_layout) for one call, CPU only, no network: Azure
+# fallbacks come from the cache; misses are recorded and fetched later on the login node.
+# Submit: qsub -v CALL=npoo_tranzicija_2024 scripts/supek/layout_assemble.pbs
+#PBS -N layout_assemble
+#PBS -q cpu-test
+#PBS -l select=1:ncpus=2:mem=8GB
+#PBS -l walltime=01:00:00
+#PBS -j oe
+cd "$PBS_O_WORKDIR"
+export CROER_AZURE_OFFLINE=1
+echo "call: $CALL"
+PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/parsing/parse_call_pdfs.py \
+  assemble --call "$CALL"

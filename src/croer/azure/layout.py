@@ -11,7 +11,7 @@ import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 
-from croer.azure.core import AzureBase, AzureError, send_with_retry
+from croer.azure.core import AzureBase, AzureError, cache_key, send_with_retry
 
 CONTENT_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg",
                  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
@@ -43,15 +43,25 @@ class AzureLayout(AzureBase):
                 "api_version": res.get("apiVersion"),
                 "cost_usd": None if price is None else pages * price / 1000}
 
+    def _spec_for(self, path: Path, pages: str | None, output_content_format: str):
+        data = Path(path).read_bytes()
+        params = {"outputContentFormat": output_content_format}
+        if pages:
+            params["pages"] = pages
+        return data, params, self.spec(hashlib.sha256(data).hexdigest(), Path(path).name, params)
+
+    def cached(self, path: Path, pages: str | None = None,
+               output_content_format: str = "markdown") -> dict | None:
+        """The cached record for this call, or None. Never touches the network."""
+        _, _, spec = self._spec_for(path, pages, output_content_format)
+        hit = self.cache.get("di.analyze", cache_key(spec))
+        return None if hit is None or hit["status"] != 200 else {**hit, "cached": True}
+
     def analyze(self, path: Path, pages: str | None = None,
                 output_content_format: str = "markdown") -> dict:
         """Analyse `path` (optionally only `pages`, e.g. "3,7-8"). Returns the cache record."""
         path = Path(path)
-        data = path.read_bytes()
-        params = {"outputContentFormat": output_content_format}
-        if pages:
-            params["pages"] = pages
-        spec = self.spec(hashlib.sha256(data).hexdigest(), path.name, params)
+        data, params, spec = self._spec_for(path, pages, output_content_format)
         cfg = self.config["document_intelligence"]
         key = self.secret(cfg["key_env"])
         base = self.secret(cfg["endpoint_env"]).rstrip("/")
