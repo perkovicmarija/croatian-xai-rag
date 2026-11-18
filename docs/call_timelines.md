@@ -128,3 +128,8 @@ Two natural cases for the benchmark:
 
 Any question about the savings calculation or the Proračun ušteda answered after 31.08.2023 should
 rely on the version with 96/23.
+
+**Use in the benchmark (decision 18 Nov 2026):** case 2 is a natural example for the
+contradictory-information scenario: in the 1st amendment of the Tranzicija 2024 UzP (and in
+amendments 2 and 3), NN 96/23 is added in 3 of 6 places, so one valid version contradicts itself
+about the rulebook version.
