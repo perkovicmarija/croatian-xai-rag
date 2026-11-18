@@ -831,6 +831,9 @@ def own_header_rows(table: dict) -> int:
         row = _row_cells(cells, n)
         words = [len(c["raw_text"].split()) for c in row]
         numeric = any(NUMERIC_CELL_RE.match(c["raw_text"].strip()) for c in row)
+        filled = [c["raw_text"].strip() for c in row if c["raw_text"].strip()]
+        fragment = len(filled) == 1 and filled[0][:1].islower()  # "skladu je sa"
+        numeric = numeric or fragment
         if not row or not all(c.get("header") for c in row) or numeric or \
                 max(words, default=0) > HEADER_MAX_WORDS_CELL or sum(words) > HEADER_MAX_WORDS_ROW:
             break
@@ -859,6 +862,43 @@ def header_labels(cells: list[dict], n: int) -> tuple[str | None, list[str]]:
 def _norm_row(cells: list[dict], r: int) -> list[str]:
     return [re.sub(r"\W+", " ", c["raw_text"]).strip().casefold()
             for c in sorted(_row_cells(cells, r), key=lambda c: c["col"])]
+
+
+USUAL_COLUMN_FILL = 0.8
+
+
+def _col_units(cells: list[dict], col: int, start: int) -> list[tuple[int, int, bool]]:
+    """Units of one column from row `start` on: (first row, last row, has text). A cell spanning
+    rows is one unit; a row with no cell in this column (Docling omits empty cells) is an empty
+    unit."""
+    units, covered = [], set()
+    for c in cells:
+        if c["col"] <= col < c["col"] + c["col_span"] and c["row"] + c["row_span"] > start:
+            r0 = max(c["row"], start)
+            units.append((r0, c["row"] + c["row_span"] - 1, bool(c["raw_text"].strip())))
+            covered.update(range(r0, c["row"] + c["row_span"]))
+    for r in {c["row"] for c in cells if c["row"] >= start} - covered:
+        units.append((r, r, False))
+    return sorted(units)
+
+
+def usual_columns(cells: list[dict], start: int) -> set[int]:
+    """Columns with text in at least USUAL_COLUMN_FILL of their units after the first unit."""
+    out = set()
+    for col in range(_ncol(cells)):
+        units = _col_units(cells, col, start)[1:]
+        if units and sum(u[2] for u in units) >= USUAL_COLUMN_FILL * len(units):
+            out.add(col)
+    return out
+
+
+def row_complete(cells: list[dict], row: int, usual: set[int]) -> bool:
+    """True when every usual column has text in the unit covering this row."""
+    for col in usual:
+        unit = next((u for u in _col_units(cells, col, 0) if u[0] <= row <= u[1]), None)
+        if unit is None or not unit[2]:
+            return False
+    return True
 
 
 def merge_continuation_rows(blocks: list[dict],
@@ -905,25 +945,17 @@ def merge_continuation_rows(blocks: list[dict],
             t["caption"], t["header"] = pt.get("caption"), pt.get("header", [])
             t["header_from_page"] = pt.get("header_from_page", prev["page"])
             t["origin_header_rows_text"] = origin_rows
-            # continuation block: rows after the (repeated) header up to the first row whose
-            # first column is filled (one row, or several sub-rows of the continued item)
+            # continuation block: rows after the (repeated) header that lack text in a column
+            # normally filled in this table, up to the first complete row (one row, or the
+            # sub-rows of the continued item)
             col_map = dict(zip(_nonempty_cols(cc), _nonempty_cols(pt["cells"]), strict=False))
-            col0_cells = [c for c in cc if c["col"] == 0 and c["row"] >= k]
-            start_rows = sorted(c["row"] for c in col0_cells if c["raw_text"].strip())
             nr = max(c["row"] + c["row_span"] for c in cc)
-            end = start_rows[0] if start_rows else nr
+            usual = usual_columns(cc, k)
+            end = k
+            while end < nr and not row_complete(cc, end, usual):
+                end += 1
             block = [c for c in cc if k <= c["row"] < end]
-            # units of column 0: each column-0 cell (with its row span) and each row that has
-            # no column-0 cell at all (Docling omits empty cells); column 0 is "normally
-            # filled" when at least half of the units after the header have text
-            covered = {r for c in col0_cells for r in range(c["row"], c["row"] + c["row_span"])}
-            row_starts = {c["row"] for c in cc if c["row"] >= k}
-            units = len(col0_cells) + len(row_starts - covered)
-            col0_usual = units > 0 and len(start_rows) >= 0.5 * units
-            first_col0 = [c for c in col0_cells if c["row"] == k]
-            col0_empty = not first_col0 or not first_col0[0]["raw_text"].strip()
-            if end > k and col0_empty and col0_usual and any(
-                    c["raw_text"].strip() for c in block):
+            if end > k and usual and any(c["raw_text"].strip() for c in block):
                 pc = pt["cells"]
                 last_row = max(c["row"] + c["row_span"] for c in pc) - 1
                 for c in sorted(block, key=lambda c: (c["row"], c["col"])):

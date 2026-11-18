@@ -450,3 +450,17 @@ def test_multirow_continuation_block_is_merged():
     assert L.merge_continuation_rows([prev, cur], {28: 842.0}) == [{"page": 29, "into_page": 28}]
     assert prev["table"]["cells"][-1]["text"] == "a) b) c)"
     assert sorted({c["row"] for c in cur["table"]["cells"]}) == [0, 1]
+
+
+def test_continuation_detected_by_empty_usual_column():
+    # Tranzicija 2022 Prilog 3 p. 13: criterion text continues in column 0, points are empty
+    prev = {"page": 12, "type": "table", "bbox": [70, 70, 568, 790], "table": {"cells": [
+        _hcell(0, 0, "Kriteriji", True), _hcell(0, 1, "Bodovi", True),
+        _hcell(1, 0, "1.3. Udio energije: • < 20 %"), _hcell(1, 1, "0-15")]}}
+    cur = {"page": 13, "type": "table", "bbox": [70, 70, 568, 760], "table": {"cells": [
+        _hcell(0, 0, "• ≥30% - 35% - 7 bodova"), _hcell(0, 1, ""),
+        _hcell(1, 0, "1.4. Udio sekundarne sirovine"), _hcell(1, 1, "0-15"),
+        _hcell(2, 0, "1.5. Novi kriterij"), _hcell(2, 1, "0-10")]}}
+    assert L.merge_continuation_rows([prev, cur], {12: 842.0}) == [{"page": 13, "into_page": 12}]
+    assert prev["table"]["cells"][-2]["text"].endswith("• ≥30% - 35% - 7 bodova")
+    assert cur["table"]["header"] == ["Kriteriji", "Bodovi"]
