@@ -1,13 +1,14 @@
-"""Recall@5 of the retrieval methods on the 30 pilot questions, against the DRAFT evidence
-annotation (PROVISIONAL until Marija's review): a passage is relevant when Luna rated it full or
-partial support (data/annotations/pilot_evidence_draft.jsonl).
+"""Recall@5 of the retrieval methods on the 30 pilot questions. Gold: the reviewed annotation
+(data/annotations/pilot_evidence.jsonl, `gold_passage_ids`, made by scripts/pilot/finalize_review.py)
+when it exists; otherwise the DRAFT (PROVISIONAL): a passage is relevant when Luna rated it full
+or partial support (data/annotations/pilot_evidence_draft.jsonl).
 
 Bias: the judged pool is the union of the top-20 raw BM25 and top-20 BGE-M3 passages, so a
 passage found only by another method is unjudged and counted as not relevant; the number of
 unjudged passages in each method's top-5 is reported.
 
     PYTHONPATH=src python scripts/pilot/retrieval_eval.py
-Output: results/retrieval/pilot_recall_draft.json (+ table on stdout).
+Output: results/retrieval/pilot_recall.json (reviewed) or pilot_recall_draft.json (+ table).
 """
 
 from __future__ import annotations
@@ -21,20 +22,27 @@ from croer.retrieval.hybrid import METHODS, HybridRetriever
 
 K = 5
 RELEVANT = {"potpuna", "djelomicna"}
-OUT = RESULTS_DIR / "retrieval" / "pilot_recall_draft.json"
+REVIEWED = ANNOTATIONS_DIR / "pilot_evidence.jsonl"
+OUT_DRAFT = RESULTS_DIR / "retrieval" / "pilot_recall_draft.json"
+OUT_REVIEWED = RESULTS_DIR / "retrieval" / "pilot_recall.json"
 
 
 def main() -> None:
-    draft = [json.loads(x) for x in
-             (ANNOTATIONS_DIR / "pilot_evidence_draft.jsonl").read_text().splitlines()]
+    reviewed = REVIEWED.exists()
+    src = REVIEWED if reviewed else ANNOTATIONS_DIR / "pilot_evidence_draft.jsonl"
+    draft = [json.loads(x) for x in src.read_text(encoding="utf-8").splitlines()]
+    out_path = OUT_REVIEWED if reviewed else OUT_DRAFT
     ret = HybridRetriever()
     methods = [m for m in METHODS if m != "rrf_rerank" or ret.rerank_scores]
     per_q, agg = [], {m: {"recall": [], "recall_capped": [], "hit": [], "mrr": [],
                           "unjudged": 0} for m in methods}
     for d in draft:
         qid = d["question_id"]
-        gold = {c["passage_id"] for c in d["candidates"] if c["support"] in RELEVANT}
-        judged = {c["passage_id"] for c in d["candidates"]}
+        if reviewed:
+            gold = set(d["gold_passage_ids"])
+        else:
+            gold = {c["passage_id"] for c in d["candidates"] if c["support"] in RELEVANT}
+        judged = {c["passage_id"] for c in d["candidates"]} | gold
         row = {"question_id": qid, "n_gold": len(gold)}
         if not gold:
             per_q.append(row)
@@ -56,14 +64,16 @@ def main() -> None:
     summary = {m: {"recall@5": sum(a["recall"]) / n, "recall@5_capped": sum(a["recall_capped"]) / n,
                    "hit@5": sum(a["hit"]) / n, "mrr": sum(a["mrr"]) / n,
                    "unjudged_in_top5": a["unjudged"]} for m, a in agg.items()}
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"status": "PROVISIONAL (draft evidence, not reviewed)",
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps({"status": "reviewed" if reviewed else
+                                    "PROVISIONAL (draft evidence, not reviewed)",
+                                    "gold_source": str(src),
                                "relevant": sorted(RELEVANT), "k": K,
                                "questions_with_gold": n, "questions": len(draft),
                                "provenance": ret.provenance(), "git_hash": git_hash(),
                                "summary": summary, "per_question": per_q},
                               ensure_ascii=False, indent=1))
-    print(f"PROVISIONAL: {n} of {len(draft)} questions have draft gold")
+    print(f"{'reviewed' if reviewed else 'PROVISIONAL'}: {n} of {len(draft)} questions have gold")
     print(f"{'method':12} recall@5  capped  hit@5   MRR  unjudged")
     for m, s in summary.items():
         print(f"{m:12} {s['recall@5']:.3f}    {s['recall@5_capped']:.3f}   {s['hit@5']:.3f}  "

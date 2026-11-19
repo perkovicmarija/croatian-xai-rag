@@ -1,5 +1,8 @@
 """Write data/interim/pilot_review.md from the evidence draft (for Marija's ticks).
 
+SUPERSEDED (19 Nov 2026) by the review app (`python -m croer.review`, docs/review_app.md); kept
+for a quick read-only overview.
+
 Per question, in pilot order: question, official answer, proposed key facts and proposed
 evidence passages (text + source), each with a checkbox. Passages judged "potpuna" or
 "djelomicna" come first and are pre-proposed; the "nema" ones follow in a folded list (they can

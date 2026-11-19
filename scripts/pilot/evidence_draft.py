@@ -5,8 +5,9 @@
 2. judge (gpt-6-luna, reasoning_effort="none", temperature=0, seed=42; every call cached):
    - key facts extracted from the official answer (rok, iznos, da_ne, uvjet, dokument, ostalo);
    - for every candidate: does it support the official answer fully, partly or not?
-3. writes data/annotations/pilot_evidence_draft.jsonl (status "draft"; final annotations are
-   made from Marija's ticks in data/interim/pilot_review.md).
+3. writes data/annotations/pilot_evidence_draft.jsonl (status "draft"; Marija reviews it in the
+   review app, docs/review_app.md, and scripts/pilot/finalize_review.py makes the final
+   annotations). Amended answers: scripts/pilot/refresh_amended_facts.py.
 
 Steps run where their resources are: `candidates` in the dev venv (needs the embeddings from
 scripts/supek/embed_bge_m3.pbs), `judge` with the container's Python on the login node (network).
