@@ -77,3 +77,25 @@
   `scripts/pilot/finalize_review.py`, `scripts/pilot/refresh_amended_facts.py`.
 - Data: `data/annotations/pilot_evidence_draft.jsonl` (3 records updated) and
   `data/annotations/pilot_review_decisions.jsonl` (created by the app).
+
+## Follow-up: as_of_date of amended answers (Marija's decision)
+
+- Rule: `as_of_date` is the date of the valid (latest) answer, and `valid_doc_ids` are
+  recomputed for that date. The first answer's date is kept as `answer_date`
+  (`croer.data.eval_set`).
+- Eval set: 23 amended answers have a dated amendment. `valid_doc_ids` changed for 16 of them:
+
+  | Call | Questions |
+  | --- | --- |
+  | KI | 5.28, 5.40, 5.50 |
+  | Tranzicija 2022 | 1.17, 1.18, 2.1, 5.16, 5.81 |
+  | Tranzicija 2024 | 1.27, 2.3, 2.9, 2.45, 5.67, 5.87, 5.164, 5.166 |
+
+- KI 5.28, 5.40 and 5.50 move from amend1_reconstructed to the 2nd amendment and become `exact`.
+- Pilot: only 5.28 changes. 1.4 (amended 09.05.) and 4.2 (02.05.) are before the 2nd
+  amendment of 11.05.2022.
+- 5.28 candidates were recomputed: 30 passages, Luna 0 full / 3 partial / 27 none. The old
+  candidates are kept as `candidates_superseded` (`scripts/pilot/refresh_valid_date.py`).
+- Splits: `splits.json` is untouched. A split generated from the new eval into a scratch file is
+  identical, apart from the 7 questions moved by the documented one-off change of 19 Nov.
+- Tests: `tests/test_eval_dates.py`.

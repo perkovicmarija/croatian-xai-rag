@@ -41,7 +41,9 @@ Last updated: **19 Nov 2026**.
   near-duplicate pairs to test on 19 Nov); 3 cross-call topic merges.
 - **Pilot evidence draft (19 Nov)**: `data/annotations/pilot_evidence_draft.jsonl` (Luna; 1,000
   candidates: full 4, partial 272, none 724; 102 key facts); amended answers 1.4, 4.2, 5.28:
-  key facts and support re-made from the latest amendment (old ones kept as `*_superseded`).
+  key facts and support re-made from the latest amendment (old ones kept as `*_superseded`);
+  amended answers use the latest amendment's date as `as_of_date` (5.28 → 2nd amendment,
+  candidates recomputed).
   **Review in the app, waiting for Marija** (`docs/review_app.md`; decisions in
   `data/annotations/pilot_review_decisions.jsonl`)
   (`thesis/notes/2026-11-19-pilot-evidence-draft.md`, `-review-app.md`).
@@ -83,7 +85,6 @@ Last updated: **19 Nov 2026**.
 | Confirm the 4 answers that quote corpus documents | Marija | `data/interim/answer_quotes_review.md` (tick boxes) |
 | S3 coverage (11/30 KI questions), S4 definition, reference answer for amended answers (latest amendment), draft gold capped at 3 passages | Marija / supervisor | Decided provisionally (decisions.md 19 Nov); confirm when reviewing the pilot |
 | Pilot evidence and key facts | Marija | Review in the app (`docs/review_app.md`); final annotations by `scripts/pilot/finalize_review.py` |
-| 5.28: valid answer (amended 13.05.2022) given after the 2nd amendment (11.05.2022), but `valid_doc_ids` follow the original answer date (amend1) | Marija | Methodology: check the reference answer against amend1 or amend2? App warns; not changed |
 | **Final LLM judge**: `gpt-6-luna` vs `gpt-oss-120b` | Marija, on data | Chosen by agreement with 150 manually rated examples, which do not exist yet |
 | Main generator model | after the pilot | By accuracy and calibration on pilot questions (decision 17 Nov) |
 | Workshop (EACL SRW 15 Dec or SlavicNLP 9 Jan) | supervisor, 6 Dec | Depends on pilot results |

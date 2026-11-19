@@ -67,8 +67,9 @@ A passage inherits all document metadata and adds its location:
 
 - Questions are taken as they are from the official Q&A (no paraphrases, no hand-written
   questions). `source.type` is always `official_qa` for CroER-Bench.
-- `as_of_date` is mandatory: the correct answer depends on the date. It is the official answer
-  date (or the amendment date when the question is evaluated against an amendment).
+- `as_of_date` is mandatory: the correct answer depends on the date. It is the date of the
+  **valid** official answer: the latest amendment's date when the answer was amended, else the
+  answer date (decision 19 Nov 2026); `valid_doc_ids` are computed for it.
 - `question_type` labels the supervisor's question types; they are labelled, not written.
 - `key_facts`: 1–3 short verifiable facts (deadline, amount, yes/no, condition) extracted by an
   LLM from long official answers and checked by Marija on a sample (`docs/plan.md` §5).
@@ -157,7 +158,9 @@ as written.
 
 `data/processed/eval.jsonl` (`python -m croer.data.eval_set`), one question per line:
 `question_id` (`<call>:<item_no>`), `call`, `call_code`, `code`, `item_no`, `category_no`,
-`category_name`, `question`, `answer`, `answer_amendments`, `as_of_date`, `as_of_date_issue`,
+`category_name`, `question`, `answer`, `answer_amendments`, `answer_date` (date of the first
+answer), `as_of_date` (date of the valid answer: latest amendment if amended), `as_of_date_source`
+(`answer` / `latest_amendment` / `answer_amendment_undated`), `as_of_date_issue`,
 `withdrawn`, `withdrawn_date`, `topic_id`, `external_refs`, `external_only`, `doc_refs`,
 `valid_doc_ids`, `valid_version_status` (`exact` / `later_version_only` / `no_date`),
 `missing_valid_versions`, `answer_verbatim_in_docs`.

@@ -28,7 +28,8 @@ dates, is listed in `data/raw_manifest.tsv`.
   from the call page, and older UzP versions if found.
 - **Evaluation questions:** the "Pitanja i odgovori" (Q&A) document: about 320 questions with
   official answers in 5 categories (eligibility of applicant, project, costs, activities, other).
-  Each answer has a date, which becomes the question's `as_of_date`.
+  Each answer has a date, which becomes the question's `as_of_date`; for an amended answer the
+  latest amendment's date is used (decision 19 Nov 2026).
 
 ### What is already done (old repository `croatian-rag-reliability`, 12–13 Nov 2026; code merged into `src/croer/ingestion/` on 17 Nov)
 
