@@ -37,7 +37,12 @@ Last updated: **19 Nov 2026**.
 - **Manual table fixes**: sample of 3 verified without error (M.P.); the other 9 are checked only
   when they become evidence for a pilot question.
 - **Splits: frozen** on 18 Nov (`data/splits/splits.json`): KI 193/64/63, Tranzicija 2022
-  372/126/124, Tranzicija 2024 245/83/78 (train/validation/test); 3 cross-call topic merges.
+  371/123/128, Tranzicija 2024 243/82/81 (train/validation/test, after the one-off move of 5
+  near-duplicate pairs to test on 19 Nov); 3 cross-call topic merges.
+- **Pilot evidence draft (19 Nov)**: `data/annotations/pilot_evidence_draft.jsonl` (Luna; 1,000
+  candidates: full 4, partial 272, none 724; 102 key facts); review file
+  `data/interim/pilot_review.md` **waiting for Marija**
+  (`thesis/notes/2026-11-19-pilot-evidence-draft.md`).
   Never regenerate (the generator refuses; test guards it).
 - **Azure**: `rg-croer`, Sweden Central. Judge candidate `gpt-6-luna` 2026-09-22 probed;
   **not fully repeatable** (seed 42, temperature 0, reasoning none: 4/5 identical), so the cached
@@ -73,11 +78,12 @@ Last updated: **19 Nov 2026**.
 
 ## Next steps
 
-1. Marija: download the VERITAS PDF (preprints.org) and the Eklund thesis (DiVA) into
-   `docs/literature/pdfs/`; ask the supervisor for Hitl et al. (Emerald).
-2. Luna draft (`evidence_draft.py judge`, login node via the container) →
-   `data/annotations/pilot_evidence_draft.jsonl` → `data/interim/pilot_review.md`
-   (`scripts/pilot/review_file.py`).
+1. Marija ticks `data/interim/pilot_review.md` (the only step that needs her).
+2. Meanwhile (Marija, 19 Nov): prepare the whole pilot chain so it starts once the annotations are
+   confirmed: retrieval (lemmatised BM25 + BGE-M3 + RRF, top-5, valid_doc_ids; reranker optional;
+   provisional recall@5 against the draft), scenario builder S0–S5, generation for the three models
+   via PBS with sufficiency and cache, baselines and XES features, Luna judge and key-fact check,
+   dry run on 3 questions.
 3. Marija ticks `pilot_review.md` → final pilot annotations; confirms the 4 answer quotes.
 4. Scenario builder S0–S5 for the pilot; pilot run with all three models by **6 Dec 2026**.
 5. Judge choice: 150 manually rated examples (`gpt-6-luna` vs `gpt-oss-120b`).
@@ -128,5 +134,9 @@ Last updated: **19 Nov 2026**.
   and nature are known.
 - Struck-through and highlighted text in amended documents is content, not formatting: never
   drop it silently; keep it as `deleted_text` / `added_text`.
+- Priority is progress towards the pilot (6 Dec); literature PDFs that need a manual download are
+  skipped for now (19 Nov).
+- Small technical decisions: make them alone and log them in `docs/decisions.md`; ask only about
+  what changes the methodology. After every step: note, commit, push, status (19 Nov).
 - Earlier sessions were cleared before this file existed, so instructions given only in those
   chats may be missing here. Marija: add anything that is missing.
