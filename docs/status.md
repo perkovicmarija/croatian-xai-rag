@@ -1,7 +1,7 @@
 # Project status
 
 Read this at the start of every session; update it at the end of every task (CLAUDE.md).
-Last updated: **18 Nov 2026**.
+Last updated: **19 Nov 2026**.
 
 ## Current state
 
@@ -45,6 +45,17 @@ Last updated: **18 Nov 2026**.
   Azure Cost Management); Document Intelligence price null. Document Intelligence works (API
   2024-11-30). Shared client `croer.azure` (cache with `repeat` index, retry, usage log).
   Notes: `thesis/notes/2026-11-17-azure-setup.md`.
+- **Embeddings (19 Nov)**: BGE-M3 (revision 5617a9f) for all passages and questions in
+  `results/embeddings/bge-m3/` (CPU job 1881542; GPU job 1881540 cancelled). Cross-call semantic
+  pairs (analysis only): 15 Tranzicija 2024 questions with a Tranzicija 2022 neighbour at cosine
+  ≥ 0.85, 5 of them in different splits (`data/processed/analysis/cross_call_semantic_pairs.jsonl`).
+  Pilot candidates: 21–40 passages per question (`data/interim/pilot_candidates.jsonl`).
+- **Literature (19 Nov)**: `paper/references.bib` (50 verified entries,
+  `scripts/literature/build_references.py`), 44 open-access PDFs in `docs/literature/pdfs/`
+  (not in git; list `docs/literature/pdfs.md`), notes on 14 key papers in
+  `docs/literature/notes/` (CLAUDE.md rule 17). Missing PDFs: VERITAS (manual download), Hitl
+  (paywall, ask supervisor), Eklund thesis (manual download)
+  (`thesis/notes/2026-11-19-literature.md`).
 - **Dependencies**: `uv.lock` maintained on Supek with uv 0.13.9 (`docs/supek.md`).
 
 ## Open decisions (and why they are open)
@@ -62,9 +73,8 @@ Last updated: **18 Nov 2026**.
 
 ## Next steps
 
-1. BGE-M3 embeddings (jobs below) → semantic pairs Tranzicija 2022/2024 for analysis
-   (`scripts/analysis/cross_call_semantic_pairs.py`) and pilot candidates
-   (`scripts/pilot/evidence_draft.py candidates`).
+1. Marija: download the VERITAS PDF (preprints.org) and the Eklund thesis (DiVA) into
+   `docs/literature/pdfs/`; ask the supervisor for Hitl et al. (Emerald).
 2. Luna draft (`evidence_draft.py judge`, login node via the container) →
    `data/annotations/pilot_evidence_draft.jsonl` → `data/interim/pilot_review.md`
    (`scripts/pilot/review_file.py`).
@@ -76,8 +86,10 @@ Last updated: **18 Nov 2026**.
 
 ## Jobs in progress
 
-- 1881542 (cpu-test): BGE-M3 embeddings on CPU; 1881540 (gpu-test): the same on GPU, queued.
-  The first to finish is used, the other is cancelled. Output `results/embeddings/bge-m3/`.
+- None on PBS. Finished: 1881542 (BGE-M3 embeddings, CPU); 1881540 cancelled.
+- The overnight chain (`scripts/pilot/run_after_embeddings.sh`) failed at the Luna judge step
+  with HTTP 429 (request-rate limit, 4 parallel workers); rerun on 19 Nov with 2 workers and a
+  longer backoff (cached calls are not re-sent).
 - Finished earlier: 1880193, 1880214, 1881382, 1881418–1881420, 1881477–1881520 (layout).
 
 ## Things Marija said that are not recorded elsewhere

@@ -26,6 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from croer.paths import ANNOTATIONS_DIR, CORPUS_PATH, DATA_DIR, EVAL_PATH, RESULTS_DIR, SPLITS_DIR
 
 TOP_K = 20
+WORKERS = 2
 CANDIDATES = DATA_DIR / "interim" / "pilot_candidates.jsonl"
 DRAFT = ANNOTATIONS_DIR / "pilot_evidence_draft.jsonl"
 EMB = RESULTS_DIR / "embeddings" / "bge-m3"
@@ -95,9 +96,12 @@ def parse_json(text: str) -> dict | None:
 def judge() -> None:
     from croer.annotation import prompts as P
     from croer.azure import AzureChat, message_text
+    from croer.azure.core import RetryPolicy
     from croer.provenance import git_hash
 
     chat = AzureChat()
+    # 4 parallel workers hit the deployment's request-rate limit (HTTP 429, 19 Nov 2026)
+    chat.policy = RetryPolicy(max_attempts=10, base_delay=5.0, max_delay=120.0)
     passages = {p["passage_id"]: p for p in load_jsonl(CORPUS_PATH)}
     cands = {r["question_id"]: r for r in load_jsonl(CANDIDATES)}
     qs = pilot_questions()
@@ -120,7 +124,7 @@ def judge() -> None:
                          P.SUPPORT.format(question=" ".join(q["question"].split()), answer=a,
                                           source=src, passage=p["text"])))
     print(f"{len(jobs)} judge calls", flush=True)
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         results = list(pool.map(lambda j: (j, ask(j[3])), jobs))
     by_q: dict[str, dict] = {q["question_id"]: {"facts": None, "support": {}} for q in qs}
     for (kind, qid, pid, _), (parsed, raw, key) in results:
