@@ -1,0 +1,1069 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/PiNJtvp+3OZPkbtvV8Z45mX+SXU</id>
+  <title>arXiv Query: search_query=&amp;id_list=2104.09243,2309.01431,2309.15217,2310.03214,2310.11511,2311.07466,2311.09476,2401.15391,2401.15884,2402.14409,2403.08319,2405.07437,2405.20362,2406.04744,2407.18418,2408.12076,2409.00729,2409.11242,2411.06037,2411.15102,2503.04800,2504.13079,2505.20243,2506.08500,2506.09038,2507.04480,2509.07475,2510.10390,2512.06476,2602.04064,2602.05879,2603.01691,2604.14169,2607.04223&amp;start=0&amp;max_results=100</title>
+  <updated>2026-11-18T22:41:42Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=100&amp;id_list=2104.09243,2309.01431,2309.15217,2310.03214,2310.11511,2311.07466,2311.09476,2401.15391,2401.15884,2402.14409,2403.08319,2405.07437,2405.20362,2406.04744,2407.18418,2408.12076,2409.00729,2409.11242,2411.06037,2411.15102,2503.04800,2504.13079,2505.20243,2506.08500,2506.09038,2507.04480,2509.07475,2510.10390,2512.06476,2602.04064,2602.05879,2603.01691,2604.14169,2607.04223" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>100</opensearch:itemsPerPage>
+  <opensearch:totalResults>34</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2402.14409v1</id>
+    <title>Tug-of-War Between Knowledge: Exploring and Resolving Knowledge Conflicts in Retrieval-Augmented Language Models</title>
+    <updated>2024-02-22T09:51:08Z</updated>
+    <link href="https://arxiv.org/abs/2402.14409v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2402.14409v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Retrieval-augmented language models (RALMs) have demonstrated significant potential in refining and expanding their internal memory by retrieving evidence from external sources. However, RALMs will inevitably encounter knowledge conflicts when integrating their internal memory with external sources. Knowledge conflicts can ensnare RALMs in a tug-of-war between knowledge, limiting their practical applicability. In this paper, we focus on exploring and resolving knowledge conflicts in RALMs. First, we present an evaluation framework for assessing knowledge conflicts across various dimensions. Then, we investigate the behavior and preference of RALMs from the following two perspectives: (1) Conflicts between internal memory and external sources: We find that stronger RALMs emerge with the Dunning-Kruger effect, persistently favoring their faulty internal memory even when correct evidence is provided. Besides, RALMs exhibit an availability bias towards common knowledge; (2) Conflicts between truthful, irrelevant and misleading evidence: We reveal that RALMs follow the principle of majority rule, leaning towards placing trust in evidence that appears more frequently. Moreover, we find that RALMs exhibit confirmation bias, and are more willing to choose evidence that is consistent with their internal memory. To solve the challenge of knowledge conflicts, we propose a method called Conflict-Disentangle Contrastive Decoding (CD2) to better calibrate the model's confidence. Experimental results demonstrate that our CD2 can effectively resolve knowledge conflicts in RALMs.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.IR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-02-22T09:51:08Z</published>
+    <arxiv:comment>Accepted at LREC-COLING 2024</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Zhuoran Jin</name>
+    </author>
+    <author>
+      <name>Pengfei Cao</name>
+    </author>
+    <author>
+      <name>Yubo Chen</name>
+    </author>
+    <author>
+      <name>Kang Liu</name>
+    </author>
+    <author>
+      <name>Xiaojian Jiang</name>
+    </author>
+    <author>
+      <name>Jiexin Xu</name>
+    </author>
+    <author>
+      <name>Qiuxia Li</name>
+    </author>
+    <author>
+      <name>Jun Zhao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2311.09476v2</id>
+    <title>ARES: An Automated Evaluation Framework for Retrieval-Augmented Generation Systems</title>
+    <updated>2024-03-31T20:58:46Z</updated>
+    <link href="https://arxiv.org/abs/2311.09476v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2311.09476v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Evaluating retrieval-augmented generation (RAG) systems traditionally relies on hand annotations for input queries, passages to retrieve, and responses to generate. We introduce ARES, an Automated RAG Evaluation System, for evaluating RAG systems along the dimensions of context relevance, answer faithfulness, and answer relevance. By creating its own synthetic training data, ARES finetunes lightweight LM judges to assess the quality of individual RAG components. To mitigate potential prediction errors, ARES utilizes a small set of human-annotated datapoints for prediction-powered inference (PPI). Across eight different knowledge-intensive tasks in KILT, SuperGLUE, and AIS, ARES accurately evaluates RAG systems while using only a few hundred human annotations during evaluation. Furthermore, ARES judges remain effective across domain shifts, proving accurate even after changing the type of queries and/or documents used in the evaluated RAG systems. We make our code and datasets publicly available on Github.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.IR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-11-16T00:39:39Z</published>
+    <arxiv:comment>NAACL 2024</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Jon Saad-Falcon</name>
+    </author>
+    <author>
+      <name>Omar Khattab</name>
+    </author>
+    <author>
+      <name>Christopher Potts</name>
+    </author>
+    <author>
+      <name>Matei Zaharia</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2403.08319v2</id>
+    <title>Knowledge Conflicts for LLMs: A Survey</title>
+    <updated>2024-06-22T08:31:40Z</updated>
+    <link href="https://arxiv.org/abs/2403.08319v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2403.08319v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This survey provides an in-depth analysis of knowledge conflicts for large language models (LLMs), highlighting the complex challenges they encounter when blending contextual and parametric knowledge. Our focus is on three categories of knowledge conflicts: context-memory, inter-context, and intra-memory conflict. These conflicts can significantly impact the trustworthiness and performance of LLMs, especially in real-world applications where noise and misinformation are common. By categorizing these conflicts, exploring the causes, examining the behaviors of LLMs under such conflicts, and reviewing available solutions, this survey aims to shed light on strategies for improving the robustness of LLMs, thereby serving as a valuable resource for advancing research in this evolving area.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.IR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-03-13T08:02:23Z</published>
+    <arxiv:comment>Our GitHub repo is available at https://github.com/pillowsofwind/Knowledge-Conflicts-Survey</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Rongwu Xu</name>
+    </author>
+    <author>
+      <name>Zehan Qi</name>
+    </author>
+    <author>
+      <name>Zhijiang Guo</name>
+    </author>
+    <author>
+      <name>Cunxiang Wang</name>
+    </author>
+    <author>
+      <name>Hongru Wang</name>
+    </author>
+    <author>
+      <name>Yue Zhang</name>
+    </author>
+    <author>
+      <name>Wei Xu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2503.04800v3</id>
+    <title>HoH: A Dynamic Benchmark for Evaluating the Impact of Outdated Information on Retrieval-Augmented Generation</title>
+    <updated>2025-07-18T12:34:45Z</updated>
+    <link href="https://arxiv.org/abs/2503.04800v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2503.04800v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>While Retrieval-Augmented Generation (RAG) has emerged as an effective approach for addressing the knowledge outdating problem in Large Language Models (LLMs), it still faces a critical challenge: the prevalence of outdated information in knowledge bases. Current research primarily focuses on incorporating up-to-date information, yet the impact of outdated information coexisting in retrieval sources remains inadequately addressed. To bridge this gap, we introduce HoH, the first benchmark specifically designed to evaluate the impact of outdated information on RAG. Our benchmark leverages token-level diff algorithms combined with LLM pipelines to efficiently create a large-scale QA dataset that accurately captures the evolution of temporal knowledge in real-world facts. Through comprehensive experiments, we reveal that outdated information significantly degrades RAG performance in two critical ways: (1) it substantially reduces response accuracy by distracting models from correct information, and (2) it can mislead models into generating potentially harmful outputs, even when current information is available. Current RAG approaches struggle with both retrieval and generation aspects when handling outdated information. These findings highlight the urgent need for innovative solutions to address the temporal challenges in RAG. Our code and data are available at: https://github.com/0russwest0/HoH.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-03-03T06:54:05Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Jie Ouyang</name>
+    </author>
+    <author>
+      <name>Tingyue Pan</name>
+    </author>
+    <author>
+      <name>Mingyue Cheng</name>
+    </author>
+    <author>
+      <name>Ruiran Yan</name>
+    </author>
+    <author>
+      <name>Yucong Luo</name>
+    </author>
+    <author>
+      <name>Jiaying Lin</name>
+    </author>
+    <author>
+      <name>Qi Liu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2506.09038v1</id>
+    <title>AbstentionBench: Reasoning LLMs Fail on Unanswerable Questions</title>
+    <updated>2025-06-10T17:57:30Z</updated>
+    <link href="https://arxiv.org/abs/2506.09038v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2506.09038v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>For Large Language Models (LLMs) to be reliably deployed in both everyday and high-stakes domains, knowing when not to answer is equally critical as answering correctly. Real-world user queries, which can be underspecified, ill-posed, or fundamentally unanswerable, require LLMs to reason about uncertainty and selectively abstain -- i.e., refuse to answer definitively. However, abstention remains understudied, without a systematic evaluation framework for modern LLMs. In this work, we introduce AbstentionBench, a large-scale benchmark for holistically evaluating abstention across 20 diverse datasets, including questions with unknown answers, underspecification, false premises, subjective interpretations, and outdated information. Evaluating 20 frontier LLMs reveals abstention is an unsolved problem, and one where scaling models is of little use. While recent reasoning LLMs have shown impressive results in complex problem solving, surprisingly, we find that reasoning fine-tuning degrades abstention (by $24\%$ on average), even for math and science domains on which reasoning models are explicitly trained. We find that while a carefully crafted system prompt can boost abstention in practice, it does not resolve models' fundamental inability to reason about uncertainty. We release AbstentionBench to foster research into advancing LLM reliability.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-06-10T17:57:30Z</published>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Polina Kirichenko</name>
+    </author>
+    <author>
+      <name>Mark Ibrahim</name>
+    </author>
+    <author>
+      <name>Kamalika Chaudhuri</name>
+    </author>
+    <author>
+      <name>Samuel J. Bell</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2409.11242v4</id>
+    <title>Measuring and Enhancing Trustworthiness of LLMs in RAG through Grounded Attributions and Learning to Refuse</title>
+    <updated>2025-04-24T14:58:40Z</updated>
+    <link href="https://arxiv.org/abs/2409.11242v4" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2409.11242v4" rel="related" type="application/pdf" title="pdf"/>
+    <summary>LLMs are an integral component of retrieval-augmented generation (RAG) systems. While many studies focus on evaluating the overall quality of end-to-end RAG systems, there is a gap in understanding the appropriateness of LLMs for the RAG task. To address this, we introduce Trust-Score, a holistic metric that evaluates the trustworthiness of LLMs within the RAG framework. Our results show that various prompting methods, such as in-context learning, fail to effectively adapt LLMs to the RAG task as measured by Trust-Score. Consequently, we propose Trust-Align, a method to align LLMs for improved Trust-Score performance. 26 out of 27 models aligned using Trust-Align substantially outperform competitive baselines on ASQA, QAMPARI, and ELI5. Specifically, in LLaMA-3-8b, Trust-Align outperforms FRONT on ASQA (up 12.56), QAMPARI (up 36.04), and ELI5 (up 17.69). Trust-Align also significantly enhances models' ability to correctly refuse and provide quality citations. We also demonstrate the effectiveness of Trust-Align across different open-weight models, including the LLaMA series (1b to 8b), Qwen-2.5 series (0.5b to 7b), and Phi3.5 (3.8b). We release our code at https://github.com/declare-lab/trust-align.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-09-17T14:47:33Z</published>
+    <arxiv:comment>Published at ICLR 2025 (Oral)</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Maojia Song</name>
+    </author>
+    <author>
+      <name>Shang Hong Sim</name>
+    </author>
+    <author>
+      <name>Rishabh Bhardwaj</name>
+    </author>
+    <author>
+      <name>Hai Leong Chieu</name>
+    </author>
+    <author>
+      <name>Navonil Majumder</name>
+    </author>
+    <author>
+      <name>Soujanya Poria</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2505.20243v4</id>
+    <title>It's High Time: A Survey of Temporal Question Answering</title>
+    <updated>2026-04-23T12:44:13Z</updated>
+    <link href="https://arxiv.org/abs/2505.20243v4" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2505.20243v4" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Time plays a critical role in how information is generated, retrieved, and interpreted. In this survey, we provide a comprehensive overview of Temporal Question Answering (TQA), a research area that focuses on answering questions involving temporal constraints or context. As time-stamped content from sources like news articles, web archives, and knowledge bases continues to grow, TQA systems must address challenges such as detecting temporal intent, normalizing time expressions, ordering events, and reasoning over evolving or ambiguous facts. We organize existing work through a unified perspective that captures the interaction between corpus temporality, question temporality, and model capabilities, enabling a systematic comparison of datasets, tasks, and approaches. We review recent advances in TQA enabled by neural architectures, especially transformer-based models and Large Language Models (LLMs), highlighting progress in temporal language modeling, retrieval-augmented generation (RAG), and temporal reasoning. We also discuss benchmark datasets and evaluation strategies designed to test temporal robustness,</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.IR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-05-26T17:21:26Z</published>
+    <arxiv:comment>Accepted at ACL 2026</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <arxiv:journal_ref>Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics: ACL 2026</arxiv:journal_ref>
+    <author>
+      <name>Bhawna Piryani</name>
+    </author>
+    <author>
+      <name>Abdelrahman Abdallah</name>
+    </author>
+    <author>
+      <name>Jamshid Mozafari</name>
+    </author>
+    <author>
+      <name>Avishek Anand</name>
+    </author>
+    <author>
+      <name>Adam Jatowt</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2504.13079v2</id>
+    <title>Retrieval-Augmented Generation with Conflicting Evidence</title>
+    <updated>2025-08-12T17:53:18Z</updated>
+    <link href="https://arxiv.org/abs/2504.13079v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2504.13079v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language model (LLM) agents are increasingly employing retrieval-augmented generation (RAG) to improve the factuality of their responses. However, in practice, these systems often need to handle ambiguous user queries and potentially conflicting information from multiple sources while also suppressing inaccurate information from noisy or irrelevant documents. Prior work has generally studied and addressed these challenges in isolation, considering only one aspect at a time, such as handling ambiguity or robustness to noise and misinformation. We instead consider multiple factors simultaneously, proposing (i) RAMDocs (Retrieval with Ambiguity and Misinformation in Documents), a new dataset that simulates complex and realistic scenarios for conflicting evidence for a user query, including ambiguity, misinformation, and noise; and (ii) MADAM-RAG, a multi-agent approach in which LLM agents debate over the merits of an answer over multiple rounds, allowing an aggregator to collate responses corresponding to disambiguated entities while discarding misinformation and noise, thereby handling diverse sources of conflict jointly. We demonstrate the effectiveness of MADAM-RAG using both closed and open-source models on AmbigDocs -- which requires presenting all valid answers for ambiguous queries -- improving over strong RAG baselines by up to 11.40% and on FaithEval -- which requires suppressing misinformation -- where we improve by up to 15.80% (absolute) with Llama3.3-70B-Instruct. Furthermore, we find that RAMDocs poses a challenge for existing RAG baselines (Llama3.3-70B-Instruct only obtains 32.60 exact match score). While MADAM-RAG begins to address these conflicting factors, our analysis indicates that a substantial gap remains especially when increasing the level of imbalance in supporting evidence and misinformation.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-04-17T16:46:11Z</published>
+    <arxiv:comment>COLM 2025, Data and Code: https://github.com/HanNight/RAMDocs</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Han Wang</name>
+    </author>
+    <author>
+      <name>Archiki Prasad</name>
+    </author>
+    <author>
+      <name>Elias Stengel-Eskin</name>
+    </author>
+    <author>
+      <name>Mohit Bansal</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2507.04480v1</id>
+    <title>Source Attribution in Retrieval-Augmented Generation</title>
+    <updated>2025-07-06T17:36:45Z</updated>
+    <link href="https://arxiv.org/abs/2507.04480v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2507.04480v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>While attribution methods, such as Shapley values, are widely used to explain the importance of features or training data in traditional machine learning, their application to Large Language Models (LLMs), particularly within Retrieval-Augmented Generation (RAG) systems, is nascent and challenging. The primary obstacle is the substantial computational cost, where each utility function evaluation involves an expensive LLM call, resulting in direct monetary and time expenses. This paper investigates the feasibility and effectiveness of adapting Shapley-based attribution to identify influential retrieved documents in RAG. We compare Shapley with more computationally tractable approximations and some existing attribution methods for LLM. Our work aims to: (1) systematically apply established attribution principles to the RAG document-level setting; (2) quantify how well SHAP approximations can mirror exact attributions while minimizing costly LLM interactions; and (3) evaluate their practical explainability in identifying critical documents, especially under complex inter-document relationships such as redundancy, complementarity, and synergy. This study seeks to bridge the gap between powerful attribution techniques and the practical constraints of LLM-based RAG systems, offering insights into achieving reliable and affordable RAG explainability.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-07-06T17:36:45Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Ikhtiyor Nematov</name>
+    </author>
+    <author>
+      <name>Tarik Kalai</name>
+    </author>
+    <author>
+      <name>Elizaveta Kuzmenko</name>
+    </author>
+    <author>
+      <name>Gabriele Fugagnoli</name>
+    </author>
+    <author>
+      <name>Dimitris Sacharidis</name>
+    </author>
+    <author>
+      <name>Katja Hose</name>
+    </author>
+    <author>
+      <name>Tomer Sagi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2510.10390v1</id>
+    <title>RefusalBench: Generative Evaluation of Selective Refusal in Grounded Language Models</title>
+    <updated>2025-10-12T00:53:42Z</updated>
+    <link href="https://arxiv.org/abs/2510.10390v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2510.10390v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The ability of language models in RAG systems to selectively refuse to answer based on flawed context is critical for safety, yet remains a significant failure point. Our large-scale study reveals that even frontier models struggle in this setting, with refusal accuracy dropping below 50% on multi-document tasks, while exhibiting either dangerous overconfidence or overcaution. Static benchmarks fail to reliably evaluate this capability, as models exploit dataset-specific artifacts and memorize test instances. We introduce RefusalBench, a generative methodology that programmatically creates diagnostic test cases through controlled linguistic perturbation. Our framework employs 176 distinct perturbation strategies across six categories of informational uncertainty and three intensity levels. Evaluation of over 30 models uncovers systematic failure patterns: refusal comprises separable detection and categorization skills, and neither scale nor extended reasoning improves performance. We find that selective refusal is a trainable, alignment-sensitive capability, offering a clear path for improvement. We release two benchmarks -- RefusalBench-NQ (single document) and RefusalBench-GaRAGe (multi-document) -- and our complete generation framework to enable continued, dynamic evaluation of this critical capability.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-10-12T00:53:42Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Aashiq Muhamed</name>
+    </author>
+    <author>
+      <name>Leonardo F. R. Ribeiro</name>
+    </author>
+    <author>
+      <name>Markus Dreyer</name>
+    </author>
+    <author>
+      <name>Virginia Smith</name>
+    </author>
+    <author>
+      <name>Mona T. Diab</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2602.05879v1</id>
+    <title>EuroLLM-22B: Technical Report</title>
+    <updated>2026-02-05T16:53:47Z</updated>
+    <link href="https://arxiv.org/abs/2602.05879v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2602.05879v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This report presents EuroLLM-22B, a large language model trained from scratch to support the needs of European citizens by covering all 24 official European Union languages and 11 additional languages. EuroLLM addresses the issue of European languages being underrepresented and underserved in existing open large language models. We provide a comprehensive overview of EuroLLM-22B's development, including tokenizer design, architectural specifications, data filtering, and training procedures. Across a broad set of multilingual benchmarks, EuroLLM-22B demonstrates strong performance in reasoning, instruction following, and translation, achieving results competitive with models of comparable size. To support future research, we release our base and instruction-tuned models, our multilingual web pretraining data and updated EuroBlocks instruction datasets, as well as our pre-training and evaluation codebases.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-02-05T16:53:47Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Miguel Moura Ramos</name>
+    </author>
+    <author>
+      <name>Duarte M. Alves</name>
+    </author>
+    <author>
+      <name>Hippolyte Gisserot-Boukhlef</name>
+    </author>
+    <author>
+      <name>João Alves</name>
+    </author>
+    <author>
+      <name>Pedro Henrique Martins</name>
+    </author>
+    <author>
+      <name>Patrick Fernandes</name>
+    </author>
+    <author>
+      <name>José Pombal</name>
+    </author>
+    <author>
+      <name>Nuno M. Guerreiro</name>
+    </author>
+    <author>
+      <name>Ricardo Rei</name>
+    </author>
+    <author>
+      <name>Nicolas Boizard</name>
+    </author>
+    <author>
+      <name>Amin Farajian</name>
+    </author>
+    <author>
+      <name>Mateusz Klimaszewski</name>
+    </author>
+    <author>
+      <name>José G. C. de Souza</name>
+    </author>
+    <author>
+      <name>Barry Haddow</name>
+    </author>
+    <author>
+      <name>François Yvon</name>
+    </author>
+    <author>
+      <name>Pierre Colombo</name>
+    </author>
+    <author>
+      <name>Alexandra Birch</name>
+    </author>
+    <author>
+      <name>André F. T. Martins</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2401.15391v1</id>
+    <title>MultiHop-RAG: Benchmarking Retrieval-Augmented Generation for Multi-Hop Queries</title>
+    <updated>2024-01-27T11:41:48Z</updated>
+    <link href="https://arxiv.org/abs/2401.15391v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2401.15391v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Retrieval-augmented generation (RAG) augments large language models (LLM) by retrieving relevant knowledge, showing promising potential in mitigating LLM hallucinations and enhancing response quality, thereby facilitating the great adoption of LLMs in practice. However, we find that existing RAG systems are inadequate in answering multi-hop queries, which require retrieving and reasoning over multiple pieces of supporting evidence. Furthermore, to our knowledge, no existing RAG benchmarking dataset focuses on multi-hop queries. In this paper, we develop a novel dataset, MultiHop-RAG, which consists of a knowledge base, a large collection of multi-hop queries, their ground-truth answers, and the associated supporting evidence. We detail the procedure of building the dataset, utilizing an English news article dataset as the underlying RAG knowledge base. We demonstrate the benchmarking utility of MultiHop-RAG in two experiments. The first experiment compares different embedding models for retrieving evidence for multi-hop queries. In the second experiment, we examine the capabilities of various state-of-the-art LLMs, including GPT-4, PaLM, and Llama2-70B, in reasoning and answering multi-hop queries given the evidence. Both experiments reveal that existing RAG methods perform unsatisfactorily in retrieving and answering multi-hop queries. We hope MultiHop-RAG will be a valuable resource for the community in developing effective RAG systems, thereby facilitating greater adoption of LLMs in practice. The MultiHop-RAG and implemented RAG system is publicly available at https://github.com/yixuantt/MultiHop-RAG/.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-01-27T11:41:48Z</published>
+    <arxiv:comment>Link: https://github.com/yixuantt/MultiHop-RAG/</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Yixuan Tang</name>
+    </author>
+    <author>
+      <name>Yi Yang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2409.00729v2</id>
+    <title>ContextCite: Attributing Model Generation to Context</title>
+    <updated>2024-09-13T20:26:40Z</updated>
+    <link href="https://arxiv.org/abs/2409.00729v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2409.00729v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>How do language models use information provided as context when generating a response? Can we infer whether a particular generated statement is actually grounded in the context, a misinterpretation, or fabricated? To help answer these questions, we introduce the problem of context attribution: pinpointing the parts of the context (if any) that led a model to generate a particular statement. We then present ContextCite, a simple and scalable method for context attribution that can be applied on top of any existing language model. Finally, we showcase the utility of ContextCite through three applications: (1) helping verify generated statements (2) improving response quality by pruning the context and (3) detecting poisoning attacks. We provide code for ContextCite at https://github.com/MadryLab/context-cite.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-09-01T14:36:36Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Benjamin Cohen-Wang</name>
+    </author>
+    <author>
+      <name>Harshay Shah</name>
+    </author>
+    <author>
+      <name>Kristian Georgiev</name>
+    </author>
+    <author>
+      <name>Aleksander Madry</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2405.07437v2</id>
+    <title>Evaluation of Retrieval-Augmented Generation: A Survey</title>
+    <updated>2024-07-03T04:59:32Z</updated>
+    <link href="https://arxiv.org/abs/2405.07437v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2405.07437v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Retrieval-Augmented Generation (RAG) has recently gained traction in natural language processing. Numerous studies and real-world applications are leveraging its ability to enhance generative models through external information retrieval. Evaluating these RAG systems, however, poses unique challenges due to their hybrid structure and reliance on dynamic knowledge sources. To better understand these challenges, we conduct A Unified Evaluation Process of RAG (Auepora) and aim to provide a comprehensive overview of the evaluation and benchmarks of RAG systems. Specifically, we examine and compare several quantifiable metrics of the Retrieval and Generation components, such as relevance, accuracy, and faithfulness, within the current RAG benchmarks, encompassing the possible output and ground truth pairs. We then analyze the various datasets and metrics, discuss the limitations of current benchmarks, and suggest potential directions to advance the field of RAG benchmarks.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-05-13T02:33:25Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Hao Yu</name>
+    </author>
+    <author>
+      <name>Aoran Gan</name>
+    </author>
+    <author>
+      <name>Kai Zhang</name>
+    </author>
+    <author>
+      <name>Shiwei Tong</name>
+    </author>
+    <author>
+      <name>Qi Liu</name>
+    </author>
+    <author>
+      <name>Zhaofeng Liu</name>
+    </author>
+    <arxiv:doi>10.1007/978-981-96-1024-2_8</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1007/978-981-96-1024-2_8" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2602.04064v1</id>
+    <title>The CitizenQuery Benchmark: A Novel Dataset and Evaluation Pipeline for Measuring LLM Performance in Citizen Query Tasks</title>
+    <updated>2026-02-03T22:58:09Z</updated>
+    <link href="https://arxiv.org/abs/2602.04064v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2602.04064v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>"Citizen queries" are questions asked by an individual about government policies, guidance, and services that are relevant to their circumstances, encompassing a range of topics including benefits, taxes, immigration, employment, public health, and more. This represents a compelling use case for Large Language Models (LLMs) that respond to citizen queries with information that is adapted to a user's context and communicated according to their needs. However, in this use case, any misinformation could have severe, negative, likely invisible ramifications for an individual placing their trust in a model's response.
+  To this effect, we introduce CitizenQuery-UK, a benchmark dataset of 22 thousand pairs of citizen queries and responses that have been synthetically generated from the swathes of public information on $gov.uk$ about government in the UK. We present the curation methodology behind CitizenQuery-UK and an overview of its contents. We also introduce a methodology for the benchmarking of LLMs with the dataset, using an adaptation of FActScore to benchmark 11 models for factuality, abstention frequency, and verbosity. We document these results, and interpret them in the context of the public sector, finding that: (i) there are distinct performance profiles across model families, but each is competitive; (ii) high variance undermines utility; (iii) abstention is low and verbosity is high, with implications on reliability; and (iv) more trustworthy AI requires acknowledged "fallibility" in the way it interacts with users.
+  The contribution of our research lies in assessing the trustworthiness of LLMs in citizen query tasks; as we see a world of increasing AI integration into day-to-day life, our benchmark, built entirely on open data, lays the foundations for better evidenced decision-making regarding AI and the public sector.</summary>
+    <category term="cs.CY" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-02-03T22:58:09Z</published>
+    <arxiv:primary_category term="cs.CY"/>
+    <author>
+      <name>Neil Majithia</name>
+    </author>
+    <author>
+      <name>Rajat Shinde</name>
+    </author>
+    <author>
+      <name>Zo Chapman</name>
+    </author>
+    <author>
+      <name>Prajun Trital</name>
+    </author>
+    <author>
+      <name>Jordan Decker</name>
+    </author>
+    <author>
+      <name>Manil Maskey</name>
+    </author>
+    <author>
+      <name>Elena Simperl</name>
+    </author>
+    <author>
+      <name>Nigel Shadbolt</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2506.08500v2</id>
+    <title>DRAGged into Conflicts: Detecting and Addressing Conflicting Sources in Search-Augmented LLMs</title>
+    <updated>2025-06-15T11:20:19Z</updated>
+    <link href="https://arxiv.org/abs/2506.08500v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2506.08500v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Retrieval Augmented Generation (RAG) is a commonly used approach for enhancing large language models (LLMs) with relevant and up-to-date information. However, the retrieved sources can often contain conflicting information and it remains unclear how models should address such discrepancies. In this work, we first propose a novel taxonomy of knowledge conflict types in RAG, along with the desired model behavior for each type. We then introduce CONFLICTS, a high-quality benchmark with expert annotations of conflict types in a realistic RAG setting. CONFLICTS is the first benchmark that enables tracking progress on how models address a wide range of knowledge conflicts. We conduct extensive experiments on this benchmark, showing that LLMs often struggle to appropriately resolve conflicts between sources. While prompting LLMs to explicitly reason about the potential conflict in the retrieved documents significantly improves the quality and appropriateness of their responses, substantial room for improvement in future research remains.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-06-10T06:52:57Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Arie Cattan</name>
+    </author>
+    <author>
+      <name>Alon Jacovi</name>
+    </author>
+    <author>
+      <name>Ori Ram</name>
+    </author>
+    <author>
+      <name>Jonathan Herzig</name>
+    </author>
+    <author>
+      <name>Roee Aharoni</name>
+    </author>
+    <author>
+      <name>Sasha Goldshtein</name>
+    </author>
+    <author>
+      <name>Eran Ofek</name>
+    </author>
+    <author>
+      <name>Idan Szpektor</name>
+    </author>
+    <author>
+      <name>Avi Caciularu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2411.15102v3</id>
+    <title>AttriBoT: A Bag of Tricks for Efficiently Approximating Leave-One-Out Context Attribution</title>
+    <updated>2025-03-21T15:47:53Z</updated>
+    <link href="https://arxiv.org/abs/2411.15102v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2411.15102v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The influence of contextual input on the behavior of large language models (LLMs) has prompted the development of context attribution methods that aim to quantify each context span's effect on an LLM's generations. The leave-one-out (LOO) error, which measures the change in the likelihood of the LLM's response when a given span of the context is removed, provides a principled way to perform context attribution, but can be prohibitively expensive to compute for large models. In this work, we introduce AttriBoT, a series of novel techniques for efficiently computing an approximation of the LOO error for context attribution. Specifically, AttriBoT uses cached activations to avoid redundant operations, performs hierarchical attribution to reduce computation, and emulates the behavior of large target models with smaller proxy models. Taken together, AttriBoT can provide a &gt;300x speedup while remaining more faithful to a target model's LOO error than prior context attribution methods. This stark increase in performance makes computing context attributions for a given response 30x faster than generating the response itself, empowering real-world applications that require computing attributions at scale. We release a user-friendly and efficient implementation of AttriBoT to enable efficient LLM interpretability as well as encourage future development of efficient context attribution methods.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-11-22T18:06:14Z</published>
+    <arxiv:comment>24 pages, 11 figures, ICLR 2025</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Fengyuan Liu</name>
+    </author>
+    <author>
+      <name>Nikhil Kandpal</name>
+    </author>
+    <author>
+      <name>Colin Raffel</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2603.01691v1</id>
+    <title>Building a Strong Instruction Language Model for a Less-Resourced Language</title>
+    <updated>2026-03-02T10:21:15Z</updated>
+    <link href="https://arxiv.org/abs/2603.01691v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2603.01691v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language models (LLMs) have become an essential tool for natural language processing and artificial intelligence in general. Current open-source models are primarily trained on English texts, resulting in poorer performance on less-resourced languages and cultures. We present a set of methodological approaches necessary for the successful adaptation of an LLM to a less-resourced language, and demonstrate them using the Slovene language. We present GaMS3-12B, a generative model for Slovene with 12 billion parameters, and demonstrate that it is the best-performing open-source model for Slovene within its parameter range. We adapted the model to the Slovene language using three-stage continual pre-training of the Gemma 3 model, followed by two-stage supervised fine-tuning (SFT). We trained the model on a combination of 140B Slovene, English, Bosnian, Serbian, and Croatian pretraining tokens, and over 200 thousand English and Slovene SFT examples. We evaluate GaMS3-12B on the Slovenian-LLM-Eval datasets, English-to-Slovene translation, and the Slovene LLM arena. We show that the described model outperforms 12B Gemma 3 across all three scenarios and performs comparably to much larger commercial GPT-4o in the Slovene LLM arena, achieving a win rate of over 60 %.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-03-02T10:21:15Z</published>
+    <arxiv:comment>Currently under review at Natural Language Processing Special Issue on Language Models for Low-Resource Languages</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Domen Vreš</name>
+    </author>
+    <author>
+      <name>Tjaša Arčon</name>
+    </author>
+    <author>
+      <name>Timotej Petrič</name>
+    </author>
+    <author>
+      <name>Dario Vajda</name>
+    </author>
+    <author>
+      <name>Marko Robnik-Šikonja</name>
+    </author>
+    <author>
+      <name>Iztok Lebar Bajec</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2607.04223v2</id>
+    <title>Sentence-Level Context Sensitivity as a Training-Free Detector of Unsupported Content, Evaluated Against Trained Verifiers</title>
+    <updated>2026-10-02T14:30:32Z</updated>
+    <link href="https://arxiv.org/abs/2607.04223v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.04223v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Retrieval-augmented generation (RAG) assistants summarize records in clinical and legal work, where one unsupported sentence can mislead a reader. The contrast between an output's likelihood with and without its source is an established faithfulness score for whole summaries and answers, but it has not been measured as a detector of the individual unsupported sentence in multi-passage RAG answers, against trained verifiers, or for its cost. We implement it as a training-free detector that re-scores a fixed answer under the full context, no context, and each chunk removed, and returns the chunk whose removal lowers a sentence's likelihood most as a candidate supporting passage. We evaluate it on RAGTruth, TofuEval, and RAGBench with six scorers and against five verifiers, up to a large language model (LLM) judge, on identical inputs under a source-level split. Scoring per sentence ranks unsupported sentences better than the answer-level form of the same signal on all three benchmarks, by 0.033 to 0.071 in the area under the receiver operating characteristic curve (AUC). On RAGTruth the training-free score reaches an AUC of 0.717 to 0.745 across scorers and 0.773 with a classifier, above entailment and attribution baselines and level with per-chunk fact-checkers, at about one forty-seventh of the LLM judge's compute on a 1.5B scorer, while a full-context fact-checker and the judge are more accurate and are not improved by it. The signal is weakest on short-answer question answering, where the scorer can answer from memory.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-05T10:35:30Z</published>
+    <arxiv:comment>12 pages. Major revision and retitle of v1 (GASP, arXiv:2607.04223): recast as a controlled evaluation of a known with/without-context likelihood signal; results regenerated under a source-level split with identical inputs; adds an answer-level baseline, a cost analysis, and an annotator study. Code: https://github.com/drbouke/GASP</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Mohamed Aly Bouke</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2309.01431v2</id>
+    <title>Benchmarking Large Language Models in Retrieval-Augmented Generation</title>
+    <updated>2023-12-20T11:54:11Z</updated>
+    <link href="https://arxiv.org/abs/2309.01431v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2309.01431v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Retrieval-Augmented Generation (RAG) is a promising approach for mitigating the hallucination of large language models (LLMs). However, existing research lacks rigorous evaluation of the impact of retrieval-augmented generation on different large language models, which make it challenging to identify the potential bottlenecks in the capabilities of RAG for different LLMs. In this paper, we systematically investigate the impact of Retrieval-Augmented Generation on large language models. We analyze the performance of different large language models in 4 fundamental abilities required for RAG, including noise robustness, negative rejection, information integration, and counterfactual robustness. To this end, we establish Retrieval-Augmented Generation Benchmark (RGB), a new corpus for RAG evaluation in both English and Chinese. RGB divides the instances within the benchmark into 4 separate testbeds based on the aforementioned fundamental abilities required to resolve the case. Then we evaluate 6 representative LLMs on RGB to diagnose the challenges of current LLMs when applying RAG. Evaluation reveals that while LLMs exhibit a certain degree of noise robustness, they still struggle significantly in terms of negative rejection, information integration, and dealing with false information. The aforementioned assessment outcomes indicate that there is still a considerable journey ahead to effectively apply RAG to LLMs.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-09-04T08:28:44Z</published>
+    <arxiv:comment>Accepted to AAAI 2024</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Jiawei Chen</name>
+    </author>
+    <author>
+      <name>Hongyu Lin</name>
+    </author>
+    <author>
+      <name>Xianpei Han</name>
+    </author>
+    <author>
+      <name>Le Sun</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2310.11511v1</id>
+    <title>Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection</title>
+    <updated>2023-10-17T18:18:32Z</updated>
+    <link href="https://arxiv.org/abs/2310.11511v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2310.11511v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Despite their remarkable capabilities, large language models (LLMs) often produce responses containing factual inaccuracies due to their sole reliance on the parametric knowledge they encapsulate. Retrieval-Augmented Generation (RAG), an ad hoc approach that augments LMs with retrieval of relevant knowledge, decreases such issues. However, indiscriminately retrieving and incorporating a fixed number of retrieved passages, regardless of whether retrieval is necessary, or passages are relevant, diminishes LM versatility or can lead to unhelpful response generation. We introduce a new framework called Self-Reflective Retrieval-Augmented Generation (Self-RAG) that enhances an LM's quality and factuality through retrieval and self-reflection. Our framework trains a single arbitrary LM that adaptively retrieves passages on-demand, and generates and reflects on retrieved passages and its own generations using special tokens, called reflection tokens. Generating reflection tokens makes the LM controllable during the inference phase, enabling it to tailor its behavior to diverse task requirements. Experiments show that Self-RAG (7B and 13B parameters) significantly outperforms state-of-the-art LLMs and retrieval-augmented models on a diverse set of tasks. Specifically, Self-RAG outperforms ChatGPT and retrieval-augmented Llama2-chat on Open-domain QA, reasoning and fact verification tasks, and it shows significant gains in improving factuality and citation accuracy for long-form generations relative to these models.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-10-17T18:18:32Z</published>
+    <arxiv:comment>30 pages, 2 figures, 12 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Akari Asai</name>
+    </author>
+    <author>
+      <name>Zeqiu Wu</name>
+    </author>
+    <author>
+      <name>Yizhong Wang</name>
+    </author>
+    <author>
+      <name>Avirup Sil</name>
+    </author>
+    <author>
+      <name>Hannaneh Hajishirzi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2104.09243v1</id>
+    <title>BERTić -- The Transformer Language Model for Bosnian, Croatian, Montenegrin and Serbian</title>
+    <updated>2021-04-19T12:30:36Z</updated>
+    <link href="https://arxiv.org/abs/2104.09243v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2104.09243v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In this paper we describe a transformer model pre-trained on 8 billion tokens of crawled text from the Croatian, Bosnian, Serbian and Montenegrin web domains. We evaluate the transformer model on the tasks of part-of-speech tagging, named-entity-recognition, geo-location prediction and commonsense causal reasoning, showing improvements on all tasks over state-of-the-art models. For commonsense reasoning evaluation, we introduce COPA-HR -- a translation of the Choice of Plausible Alternatives (COPA) dataset into Croatian. The BERTić model is made available for free usage and further task-specific fine-tuning through HuggingFace.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2021-04-19T12:30:36Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Nikola Ljubešić</name>
+    </author>
+    <author>
+      <name>Davor Lauc</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2407.18418v3</id>
+    <title>Know Your Limits: A Survey of Abstention in Large Language Models</title>
+    <updated>2025-02-12T05:42:09Z</updated>
+    <link href="https://arxiv.org/abs/2407.18418v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2407.18418v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Abstention, the refusal of large language models (LLMs) to provide an answer, is increasingly recognized for its potential to mitigate hallucinations and enhance safety in LLM systems. In this survey, we introduce a framework to examine abstention from three perspectives: the query, the model, and human values. We organize the literature on abstention methods, benchmarks, and evaluation metrics using this framework, and discuss merits and limitations of prior work. We further identify and motivate areas for future research, such as whether abstention can be achieved as a meta-capability that transcends specific tasks or domains, and opportunities to optimize abstention abilities in specific contexts. In doing so, we aim to broaden the scope and impact of abstention methodologies in AI systems.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-07-25T22:31:50Z</published>
+    <arxiv:comment>TACL 2024</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Bingbing Wen</name>
+    </author>
+    <author>
+      <name>Jihan Yao</name>
+    </author>
+    <author>
+      <name>Shangbin Feng</name>
+    </author>
+    <author>
+      <name>Chenjun Xu</name>
+    </author>
+    <author>
+      <name>Yulia Tsvetkov</name>
+    </author>
+    <author>
+      <name>Bill Howe</name>
+    </author>
+    <author>
+      <name>Lucy Lu Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2411.06037v3</id>
+    <title>Sufficient Context: A New Lens on Retrieval Augmented Generation Systems</title>
+    <updated>2025-04-23T03:07:14Z</updated>
+    <link href="https://arxiv.org/abs/2411.06037v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2411.06037v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Augmenting LLMs with context leads to improved performance across many applications. Despite much research on Retrieval Augmented Generation (RAG) systems, an open question is whether errors arise because LLMs fail to utilize the context from retrieval or the context itself is insufficient to answer the query. To shed light on this, we develop a new notion of sufficient context, along with a method to classify instances that have enough information to answer the query. We then use sufficient context to analyze several models and datasets. By stratifying errors based on context sufficiency, we find that larger models with higher baseline performance (Gemini 1.5 Pro, GPT 4o, Claude 3.5) excel at answering queries when the context is sufficient, but often output incorrect answers instead of abstaining when the context is not. On the other hand, smaller models with lower baseline performance (Mistral 3, Gemma 2) hallucinate or abstain often, even with sufficient context. We further categorize cases when the context is useful, and improves accuracy, even though it does not fully answer the query and the model errs without the context. Building on our findings, we explore ways to reduce hallucinations in RAG systems, including a new selective generation method that leverages sufficient context information for guided abstention. Our method improves the fraction of correct answers among times where the model responds by 2--10\% for Gemini, GPT, and Gemma. Key findings and the prompts used in our autorater analysis are available on our github.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-11-09T02:13:14Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Hailey Joren</name>
+    </author>
+    <author>
+      <name>Jianyi Zhang</name>
+    </author>
+    <author>
+      <name>Chun-Sung Ferng</name>
+    </author>
+    <author>
+      <name>Da-Cheng Juan</name>
+    </author>
+    <author>
+      <name>Ankur Taly</name>
+    </author>
+    <author>
+      <name>Cyrus Rashtchian</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2401.15884v3</id>
+    <title>Corrective Retrieval Augmented Generation</title>
+    <updated>2024-10-07T02:19:21Z</updated>
+    <link href="https://arxiv.org/abs/2401.15884v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2401.15884v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language models (LLMs) inevitably exhibit hallucinations since the accuracy of generated texts cannot be secured solely by the parametric knowledge they encapsulate. Although retrieval-augmented generation (RAG) is a practicable complement to LLMs, it relies heavily on the relevance of retrieved documents, raising concerns about how the model behaves if retrieval goes wrong. To this end, we propose the Corrective Retrieval Augmented Generation (CRAG) to improve the robustness of generation. Specifically, a lightweight retrieval evaluator is designed to assess the overall quality of retrieved documents for a query, returning a confidence degree based on which different knowledge retrieval actions can be triggered. Since retrieval from static and limited corpora can only return sub-optimal documents, large-scale web searches are utilized as an extension for augmenting the retrieval results. Besides, a decompose-then-recompose algorithm is designed for retrieved documents to selectively focus on key information and filter out irrelevant information in them. CRAG is plug-and-play and can be seamlessly coupled with various RAG-based approaches. Experiments on four datasets covering short- and long-form generation tasks show that CRAG can significantly improve the performance of RAG-based approaches.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-01-29T04:36:39Z</published>
+    <arxiv:comment>Update results, add more analysis, and fix typos</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Shi-Qi Yan</name>
+    </author>
+    <author>
+      <name>Jia-Chen Gu</name>
+    </author>
+    <author>
+      <name>Yun Zhu</name>
+    </author>
+    <author>
+      <name>Zhen-Hua Ling</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2408.12076v1</id>
+    <title>ConflictBank: A Benchmark for Evaluating the Influence of Knowledge Conflicts in LLM</title>
+    <updated>2024-08-22T02:33:13Z</updated>
+    <link href="https://arxiv.org/abs/2408.12076v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2408.12076v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language models (LLMs) have achieved impressive advancements across numerous disciplines, yet the critical issue of knowledge conflicts, a major source of hallucinations, has rarely been studied. Only a few research explored the conflicts between the inherent knowledge of LLMs and the retrieved contextual knowledge. However, a thorough assessment of knowledge conflict in LLMs is still missing. Motivated by this research gap, we present ConflictBank, the first comprehensive benchmark developed to systematically evaluate knowledge conflicts from three aspects: (i) conflicts encountered in retrieved knowledge, (ii) conflicts within the models' encoded knowledge, and (iii) the interplay between these conflict forms. Our investigation delves into four model families and twelve LLM instances, meticulously analyzing conflicts stemming from misinformation, temporal discrepancies, and semantic divergences. Based on our proposed novel construction framework, we create 7,453,853 claim-evidence pairs and 553,117 QA pairs. We present numerous findings on model scale, conflict causes, and conflict types. We hope our ConflictBank benchmark will help the community better understand model behavior in conflicts and develop more reliable LLMs.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-08-22T02:33:13Z</published>
+    <arxiv:comment>Under Review</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Zhaochen Su</name>
+    </author>
+    <author>
+      <name>Jun Zhang</name>
+    </author>
+    <author>
+      <name>Xiaoye Qu</name>
+    </author>
+    <author>
+      <name>Tong Zhu</name>
+    </author>
+    <author>
+      <name>Yanshu Li</name>
+    </author>
+    <author>
+      <name>Jiashuo Sun</name>
+    </author>
+    <author>
+      <name>Juntao Li</name>
+    </author>
+    <author>
+      <name>Min Zhang</name>
+    </author>
+    <author>
+      <name>Yu Cheng</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2604.14169v1</id>
+    <title>Chronological Knowledge Retrieval: A Retrieval-Augmented Generation Approach to Construction Project Documentation</title>
+    <updated>2026-03-25T05:31:20Z</updated>
+    <link href="https://arxiv.org/abs/2604.14169v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2604.14169v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In large-scale construction projects, the continuous evolution of decisions generates extensive records, most often captured in meeting minutes. Since decisions may override previous ones, professionals often need to reconstruct the history of specific choices. Retrieving such information manually from raw archives is both labor-intensive and error-prone. From a user perspective, we address this challenge by enabling conversational access to the whole set of project meeting minutes. Professionals can pose natural-language questions and receive answers that are both semantically relevant and explicitly time-annotated, allowing them to follow the chronology of decisions. From a technical perspective, our solution employs a Retrieval-Augmented Generation (RAG) framework that integrates semantic search with large language models to ensure accurate and context-aware responses. We demonstrate the approach using an anonymized, industry-sourced dataset of meeting minutes from a completed construction project by a large company in Belgium. The dataset is annotated and enriched with expert-defined queries to support systematic evaluation. Both the dataset and the open-source implementation are made available to the community to foster further research on conversational access to time-annotated project documentation.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-03-25T05:31:20Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Ioannis-Aris Kostis</name>
+    </author>
+    <author>
+      <name>Natalia Sanchiz</name>
+    </author>
+    <author>
+      <name>Steeve De Schryver</name>
+    </author>
+    <author>
+      <name>François Denis</name>
+    </author>
+    <author>
+      <name>Pierre Schaus</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2509.07475v1</id>
+    <title>HALT-RAG: A Task-Adaptable Framework for Hallucination Detection with Calibrated NLI Ensembles and Abstention</title>
+    <updated>2025-09-09T07:58:46Z</updated>
+    <link href="https://arxiv.org/abs/2509.07475v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2509.07475v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Detecting content that contradicts or is unsupported by a given source text is a critical challenge for the safe deployment of generative language models. We introduce HALT-RAG, a post-hoc verification system designed to identify hallucinations in the outputs of Retrieval-Augmented Generation (RAG) pipelines. Our flexible and task-adaptable framework uses a universal feature set derived from an ensemble of two frozen, off-the-shelf Natural Language Inference (NLI) models and lightweight lexical signals. These features are used to train a simple, calibrated, and task-adapted meta-classifier. Using a rigorous 5-fold out-of-fold (OOF) training protocol to prevent data leakage and produce unbiased estimates, we evaluate our system on the HaluEval benchmark. By pairing our universal feature set with a lightweight, task-adapted classifier and a precision-constrained decision policy, HALT-RAG achieves strong OOF F1-scores of 0.7756, 0.9786, and 0.7391 on the summarization, QA, and dialogue tasks, respectively. The system's well-calibrated probabilities enable a practical abstention mechanism, providing a reliable tool for balancing model performance with safety requirements.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-09-09T07:58:46Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Saumya Goswami</name>
+    </author>
+    <author>
+      <name>Siddharth Kurra</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2310.03214v2</id>
+    <title>FreshLLMs: Refreshing Large Language Models with Search Engine Augmentation</title>
+    <updated>2023-11-22T07:28:19Z</updated>
+    <link href="https://arxiv.org/abs/2310.03214v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2310.03214v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Most large language models (LLMs) are trained once and never updated; thus, they lack the ability to dynamically adapt to our ever-changing world. In this work, we perform a detailed study of the factuality of LLM-generated text in the context of answering questions that test current world knowledge. Specifically, we introduce FreshQA, a novel dynamic QA benchmark encompassing a diverse range of question and answer types, including questions that require fast-changing world knowledge as well as questions with false premises that need to be debunked. We benchmark a diverse array of both closed and open-source LLMs under a two-mode evaluation procedure that allows us to measure both correctness and hallucination. Through human evaluations involving more than 50K judgments, we shed light on limitations of these models and demonstrate significant room for improvement: for instance, all models (regardless of model size) struggle on questions that involve fast-changing knowledge and false premises. Motivated by these results, we present FreshPrompt, a simple few-shot prompting method that substantially boosts the performance of an LLM on FreshQA by incorporating relevant and up-to-date information retrieved from a search engine into the prompt. Our experiments show that FreshPrompt outperforms both competing search engine-augmented prompting methods such as Self-Ask (Press et al., 2022) as well as commercial systems such as Perplexity.AI. Further analysis of FreshPrompt reveals that both the number of retrieved evidences and their order play a key role in influencing the correctness of LLM-generated answers. Additionally, instructing the LLM to generate concise and direct answers helps reduce hallucination compared to encouraging more verbose answers. To facilitate future work, we release FreshQA at github.com/freshllms/freshqa and commit to updating it at regular intervals.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-10-05T00:04:12Z</published>
+    <arxiv:comment>Preprint, 26 pages, 10 figures, 5 tables; Added FreshEval</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Tu Vu</name>
+    </author>
+    <author>
+      <name>Mohit Iyyer</name>
+    </author>
+    <author>
+      <name>Xuezhi Wang</name>
+    </author>
+    <author>
+      <name>Noah Constant</name>
+    </author>
+    <author>
+      <name>Jerry Wei</name>
+    </author>
+    <author>
+      <name>Jason Wei</name>
+    </author>
+    <author>
+      <name>Chris Tar</name>
+    </author>
+    <author>
+      <name>Yun-Hsuan Sung</name>
+    </author>
+    <author>
+      <name>Denny Zhou</name>
+    </author>
+    <author>
+      <name>Quoc Le</name>
+    </author>
+    <author>
+      <name>Thang Luong</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2405.20362v1</id>
+    <title>Hallucination-Free? Assessing the Reliability of Leading AI Legal Research Tools</title>
+    <updated>2024-05-30T17:56:05Z</updated>
+    <link href="https://arxiv.org/abs/2405.20362v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2405.20362v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Legal practice has witnessed a sharp rise in products incorporating artificial intelligence (AI). Such tools are designed to assist with a wide range of core legal tasks, from search and summarization of caselaw to document drafting. But the large language models used in these tools are prone to "hallucinate," or make up false information, making their use risky in high-stakes domains. Recently, certain legal research providers have touted methods such as retrieval-augmented generation (RAG) as "eliminating" (Casetext, 2023) or "avoid[ing]" hallucinations (Thomson Reuters, 2023), or guaranteeing "hallucination-free" legal citations (LexisNexis, 2023). Because of the closed nature of these systems, systematically assessing these claims is challenging. In this article, we design and report on the first preregistered empirical evaluation of AI-driven legal research tools. We demonstrate that the providers' claims are overstated. While hallucinations are reduced relative to general-purpose chatbots (GPT-4), we find that the AI research tools made by LexisNexis (Lexis+ AI) and Thomson Reuters (Westlaw AI-Assisted Research and Ask Practical Law AI) each hallucinate between 17% and 33% of the time. We also document substantial differences between systems in responsiveness and accuracy. Our article makes four key contributions. It is the first to assess and report the performance of RAG-based proprietary legal AI tools. Second, it introduces a comprehensive, preregistered dataset for identifying and understanding vulnerabilities in these systems. Third, it proposes a clear typology for differentiating between hallucinations and accurate legal responses. Last, it provides evidence to inform the responsibilities of legal professionals in supervising and verifying AI outputs, which remains a central open question for the responsible integration of AI into law.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CY" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-05-30T17:56:05Z</published>
+    <arxiv:comment>Our dataset, tool outputs, and labels will be made available upon publication. This version of the manuscript (May 30, 2024) is updated to reflect an evaluation of Westlaw's AI-Assisted Research</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Varun Magesh</name>
+    </author>
+    <author>
+      <name>Faiz Surani</name>
+    </author>
+    <author>
+      <name>Matthew Dahl</name>
+    </author>
+    <author>
+      <name>Mirac Suzgun</name>
+    </author>
+    <author>
+      <name>Christopher D. Manning</name>
+    </author>
+    <author>
+      <name>Daniel E. Ho</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2309.15217v2</id>
+    <title>Ragas: Automated Evaluation of Retrieval Augmented Generation</title>
+    <updated>2025-04-28T05:09:12Z</updated>
+    <link href="https://arxiv.org/abs/2309.15217v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2309.15217v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We introduce Ragas (Retrieval Augmented Generation Assessment), a framework for reference-free evaluation of Retrieval Augmented Generation (RAG) pipelines. RAG systems are composed of a retrieval and an LLM based generation module, and provide LLMs with knowledge from a reference textual database, which enables them to act as a natural language layer between a user and textual databases, reducing the risk of hallucinations. Evaluating RAG architectures is, however, challenging because there are several dimensions to consider: the ability of the retrieval system to identify relevant and focused context passages, the ability of the LLM to exploit such passages in a faithful way, or the quality of the generation itself. With Ragas, we put forward a suite of metrics which can be used to evaluate these different dimensions \textit{without having to rely on ground truth human annotations}. We posit that such a framework can crucially contribute to faster evaluation cycles of RAG architectures, which is especially important given the fast adoption of LLMs.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-09-26T19:23:54Z</published>
+    <arxiv:comment>Reference-free (not tied to having ground truth available) evaluation framework for retrieval agumented generation</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Shahul Es</name>
+    </author>
+    <author>
+      <name>Jithin James</name>
+    </author>
+    <author>
+      <name>Luis Espinosa-Anke</name>
+    </author>
+    <author>
+      <name>Steven Schockaert</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2311.07466v4</id>
+    <title>On Measuring Faithfulness or Self-consistency of Natural Language Explanations</title>
+    <updated>2024-09-18T18:45:32Z</updated>
+    <link href="https://arxiv.org/abs/2311.07466v4" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2311.07466v4" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language models (LLMs) can explain their predictions through post-hoc or Chain-of-Thought (CoT) explanations. But an LLM could make up reasonably sounding explanations that are unfaithful to its underlying reasoning. Recent work has designed tests that aim to judge the faithfulness of post-hoc or CoT explanations. In this work we argue that these faithfulness tests do not measure faithfulness to the models' inner workings -- but rather their self-consistency at output level. Our contributions are three-fold: i) We clarify the status of faithfulness tests in view of model explainability, characterising them as self-consistency tests instead. This assessment we underline by ii) constructing a Comparative Consistency Bank for self-consistency tests that for the first time compares existing tests on a common suite of 11 open LLMs and 5 tasks -- including iii) our new self-consistency measure CC-SHAP. CC-SHAP is a fine-grained measure (not a test) of LLM self-consistency. It compares how a model's input contributes to the predicted answer and to generating the explanation. Our fine-grained CC-SHAP metric allows us iii) to compare LLM behaviour when making predictions and to analyse the effect of other consistency tests at a deeper level, which takes us one step further towards measuring faithfulness by bringing us closer to the internals of the model than strictly surface output-oriented tests. Our code is available at \url{https://github.com/Heidelberg-NLP/CC-SHAP}</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-11-13T16:53:51Z</published>
+    <arxiv:comment>Paper accepted for publication at ACL 2024 Main (Bangkok, Thailand); 10 main paper pages, 30 appendix pages</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Letitia Parcalabescu</name>
+    </author>
+    <author>
+      <name>Anette Frank</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2512.06476v3</id>
+    <title>Knowing What's Missing: Assessing Information Sufficiency in Question Answering</title>
+    <updated>2026-03-21T22:53:20Z</updated>
+    <link href="https://arxiv.org/abs/2512.06476v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2512.06476v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Determining whether a provided context contains sufficient information to answer a question is a critical challenge for building reliable question-answering systems. While simple prompting strategies have shown success on factual questions, they frequently fail on inferential ones that require reasoning beyond direct text extraction. We hypothesize that asking a model to first reason about what specific information is missing provides a more reliable, implicit signal for assessing overall sufficiency. To this end, we propose a structured Identify-then-Verify framework for robust sufficiency modeling. Our method first generates multiple hypotheses about missing information and establishes a semantic consensus. It then performs a critical verification step, forcing the model to re-examine the source text to confirm whether this information is truly absent. We evaluate our method against established baselines across diverse multi-hop and factual QA datasets. The results demonstrate that by guiding the model to justify its claims about missing information, our framework produces more accurate sufficiency judgments while clearly articulating any information gaps.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-12-06T15:58:22Z</published>
+    <arxiv:comment>Accepted to EACL Findings 2026</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Akriti Jain</name>
+    </author>
+    <author>
+      <name>Aparna Garimella</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2406.04744v2</id>
+    <title>CRAG -- Comprehensive RAG Benchmark</title>
+    <updated>2024-11-01T05:30:17Z</updated>
+    <link href="https://arxiv.org/abs/2406.04744v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2406.04744v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Retrieval-Augmented Generation (RAG) has recently emerged as a promising solution to alleviate Large Language Model (LLM)'s deficiency in lack of knowledge. Existing RAG datasets, however, do not adequately represent the diverse and dynamic nature of real-world Question Answering (QA) tasks. To bridge this gap, we introduce the Comprehensive RAG Benchmark (CRAG), a factual question answering benchmark of 4,409 question-answer pairs and mock APIs to simulate web and Knowledge Graph (KG) search. CRAG is designed to encapsulate a diverse array of questions across five domains and eight question categories, reflecting varied entity popularity from popular to long-tail, and temporal dynamisms ranging from years to seconds. Our evaluation of this benchmark highlights the gap to fully trustworthy QA. Whereas most advanced LLMs achieve &lt;=34% accuracy on CRAG, adding RAG in a straightforward manner improves the accuracy only to 44%. State-of-the-art industry RAG solutions only answer 63% of questions without any hallucination. CRAG also reveals much lower accuracy in answering questions regarding facts with higher dynamism, lower popularity, or higher complexity, suggesting future research directions. The CRAG benchmark laid the groundwork for a KDD Cup 2024 challenge and attracted thousands of participants and submissions. We commit to maintaining CRAG to serve research communities in advancing RAG solutions and general QA solutions. CRAG is available at https://github.com/facebookresearch/CRAG/.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-06-07T08:43:07Z</published>
+    <arxiv:comment>NeurIPS 2024 Datasets and Benchmarks Track</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Xiao Yang</name>
+    </author>
+    <author>
+      <name>Kai Sun</name>
+    </author>
+    <author>
+      <name>Hao Xin</name>
+    </author>
+    <author>
+      <name>Yushi Sun</name>
+    </author>
+    <author>
+      <name>Nikita Bhalla</name>
+    </author>
+    <author>
+      <name>Xiangsen Chen</name>
+    </author>
+    <author>
+      <name>Sajal Choudhary</name>
+    </author>
+    <author>
+      <name>Rongze Daniel Gui</name>
+    </author>
+    <author>
+      <name>Ziran Will Jiang</name>
+    </author>
+    <author>
+      <name>Ziyu Jiang</name>
+    </author>
+    <author>
+      <name>Lingkun Kong</name>
+    </author>
+    <author>
+      <name>Brian Moran</name>
+    </author>
+    <author>
+      <name>Jiaqi Wang</name>
+    </author>
+    <author>
+      <name>Yifan Ethan Xu</name>
+    </author>
+    <author>
+      <name>An Yan</name>
+    </author>
+    <author>
+      <name>Chenyu Yang</name>
+    </author>
+    <author>
+      <name>Eting Yuan</name>
+    </author>
+    <author>
+      <name>Hanwen Zha</name>
+    </author>
+    <author>
+      <name>Nan Tang</name>
+    </author>
+    <author>
+      <name>Lei Chen</name>
+    </author>
+    <author>
+      <name>Nicolas Scheffer</name>
+    </author>
+    <author>
+      <name>Yue Liu</name>
+    </author>
+    <author>
+      <name>Nirav Shah</name>
+    </author>
+    <author>
+      <name>Rakesh Wanga</name>
+    </author>
+    <author>
+      <name>Anuj Kumar</name>
+    </author>
+    <author>
+      <name>Wen-tau Yih</name>
+    </author>
+    <author>
+      <name>Xin Luna Dong</name>
+    </author>
+  </entry>
+</feed>
