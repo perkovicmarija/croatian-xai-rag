@@ -1,0 +1,170 @@
+# Annotation review app
+
+A small Streamlit app for reviewing key facts and gold evidence per question. It replaces ticking
+`data/interim/pilot_review.md`. It reads the structured files directly: the evidence draft, the
+eval set and the corpus. It never parses Markdown.
+
+Code: `src/croer/review/`
+- `store.py`: decisions file, checks, final format.
+- `app.py`: the user interface.
+- `__main__.py`: the launcher.
+- `finalize.py`: builds the final annotations.
+
+Tests: `tests/test_review.py`. The UI tests use Streamlit's AppTest and run only in the review
+venv; the dev venv skips them.
+
+## Start (Supek login node)
+
+The app runs on the login node. It is light: no model, no GPU, only BM25 over the corpus in
+memory. From `~/croatian-xai-rag`:
+
+```
+PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.review data/annotations/pilot_evidence_draft.jsonl
+```
+
+The command prints a URL of the form `http://127.0.0.1:<port>/?token=<random>`.
+- The server binds to **127.0.0.1 only**. The login node is shared, so it is not reachable from
+  other machines.
+- The random token keeps other users of the same node out: without it the app shows only an
+  error.
+- The port is the first free one from 8501.
+
+To open the app:
+- **VS Code Remote-SSH**: VS Code forwards the port automatically ("Ports" tab). Open the printed
+  URL, keeping the token. If VS Code chose another local port, change the port in the URL.
+- **Plain SSH from Windows PowerShell** (alternative):
+  `ssh -L 8501:127.0.0.1:<port> mperkovi2@<supek login host>`, then open
+  `http://127.0.0.1:8501/?token=...` locally.
+
+Stop the app with Ctrl+C in the terminal. Nothing is lost: see "Saving".
+
+Options:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--annotator` | `M.P.` | stored as `verified_by` |
+| `--decisions` | derived | `<prefix>_review_decisions.jsonl` in `data/annotations/`; for a second annotator, `_<initials>` is appended (e.g. `pilot_review_decisions_ab.jsonl` for `A.B.`) |
+| `--eval`, `--corpus` | `data/processed/eval.jsonl`, `corpus.jsonl` | |
+| `--notes` | `data/splits/pilot.json` | `natural_cases` notes shown per question (optional) |
+| `--port` | 8501 | first port to try |
+| `--no-git` | off | do not commit and push on "Gotovo" |
+
+The app is generic. Any draft JSONL with `question_id`, `key_facts` and `candidates` (and
+optionally `key_facts_superseded`) works. The same app serves the full set and a second
+annotator: give another `--annotator` and the decisions go to a separate file.
+
+## Screen
+
+**Sidebar**
+- All questions with their status: ⚪ not started, 🟡 in progress, ✅ done.
+- Progress counter.
+- A "commit and push now" button with the result of the last git operation.
+
+**Main page**
+
+1. **Question header**
+   - Withdrawn answers are flagged in red.
+   - The natural-case note, if the question has one.
+   - Documentation version: `valid_version_status` and the version ids in `valid_doc_ids`.
+   - Warnings:
+     - the answer points to the eNPOO application form (not in the corpus);
+     - the answer points to external acts;
+     - the valid (amended) answer was given when other document versions were already valid.
+2. **Official answer**
+   - If the answer was amended, the latest amendment is shown as the valid answer.
+   - The superseded answer is shown in grey.
+3. **Key facts**
+   - Each fact has three buttons: Točno / Izbaci / Ispravi. "Ispravi" opens a field for the
+     corrected text.
+   - Facts from the superseded answer are shown in grey, for comparison only.
+   - "Nedostaje činjenica" takes one fact per line. An optional kind prefix such as `rok: ...` sets
+     the kind: rok, iznos, da_ne, uvjet, dokument or ostalo.
+4. **Evidence**
+   - The model's full and partial candidates first, then the best rank.
+   - Each passage shows:
+     - the "dokaz" checkbox;
+     - the model's label (and, for amended answers, the label against the superseded answer);
+     - its BM25 and BGE-M3 ranks;
+     - the document version and validity;
+     - a "rekonstruirano" mark for KI text rebuilt from amendment markup;
+     - the model's rationale;
+     - the text, folded when long.
+   - Folded below:
+     - "Ostali kandidati": the candidates the model rated as no support;
+     - "Prijedlozi po tekstu službenog odgovora": the 5 passages most similar to the valid answer
+       by BM25 that are not candidates;
+     - a BM25 search restricted to the question's `valid_doc_ids`.
+
+   The answer-based suggestions are an annotation aid, not retrieval. The official answer is used
+   only as a search query and never enters the corpus.
+5. **Finish**
+   - "Nijedan odlomak ne sadrži odgovor".
+   - A note field.
+   - "Gotovo → sljedeće". The button is disabled while something is missing:
+     - a fact without a decision;
+     - a correction without text;
+     - no fact left;
+     - neither evidence nor "no evidence" ticked;
+     - both evidence and "no evidence" ticked.
+
+## Saving
+
+Every change is written immediately to the decisions file. Checkboxes and buttons save at once;
+text fields save when you click outside them. There is one record per question, and the file is
+rewritten atomically.
+
+The app re-reads the file on every interaction, so after closing and reopening, everything is
+there.
+
+"Gotovo" also commits only the decisions file and pushes it, in the background. The result
+appears in the sidebar. Changing a done question keeps it done while it still passes the checks;
+otherwise it goes back to "in progress".
+
+Decisions record (`review-decisions-v1`):
+
+```json
+{"question_id": "npoo_ki:1.4", "status": "done", "verified_by": "M.P.",
+ "started_at": "...", "updated_at": "...", "done_at": "...",
+ "input": {"path": ".../pilot_evidence_draft.jsonl", "sha256": "..."},
+ "facts": {"0": {"draft_text": "...", "decision": "correct|drop|fix", "text": "..."}},
+ "missing_facts": "rok: ...", "evidence": {"<passage_id>": "candidate|other_candidate|answer_match|search"},
+ "no_evidence": false, "note": "", "app_version": "review-decisions-v1"}
+```
+
+## Final annotations
+
+When every question is done, build the final file:
+
+```
+PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/finalize_review.py
+```
+
+This writes `data/annotations/pilot_evidence.jsonl` (`reviewed-evidence-v1`), which the pilot
+reads automatically:
+- the scenario builder (`gold_passage_ids`, used as is, without the draft cap of 3);
+- the answer judge (`key_facts`);
+- `retrieval_eval.py` (reviewed gold, output `pilot_recall.json`).
+
+The script is strict and writes nothing if any of these checks fails:
+- every question must be done;
+- every reviewed draft fact must be unchanged;
+- every evidence passage must be in the corpus and in the question's `valid_doc_ids`.
+
+It also protects existing output:
+- it does not replace an existing output that would change without `--force`;
+- `--allow-incomplete` writes only the done questions, and only together with an explicit
+  `--out`.
+
+Commit and push the output immediately (CLAUDE.md rule 14).
+
+## Environment
+
+The review venv is `/lustre/scratch/mperkovi2/venvs/review` (19 Nov 2026). It uses the login
+node's `/usr/bin/python3.11`, which has SSL, and has streamlit 1.67.0, numpy, pyyaml and pytest.
+It was installed with uv from the dev venv. It runs outside the container, so `git` is available
+for the commits.
+
+```
+/usr/bin/python3.11 -m venv --without-pip /lustre/scratch/mperkovi2/venvs/review
+/lustre/scratch/mperkovi2/venvs/dev/bin/uv pip install --python /lustre/scratch/mperkovi2/venvs/review/bin/python streamlit numpy pyyaml pytest
+```

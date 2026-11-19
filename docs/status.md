@@ -40,9 +40,11 @@ Last updated: **19 Nov 2026**.
   371/123/128, Tranzicija 2024 243/82/81 (train/validation/test, after the one-off move of 5
   near-duplicate pairs to test on 19 Nov); 3 cross-call topic merges.
 - **Pilot evidence draft (19 Nov)**: `data/annotations/pilot_evidence_draft.jsonl` (Luna; 1,000
-  candidates: full 4, partial 272, none 724; 102 key facts); review file
-  `data/interim/pilot_review.md` **waiting for Marija**
-  (`thesis/notes/2026-11-19-pilot-evidence-draft.md`).
+  candidates: full 4, partial 272, none 724; 102 key facts); amended answers 1.4, 4.2, 5.28:
+  key facts and support re-made from the latest amendment (old ones kept as `*_superseded`).
+  **Review in the app, waiting for Marija** (`docs/review_app.md`; decisions in
+  `data/annotations/pilot_review_decisions.jsonl`)
+  (`thesis/notes/2026-11-19-pilot-evidence-draft.md`, `-review-app.md`).
   Never regenerate (the generator refuses; test guards it).
 - **Azure**: `rg-croer`, Sweden Central. Judge candidate `gpt-6-luna` 2026-09-22 probed;
   **not fully repeatable** (seed 42, temperature 0, reasoning none: 4/5 identical), so the cached
@@ -68,6 +70,9 @@ Last updated: **19 Nov 2026**.
   `docs/literature/notes/` (CLAUDE.md rule 17). Missing PDFs: VERITAS (manual download), Hitl
   (paywall, ask supervisor), Eklund thesis (manual download)
   (`thesis/notes/2026-11-19-literature.md`).
+- **Review app (19 Nov)**: `python -m croer.review <draft>` (Streamlit, 127.0.0.1 + token,
+  venv `$WORK/venvs/review`); final annotations by `scripts/pilot/finalize_review.py`
+  (`thesis/notes/2026-11-19-review-app.md`).
 - **Dependencies**: `uv.lock` maintained on Supek with uv 0.13.9 (`docs/supek.md`).
 
 ## Open decisions (and why they are open)
@@ -77,7 +82,8 @@ Last updated: **19 Nov 2026**.
 | Layout parser output acceptable? | Marija | First 5 pages and 4 of the 12-page sample checked by Marija (1 missed strike, 3 minor errors, all fixed); I compared all 12 pages (list in the manual-check note). Remaining known Docling issues: row-boundary errors in long multi-line cells, one not caught by the check (Tranzicija 2024 UzP amend3 p. 73) |
 | Confirm the 4 answers that quote corpus documents | Marija | `data/interim/answer_quotes_review.md` (tick boxes) |
 | S3 coverage (11/30 KI questions), S4 definition, reference answer for amended answers (latest amendment), draft gold capped at 3 passages | Marija / supervisor | Decided provisionally (decisions.md 19 Nov); confirm when reviewing the pilot |
-| Pilot evidence and key facts | Marija | Ticks in `data/interim/pilot_review.md` (after the draft is generated); final annotations are made from the ticks |
+| Pilot evidence and key facts | Marija | Review in the app (`docs/review_app.md`); final annotations by `scripts/pilot/finalize_review.py` |
+| 5.28: valid answer (amended 13.05.2022) given after the 2nd amendment (11.05.2022), but `valid_doc_ids` follow the original answer date (amend1) | Marija | Methodology: check the reference answer against amend1 or amend2? App warns; not changed |
 | **Final LLM judge**: `gpt-6-luna` vs `gpt-oss-120b` | Marija, on data | Chosen by agreement with 150 manually rated examples, which do not exist yet |
 | Main generator model | after the pilot | By accuracy and calibration on pilot questions (decision 17 Nov) |
 | Workshop (EACL SRW 15 Dec or SlavicNLP 9 Jan) | supervisor, 6 Dec | Depends on pilot results |
@@ -86,11 +92,11 @@ Last updated: **19 Nov 2026**.
 
 ## Next steps
 
-1. Marija ticks `data/interim/pilot_review.md` (the only step that needs her).
-2. After the review: write `data/annotations/pilot_evidence.jsonl` from the ticks (gold
-   passages + corrected key facts), rerun `scripts/pilot/retrieval_eval.py` (recheck the
+1. Marija reviews the 30 pilot questions in the review app (the only step that needs her).
+2. After the review: `scripts/pilot/finalize_review.py` → `data/annotations/pilot_evidence.jsonl`
+   (commit and push), rerun `scripts/pilot/retrieval_eval.py` (recheck the
    reranker), then `scripts/pilot/run_pilot.sh pilot-v1` (about 1 h GPU for three models).
-3. Marija ticks `pilot_review.md` → final pilot annotations; confirms the 4 answer quotes.
+3. Marija confirms the 4 answer quotes.
 4. Scenario builder S0–S5 for the pilot; pilot run with all three models by **6 Dec 2026**.
 5. Judge choice: 150 manually rated examples (`gpt-6-luna` vs `gpt-oss-120b`).
 6. Pending manual fix: KI Q&A 3.53 has "Invalid DateTime" as answer date in the source PDF.
@@ -112,7 +118,9 @@ Last updated: **19 Nov 2026**.
 - For comparisons that lead to a choice (e.g. parsers), do not decide alone: send her a table and
   concrete examples.
 - Ask before installing anything new into a venv on scratch (she approved the Docling venv on
-  17 Nov).
+  17 Nov; the review venv with Streamlit follows her request for a Streamlit app, 19 Nov).
+- Review app: Streamlit, part of the package (`croer.review`), generic (full set, second
+  annotator), server on 127.0.0.1 only, every change saved at once (19 Nov).
 - She does not use the laptop for this project: everything (including `uv lock`) runs on Supek.
 - Heading levels: from chapter numbering; for KI UzP (no numbers) from the TOC indentation;
   numbered points inside articles ("4.1.") are paragraphs, not headings.

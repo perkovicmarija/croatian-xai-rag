@@ -146,6 +146,19 @@ CLASSLA Croatian standard model (hr500k: tokenizer, POS, lemmatiser; 614 MB) in
 CLASSLA's model files are full pickles: torch 2.13 needs `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1`
 (set in `croer.retrieval.lemmatize`). Reranker `BAAI/bge-reranker-v2-m3` is in `$HF_HOME`.
 
+## Review venv (annotation review app)
+
+Created 19 Nov 2026 for the Streamlit review app (`docs/review_app.md`): `$WORK/venvs/review` on
+the login node's `/usr/bin/python3.11` (has SSL, unlike the `utils/python/3.12.2` module), outside
+the container so that the app can call `git`. Installed with uv from the dev venv: streamlit
+1.67.0, numpy, pyyaml, pytest.
+
+```
+/usr/bin/python3.11 -m venv --without-pip $WORK/venvs/review
+$WORK/venvs/dev/bin/uv pip install --python $WORK/venvs/review/bin/python streamlit numpy pyyaml pytest
+PYTHONPATH=src $WORK/venvs/review/bin/python -m croer.review data/annotations/pilot_evidence_draft.jsonl
+```
+
 ## Known pitfalls
 
 - **torchcodec crashes `import vllm` (fixed 17 Nov 2026 with a shim).** The image
