@@ -21,6 +21,6 @@ fusion:
 
 reranker:
   model: BAAI/bge-reranker-v2-m3
-  enabled: true               # keep only if it improves recall@5 in the pilot
+  enabled: false              # 19 Nov: no gain on draft gold (capped recall@5 0.683 vs 0.737 RRF); recheck on reviewed gold
 
 top_k: 5
