@@ -50,12 +50,15 @@ def check_token() -> None:
         return
     if st.session_state.get("_auth"):
         return
-    given = st.query_params.get("token", "")
-    if hmac.compare_digest(str(given), expected):
+    given = str(st.query_params.get("token", "") or st.session_state.get("_token_input", ""))
+    if given and hmac.compare_digest(given.strip(), expected):
         st.session_state["_auth"] = True
+        st.query_params["token"] = given.strip()
         return
-    st.error("Pristup nije dopušten: otvori adresu s tokenom koju je ispisala naredba za "
-             "pokretanje.")
+    st.error("Pristup nije dopušten: adresa nema ispravan token (npr. otvorena je iz kartice "
+             "„Ports“ bez dijela ?token=...).")
+    st.text_input("Zalijepi token iz terminala (redak „Token:“)", key="_token_input",
+                  type="password")
     st.stop()
 
 
@@ -296,7 +299,7 @@ def question_header(data: dict, qid: str, rec: dict | None, n: int) -> dict:
         new = sorted(on_date - set(valid))
         if new:
             st.warning(f"Važeći odgovor (izmjena od {date}) dan je kad su vrijedili i dokumenti "
-                       f"kojih nema u valid_doc_ids (one su prema datumu prvotnog odgovora, "
+                       f"kojih nema u valid_doc_ids (datum za valid_doc_ids: "
                        f"{q.get('as_of_date')}): " + ", ".join(f"`{d}`" for d in new)
                        + ". Kandidati i pretraga su samo iz valid_doc_ids; ako je dokaz u "
                          "novijoj verziji, zapiši to u napomenu.")
@@ -313,7 +316,7 @@ def question_header(data: dict, qid: str, rec: dict | None, n: int) -> dict:
         st.success(f"**Važeći odgovor** (izmjena {last.get('item_no')}, "
                    f"{last.get('date') or '?'}):\n\n" + " ".join(valid_answer(q).split()))
         st.markdown("<span style='color:gray'>Zamijenjeni odgovor "
-                    f"({q.get('as_of_date')}):</span>", unsafe_allow_html=True)
+                    f"({q.get('answer_date') or q.get('as_of_date')}):</span>", unsafe_allow_html=True)
         text_block(q.get("answer", ""), color="gray")
         for a in am[:-1]:
             st.markdown(f"<span style='color:gray'>Zamijenjena izmjena {a.get('item_no')} "

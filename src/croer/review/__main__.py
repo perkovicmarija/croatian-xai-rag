@@ -65,7 +65,9 @@ def main(argv: list[str] | None = None) -> None:
     os.environ["CROER_REVIEW_TOKEN"] = token
     os.environ.setdefault("STREAMLIT_BROWSER_GATHER_USAGE_STATS", "false")
     print(f"decisions -> {dec}")
-    print(f"\n  Open: http://{HOST}:{port}/?token={token}\n", flush=True)
+    print(f"\n  Open:  http://{HOST}:{port}/?token={token}\n  Token: {token}\n"
+          "  (opened without ?token=..., e.g. from the VS Code Ports tab, the app asks for the "
+          "token)\n", flush=True)
     from streamlit.web import cli as stcli
 
     sys.argv = ["streamlit", "run", str(Path(__file__).with_name("app.py")),

@@ -244,6 +244,10 @@ def test_app_rejects_missing_token(files, monkeypatch):
     at = st_testing.AppTest.from_file(str(APP), default_timeout=30).run()
     assert at.error and "token" in at.error[0].value
     assert not at.checkbox
+    at.text_input(key="_token_input").input("wrong").run()
+    assert at.error and not at.checkbox
+    at.text_input(key="_token_input").input("tok").run()
+    assert not at.error and at.checkbox
 
 
 def test_app_saves_clicks_and_reopens(files, monkeypatch):
