@@ -2,8 +2,8 @@
 # Pilot generation (answers, sufficiency over all subsets, contradiction, support, answer
 # log-probs) for the three generators, one after another; every call cached.
 # Variables (qsub -v): RUN (results/pilot/<RUN>), MODELS (default all three),
-# QUESTIONS (space-separated question ids; empty = all scenarios).
-#   qsub -v RUN=dryrun,QUESTIONS="npoo_ki:1.4 npoo_ki:3.78 npoo_ki:5.153" scripts/supek/pilot_generate.pbs
+# QUESTIONS (question ids joined with "+"; empty = all scenarios), SCENARIOS (file).
+#   qsub -v RUN=dryrun,QUESTIONS=npoo_ki:1.4+npoo_ki:3.78 scripts/supek/pilot_generate.pbs
 #PBS -N pilot_gen
 #PBS -q gpu
 #PBS -l select=1:ncpus=8:ngpus=1:mem=64GB
@@ -19,7 +19,8 @@ SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
 RUN=${RUN:?set RUN}
 MODELS=${MODELS:-"qwen gemma eurollm"}
 QARGS=""
-[ -n "$QUESTIONS" ] && QARGS="--questions $QUESTIONS"
+[ -n "$QUESTIONS" ] && QARGS="--questions ${QUESTIONS//+/ }"
+[ -n "$SCENARIOS" ] && QARGS="$QARGS --scenarios $SCENARIOS"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 for M in $MODELS; do
   echo "===== $M $(date) ====="

@@ -84,26 +84,56 @@ def _double_amount(s: str) -> str:
     return out + ("," + dec if dec else "")
 
 
+_REF_BEFORE = re.compile(
+    r"(članak|članka|članku|čl\.|točk\w*|stav\w*|prilog\w*|obraz\w*|str\.|stranic\w*|"
+    r"poglavlj\w*|kriterij\w*|NN|br\.|broj|pozicij\w*|AOP|faz\w*|razin\w*|"
+    r"kategorij\w*|tablic\w*|pokazatelj\w*)\s*$", re.IGNORECASE)
+_PRIORITY = {"date": 0, "amount": 1, "percent": 2, "integer": 3}
+
+
+def _is_reference(text: str, start: int, end: int, rule: str) -> bool:
+    """Enumeration markers ("5.:" at a line start), section/article/form numbers and codes
+    are not facts to edit."""
+    if rule in ("date", "amount"):
+        return False
+    before = text[max(0, start - 25):start]
+    if _REF_BEFORE.search(before):
+        return True
+    line_start = start == 0 or text[start - 1] == "\n" or text[max(0, start - 2):start] in ("· ", "- ")
+    if line_start and re.match(r"[.:)]", text[end:end + 1] or " "):
+        return True
+    # part of a dotted code such as "4.3.1." or "R4-I1-M14"
+    return bool(re.match(r"\.\d", text[end:end + 2]) or re.search(r"[A-Za-z-]$", before))
+
+
 def numeric_edit(text: str, prefer: str = "") -> dict | None:
-    """Change ONE number, date, percentage or amount in `text`. Numbers that also occur in
-    `prefer` (the official answer and key facts) are changed first, so the edit touches what the
-    answer depends on. Returns {"text", "from", "to", "rule", "start"} or None."""
+    """Change ONE number, date, percentage or amount in `text` (synthetic S2/S4 passage).
+    Enumeration markers and references (article, point, annex, form numbers, codes) are skipped.
+    Order: values that also occur in `prefer` (official answer + key facts; at least two digits
+    or a date/amount/percentage), then dates, amounts, percentages, integers; then position.
+    Returns {"text", "from", "to", "rule", "start", "in_answer"} or None."""
     found = []
     for name, rx, fn in _NUM_PATTERNS:
         for m in rx.finditer(text):
             if any(s <= m.start() < e or m.start() <= s < m.end() for s, e, *_ in found):
                 continue
+            if _is_reference(text, m.start(), m.end(), name):
+                continue
             found.append((m.start(), m.end(), name, m, fn))
     if not found:
         return None
-    found.sort(key=lambda x: x[0])
-    pref = [f for f in found if f[3].group(0).strip(" .") in prefer]
-    s, e, name, m, fn = (pref or found)[0]
+
+    def in_pref(f):
+        v = f[3].group(0).strip(" .")
+        return (f[2] != "integer" or len(re.sub(r"\D", "", v)) >= 2) and v in prefer
+
+    found.sort(key=lambda f: (not in_pref(f), _PRIORITY[f[2]], f[0]))
+    s, e, name, m, fn = found[0]
     new = fn(m)
     if new == m.group(0):
         return None
     return {"text": text[:s] + new + text[e:], "from": m.group(0), "to": new, "rule": name,
-            "start": s, "in_answer": bool(pref)}
+            "start": s, "in_answer": in_pref(found[0])}
 
 
 # ---------------------------------------------------------------- helpers

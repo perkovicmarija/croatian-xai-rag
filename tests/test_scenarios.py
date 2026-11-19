@@ -71,3 +71,11 @@ def test_build_scenarios():
     assert all(p["synthetic"] == p["passage_id"].endswith("~syn")
                for r in recs.values() for p in r["passages"])
     assert recs["S0"]["gold_source"] == "draft"
+
+
+def test_numeric_edit_skips_references():
+    assert numeric_edit("5.: Prijavitelj ne smije imati dugova.") is None
+    assert numeric_edit("sukladno članku 12 i točki 3 Priloga 6") is None
+    assert numeric_edit("DOH (pozicija 4.3.1.)") is None
+    e = numeric_edit("Točka 2. Rok je 30 dana, a potpora 40%.")
+    assert e["rule"] == "percent"
