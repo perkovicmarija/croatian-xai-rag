@@ -1129,7 +1129,7 @@
   "npoo_tranzicija_2024:3.59": "npoo_tranzicija_2024:tg_1082f27HJ",
   "npoo_tranzicija_2024:3.60": "npoo_tranzicija_2024:tg_1087bO0qT",
   "npoo_tranzicija_2024:3.61": "npoo_tranzicija_2024:tg_108nvylcv",
-  "npoo_tranzicija_2024:3.62": "npoo_tranzicija_2024:tg_1086Q7fSe",
+  "npoo_tranzicija_2024:3.62": "npoo_tranzicija_2022:tg_13ekVkWn",
   "npoo_tranzicija_2024:3.63": "npoo_tranzicija_2024:tg_108EkuaKh",
   "npoo_tranzicija_2024:3.64": "npoo_tranzicija_2024:tg_108lM1V2C",
   "npoo_tranzicija_2024:3.65": "npoo_tranzicija_2024:tg_1083QHxMk",
@@ -1232,7 +1232,7 @@
   "npoo_tranzicija_2024:5.41": "npoo_tranzicija_2024:tg_1089ruV2Q",
   "npoo_tranzicija_2024:5.42": "npoo_tranzicija_2024:tg_1087V5zZg",
   "npoo_tranzicija_2024:5.43": "npoo_tranzicija_2024:tg_108ThTrXi",
-  "npoo_tranzicija_2024:5.44": "npoo_tranzicija_2024:tg_108ZkFF7m",
+  "npoo_tranzicija_2024:5.44": "npoo_tranzicija_2022:tg_13zImOtU",
   "npoo_tranzicija_2024:5.45": "npoo_tranzicija_2024:tg_108hNaO3d",
   "npoo_tranzicija_2024:5.46": "npoo_tranzicija_2024:tg_108cB8KrZ",
   "npoo_tranzicija_2024:5.47": "npoo_tranzicija_2024:tg_108evfDMY",
@@ -1312,7 +1312,7 @@
   "npoo_tranzicija_2024:5.121": "npoo_tranzicija_2024:tg_108wyMUVZ",
   "npoo_tranzicija_2024:5.122": "npoo_tranzicija_2024:tg_108rZBpf4",
   "npoo_tranzicija_2024:5.123": "npoo_tranzicija_2024:tg_108DgRrcq",
-  "npoo_tranzicija_2024:5.124": "npoo_tranzicija_2024:tg_108Qs3MJC",
+  "npoo_tranzicija_2024:5.124": "npoo_tranzicija_2022:tg_13xXiCC3",
   "npoo_tranzicija_2024:5.125": "npoo_tranzicija_2024:tg_108DtKRys",
   "npoo_tranzicija_2024:5.126": "npoo_tranzicija_2024:tg_108nzm1o3",
   "npoo_tranzicija_2024:5.127": "npoo_tranzicija_2024:tg_108lDDq2E",
@@ -1336,8 +1336,8 @@
   "npoo_tranzicija_2024:5.145": "npoo_tranzicija_2024:tg_1089Epy9p",
   "npoo_tranzicija_2024:5.146": "npoo_tranzicija_2024:tg_108630NJa",
   "npoo_tranzicija_2024:5.147": "npoo_tranzicija_2024:tg_108lw7EMb",
-  "npoo_tranzicija_2024:5.148": "npoo_tranzicija_2024:tg_108IMMSpv",
-  "npoo_tranzicija_2024:5.149": "npoo_tranzicija_2024:tg_1086YLOPi",
+  "npoo_tranzicija_2024:5.148": "npoo_tranzicija_2022:tg_1331kmcj",
+  "npoo_tranzicija_2024:5.149": "npoo_tranzicija_2022:tg_13fJ0iY6",
   "npoo_tranzicija_2024:5.150": "npoo_tranzicija_2024:tg_108RitceM",
   "npoo_tranzicija_2024:5.151": "npoo_tranzicija_2024:tg_108Chf8FG",
   "npoo_tranzicija_2024:5.152": "npoo_tranzicija_2024:tg_108PjhJqV",
@@ -2154,7 +2154,7 @@
   "npoo_tranzicija_2022:5.54": "train",
   "npoo_tranzicija_2022:5.55": "train",
   "npoo_tranzicija_2022:5.56": "validation",
-  "npoo_tranzicija_2022:5.57": "validation",
+  "npoo_tranzicija_2022:5.57": "test",
   "npoo_tranzicija_2022:5.58": "test",
   "npoo_tranzicija_2022:5.59": "validation",
   "npoo_tranzicija_2022:5.60": "train",
@@ -2282,11 +2282,11 @@
   "npoo_tranzicija_2022:5.182": "train",
   "npoo_tranzicija_2022:5.183": "train",
   "npoo_tranzicija_2022:5.184": "validation",
-  "npoo_tranzicija_2022:5.185": "train",
-  "npoo_tranzicija_2022:5.186": "validation",
+  "npoo_tranzicija_2022:5.185": "test",
+  "npoo_tranzicija_2022:5.186": "test",
   "npoo_tranzicija_2022:5.187": "train",
   "npoo_tranzicija_2022:5.188": "train",
-  "npoo_tranzicija_2022:5.189": "validation",
+  "npoo_tranzicija_2022:5.189": "test",
   "npoo_tranzicija_2022:5.190": "train",
   "npoo_tranzicija_2022:5.191": "train",
   "npoo_tranzicija_2022:5.192": "train",
@@ -2582,7 +2582,7 @@
   "npoo_tranzicija_2024:5.41": "train",
   "npoo_tranzicija_2024:5.42": "test",
   "npoo_tranzicija_2024:5.43": "test",
-  "npoo_tranzicija_2024:5.44": "train",
+  "npoo_tranzicija_2024:5.44": "test",
   "npoo_tranzicija_2024:5.45": "train",
   "npoo_tranzicija_2024:5.46": "train",
   "npoo_tranzicija_2024:5.47": "train",
@@ -2662,7 +2662,7 @@
   "npoo_tranzicija_2024:5.121": "train",
   "npoo_tranzicija_2024:5.122": "validation",
   "npoo_tranzicija_2024:5.123": "train",
-  "npoo_tranzicija_2024:5.124": "validation",
+  "npoo_tranzicija_2024:5.124": "test",
   "npoo_tranzicija_2024:5.125": "train",
   "npoo_tranzicija_2024:5.126": "validation",
   "npoo_tranzicija_2024:5.127": "validation",
@@ -2687,7 +2687,7 @@
   "npoo_tranzicija_2024:5.146": "train",
   "npoo_tranzicija_2024:5.147": "validation",
   "npoo_tranzicija_2024:5.148": "test",
-  "npoo_tranzicija_2024:5.149": "train",
+  "npoo_tranzicija_2024:5.149": "test",
   "npoo_tranzicija_2024:5.150": "test",
   "npoo_tranzicija_2024:5.151": "train",
   "npoo_tranzicija_2024:5.152": "validation",
@@ -2734,11 +2734,118 @@
   "npoo_ki:test": 63,
   "npoo_ki:train": 193,
   "npoo_ki:validation": 64,
-  "npoo_tranzicija_2022:test": 124,
-  "npoo_tranzicija_2022:train": 372,
-  "npoo_tranzicija_2022:validation": 126,
-  "npoo_tranzicija_2024:test": 78,
-  "npoo_tranzicija_2024:train": 245,
-  "npoo_tranzicija_2024:validation": 83
- }
+  "npoo_tranzicija_2022:test": 128,
+  "npoo_tranzicija_2022:train": 371,
+  "npoo_tranzicija_2022:validation": 123,
+  "npoo_tranzicija_2024:test": 81,
+  "npoo_tranzicija_2024:train": 243,
+  "npoo_tranzicija_2024:validation": 82
+ },
+ "manual_changes": [
+  {
+   "id": "2026-11-19-semantic-pairs-to-test",
+   "date": "2026-11-19",
+   "by": "Marija Perković",
+   "reason": "near-duplicate questions across Tranzicija 2022/2024 (BGE-M3 cosine >= 0.85) in different splits; both moved to test and merged into one topic",
+   "pairs": [
+    {
+     "q2022": "npoo_tranzicija_2022:5.68",
+     "q2024": "npoo_tranzicija_2024:5.44",
+     "cosine": 0.8968
+    },
+    {
+     "q2022": "npoo_tranzicija_2022:5.185",
+     "q2024": "npoo_tranzicija_2024:5.124",
+     "cosine": 0.8898
+    },
+    {
+     "q2022": "npoo_tranzicija_2022:5.186",
+     "q2024": "npoo_tranzicija_2024:3.62",
+     "cosine": 0.8869
+    },
+    {
+     "q2022": "npoo_tranzicija_2022:5.57",
+     "q2024": "npoo_tranzicija_2024:5.148",
+     "cosine": 0.8818
+    },
+    {
+     "q2022": "npoo_tranzicija_2022:5.189",
+     "q2024": "npoo_tranzicija_2024:5.149",
+     "cosine": 0.8622
+    }
+   ],
+   "moves": [
+    {
+     "question_id": "npoo_tranzicija_2022:5.68",
+     "from": "test",
+     "to": "test",
+     "group_from": "npoo_tranzicija_2022:tg_13zImOtU",
+     "group_to": "npoo_tranzicija_2022:tg_13zImOtU"
+    },
+    {
+     "question_id": "npoo_tranzicija_2024:5.44",
+     "from": "train",
+     "to": "test",
+     "group_from": "npoo_tranzicija_2024:tg_108ZkFF7m",
+     "group_to": "npoo_tranzicija_2022:tg_13zImOtU"
+    },
+    {
+     "question_id": "npoo_tranzicija_2022:5.185",
+     "from": "train",
+     "to": "test",
+     "group_from": "npoo_tranzicija_2022:tg_13xXiCC3",
+     "group_to": "npoo_tranzicija_2022:tg_13xXiCC3"
+    },
+    {
+     "question_id": "npoo_tranzicija_2024:5.124",
+     "from": "validation",
+     "to": "test",
+     "group_from": "npoo_tranzicija_2024:tg_108Qs3MJC",
+     "group_to": "npoo_tranzicija_2022:tg_13xXiCC3"
+    },
+    {
+     "question_id": "npoo_tranzicija_2022:5.186",
+     "from": "validation",
+     "to": "test",
+     "group_from": "npoo_tranzicija_2022:tg_13ekVkWn",
+     "group_to": "npoo_tranzicija_2022:tg_13ekVkWn"
+    },
+    {
+     "question_id": "npoo_tranzicija_2024:3.62",
+     "from": "test",
+     "to": "test",
+     "group_from": "npoo_tranzicija_2024:tg_1086Q7fSe",
+     "group_to": "npoo_tranzicija_2022:tg_13ekVkWn"
+    },
+    {
+     "question_id": "npoo_tranzicija_2022:5.57",
+     "from": "validation",
+     "to": "test",
+     "group_from": "npoo_tranzicija_2022:tg_1331kmcj",
+     "group_to": "npoo_tranzicija_2022:tg_1331kmcj"
+    },
+    {
+     "question_id": "npoo_tranzicija_2024:5.148",
+     "from": "test",
+     "to": "test",
+     "group_from": "npoo_tranzicija_2024:tg_108IMMSpv",
+     "group_to": "npoo_tranzicija_2022:tg_1331kmcj"
+    },
+    {
+     "question_id": "npoo_tranzicija_2022:5.189",
+     "from": "validation",
+     "to": "test",
+     "group_from": "npoo_tranzicija_2022:tg_13fJ0iY6",
+     "group_to": "npoo_tranzicija_2022:tg_13fJ0iY6"
+    },
+    {
+     "question_id": "npoo_tranzicija_2024:5.149",
+     "from": "train",
+     "to": "test",
+     "group_from": "npoo_tranzicija_2024:tg_1086YLOPi",
+     "group_to": "npoo_tranzicija_2022:tg_13fJ0iY6"
+    }
+   ]
+  }
+ ]
 }
