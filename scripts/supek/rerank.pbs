@@ -1,0 +1,14 @@
+#!/bin/bash
+# bge-reranker-v2-m3 scores for the pilot questions' RRF top-20 (CPU; needs the lemmas).
+#PBS -N rerank
+#PBS -q cpu
+#PBS -l select=1:ncpus=16:mem=32GB
+#PBS -l walltime=02:00:00
+#PBS -j oe
+cd "$PBS_O_WORKDIR"
+export WORK=/lustre/scratch/mperkovi2
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+apptainer exec -B /lustre --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" --env OMP_NUM_THREADS=16 \
+  --env HF_HOME=$WORK/hf_cache --env HF_HUB_OFFLINE=1 \
+  "$SIF" python3 -m croer.retrieval.rerank --pilot

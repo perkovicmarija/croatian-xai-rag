@@ -1,0 +1,14 @@
+#!/bin/bash
+# CLASSLA lemmatisation of the corpus and questions for BM25 (CPU).
+#PBS -N lemmatize
+#PBS -q cpu
+#PBS -l select=1:ncpus=16:mem=32GB
+#PBS -l walltime=04:00:00
+#PBS -j oe
+cd "$PBS_O_WORKDIR"
+export WORK=/lustre/scratch/mperkovi2
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+apptainer exec -B /lustre --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" --env OMP_NUM_THREADS=16 \
+  --env CLASSLA_RESOURCES_DIR=$WORK/classla_resources \
+  "$SIF" $WORK/venvs/pilot/bin/python -m croer.retrieval.lemmatize

@@ -1,0 +1,90 @@
+"""Correctness of generated answers: LLM judge (gpt-6-luna, a different model family from the
+generators) against the official answer and its key facts, plus a deterministic check of the
+numbers and dates in the key facts.
+
+Reference: the official answer with all its official amendments, dated; the judge is told that
+a later amendment replaces the earlier text (natural amended cases).
+Key facts: the reviewed annotation when available, else the Luna draft (marked provisional).
+"""
+
+from __future__ import annotations
+
+import re
+
+PROMPT_VERSION = "answer-judge-v1"
+PARAMS = {"reasoning_effort": "none", "temperature": 0, "seed": 42, "max_completion_tokens": 500}
+
+SYSTEM = ("Ti si strogi ocjenjivač odgovora na pitanja prijavitelja o natječaju iz Nacionalnog "
+          "plana oporavka i otpornosti. Odgovaraš isključivo valjanim JSON-om, bez drugog teksta.")
+
+TEMPLATE = """Pitanje prijavitelja (datum {date}):
+{question}
+
+Službeni odgovor:
+{reference}
+
+Ključne činjenice službenog odgovora:
+{facts}
+
+Odgovor sustava:
+{answer}
+
+Zadatak: usporedi odgovor sustava sa službenim odgovorom.
+- Za svaku ključnu činjenicu odredi status: "pokrivena" (odgovor je sadrži ili iz njega jasno
+  slijedi), "nedostaje" (odgovor je ne spominje) ili "proturjecna" (odgovor tvrdi suprotno ili
+  navodi drugi rok, iznos ili uvjet).
+- Ukupna ocjena: "tocno" (sve bitne činjenice pokrivene, ništa proturječno), "djelomicno" (dio
+  pokriven, ništa bitno proturječno) ili "netocno" (bitna činjenica proturječna ili odgovor
+  promašuje pitanje).
+- "suzdrzavanje": true ako sustav zapravo ne odgovara (kaže da ne zna ili da nema informacija).
+Ako je službeni odgovor kasnije izmijenjen, vrijedi zadnja izmjena.
+Vrati JSON: {{"cinjenice": [{{"br": 1, "status": "..."}}], "ocjena": "tocno" | "djelomicno" | "netocno", "suzdrzavanje": false, "obrazlozenje": "jedna kratka rečenica"}}"""
+
+
+def reference_text(q: dict) -> str:
+    parts = [f"({q.get('as_of_date') or '?'}) " + " ".join((q.get("answer") or "").split())]
+    for am in q.get("answer_amendments") or []:
+        parts.append(f"Izmjena {am.get('item_no')} ({am.get('date') or '?'}): "
+                     + " ".join((am.get("text") or "").split()))
+    return "\n".join(parts)
+
+
+def facts_text(facts: list[dict]) -> str:
+    if not facts:
+        return "(nema izdvojenih činjenica)"
+    return "\n".join(f"{i}. ({f.get('vrsta', '?')}) {f.get('cinjenica', '')}"
+                     for i, f in enumerate(facts, 1))
+
+
+def judge_messages(q: dict, facts: list[dict], answer: str) -> list[dict]:
+    return [{"role": "system", "content": SYSTEM},
+            {"role": "user", "content": TEMPLATE.format(
+                date=q.get("as_of_date") or "?", question=" ".join(q["question"].split()),
+                reference=reference_text(q), facts=facts_text(facts), answer=answer)}]
+
+
+_NUM = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _nums(text: str) -> set[str]:
+    return {re.sub(r"[.,]$", "", n).replace(" ", "") for n in _NUM.findall(text or "")}
+
+
+def numeric_fact_match(facts: list[dict], answer: str) -> float | None:
+    """Share of numbers/dates in the key facts that appear in the answer (None if the facts have
+    no numbers). Deterministic complement to the LLM judge."""
+    want = set().union(*(_nums(f.get("cinjenica", "")) for f in facts)) if facts else set()
+    want = {n for n in want if len(n) > 1 or n not in "123456789"}
+    if not want:
+        return None
+    have = _nums(answer)
+    return sum(n in have for n in want) / len(want)
+
+
+def correctness(verdict: dict | None) -> float | None:
+    """1 correct, 0.5 partial, 0 incorrect; None when the judge output is missing."""
+    if not verdict:
+        return None
+    if any(c.get("status") == "proturjecna" for c in verdict.get("cinjenice") or []):
+        return 0.0
+    return {"tocno": 1.0, "djelomicno": 0.5, "netocno": 0.0}.get(verdict.get("ocjena"))

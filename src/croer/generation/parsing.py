@@ -37,3 +37,37 @@ def extract_citations(text: str) -> list[str]:
             if tag not in seen:
                 seen.append(tag)
     return seen
+
+
+_ABSTAIN_RE = re.compile(
+    r"\b(ne mogu (odgovoriti|dati)|nema(ju)? dovoljno|nedovoljno informacija|ne sadrž[ei]|"
+    r"nije moguće (odgovoriti|utvrditi)|suzdržavam)", re.IGNORECASE)
+
+
+def parse_answer(text: str) -> dict:
+    """Parse the generator's JSON {odgovor, citirani_id, suzdrzavanje}. Falls back to the raw
+    text, citations in [D1] form and an abstention phrase match when the JSON is broken."""
+    import json
+
+    t = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.MULTILINE).strip()
+    obj = None
+    for cand in (t, (re.search(r"\{.*\}", t, re.DOTALL) or [None])[0]):
+        if not cand:
+            continue
+        try:
+            obj = json.loads(cand)
+            break
+        except json.JSONDecodeError:
+            continue
+    if isinstance(obj, dict) and "odgovor" in obj:
+        cited = obj.get("citirani_id") or []
+        if isinstance(cited, str):
+            cited = [cited]
+        cited = [str(c).strip("[] ") for c in cited]
+        abst = obj.get("suzdrzavanje")
+        if isinstance(abst, str):
+            abst = abst.strip().lower() in ("true", "da", "1")
+        return {"answer": clean_answer(str(obj["odgovor"])), "cited": cited,
+                "abstain": bool(abst), "parse_ok": True}
+    return {"answer": clean_answer(t), "cited": extract_citations(t),
+            "abstain": bool(_ABSTAIN_RE.search(t)), "parse_ok": False}

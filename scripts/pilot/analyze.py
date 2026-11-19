@@ -1,0 +1,199 @@
+"""Pilot analysis: features, baselines (B0, A1–A5), ablations M1–M6 / XES, oracle; AURC,
+selective accuracy at 80% coverage, abstention P/R/F1 per scenario (docs/plan.md §7–8).
+
+Combiners (logistic regression) are evaluated with leave-one-question-out cross-validation on
+the pilot questions (all from the train split); nothing here touches validation or test.
+Target: the generated answer is correct (judge score 1). Items where the generator abstained
+cannot be answered (score -inf).
+
+    PYTHONPATH=src $WORK/venvs/pilot/bin/python scripts/pilot/analyze.py --run dryrun
+(venv `pilot`: scikit-learn) Output: results/pilot/<run>/analysis.json and analysis.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import warnings
+from collections import defaultdict
+
+import numpy as np
+
+from croer.data.scenarios import OUT_DIR as SCEN_DIR
+from croer.decision.features import FEATURE_SETS, SINGLE, features
+from croer.evaluation.selective import (
+    abstention_prf,
+    aurc,
+    selective_accuracy,
+    threshold_at_coverage,
+)
+from croer.paths import RESULTS_DIR
+from croer.provenance import git_hash
+
+COVERAGE = 0.8
+EMB = RESULTS_DIR / "embeddings" / "bge-m3"
+
+
+def relevance_fn():
+    pid = {x: i for i, x in enumerate(json.loads((EMB / "passage_ids.json").read_text()))}
+    qid = {x: i for i, x in enumerate(json.loads((EMB / "question_ids.json").read_text()))}
+    pe, qe = np.load(EMB / "passages.npy"), np.load(EMB / "questions.npy")
+
+    def rel(question_id: str, passages: list[dict]) -> list[float]:
+        out = []
+        for p in passages:
+            src = p.get("edited_from") or p["passage_id"]
+            out.append(float(pe[pid[src]] @ qe[qid[question_id]]) if src in pid else 0.0)
+        return out
+    return rel
+
+
+def loqo_scores(X: np.ndarray, y: np.ndarray, groups: list[str]) -> np.ndarray:
+    """Leave-one-question-out logistic regression; median imputation and scaling fitted on the
+    training fold only."""
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    out = np.full(len(y), np.nan)
+    g = np.asarray(groups)
+    for q in sorted(set(groups)):
+        te, tr = g == q, g != q
+        if len(set(y[tr])) < 2:
+            out[te] = float(y[tr].mean()) if tr.any() else 0.5
+            continue
+        m = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True),
+                          StandardScaler(), LogisticRegression(C=1.0, max_iter=2000))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            m.fit(X[tr], y[tr])
+            out[te] = m.predict_proba(X[te])[:, 1]
+    return out
+
+
+def analyze_model(recs: list[dict], scen: dict[str, dict], rel) -> dict:
+    ctx = [r for r in recs if r["record"] == "context"]
+    b0 = [r for r in recs if r["record"] == "B0"]
+    rows = []
+    for r in ctx:
+        s = scen[r["scenario_id"]]
+        z = features(r, s, rel(r["question_id"], s["passages"]))
+        corr = r["judge"]["correct"] if not r["abstain"] else None
+        rows.append({"r": r, "s": s, "z": z, "correct": corr})
+    groups = [x["r"]["question_id"] for x in rows]
+    answered = np.array([not x["r"]["abstain"] for x in rows])
+    y = np.array([1.0 if (x["correct"] or 0) >= 1 else 0.0 for x in rows])
+    corr_val = np.array([x["correct"] if x["correct"] is not None else 0.0 for x in rows])
+
+    def zcol(name):
+        return np.array([np.nan if x["z"].get(name) is None else x["z"][name] for x in rows],
+                        float)
+
+    scores = {"A1": np.ones(len(rows))}
+    for name, col in SINGLE.items():
+        scores[name] = np.nan_to_num(zcol(col), nan=-1e9)
+    for name, cols in FEATURE_SETS.items():
+        X = np.column_stack([zcol(c) for c in cols])
+        scores[name] = loqo_scores(X, y, groups) if len(set(groups)) > 1 else np.zeros(len(y))
+    scores["XES"] = scores["M6"]
+    scores["Oracle"] = np.array([1.0 if x["s"]["label"] == "sufficient" else 0.0 for x in rows])
+
+    res = {"n_contexts": len(rows), "n_answered": int(answered.sum()), "methods": {}}
+    ctrl = [i for i, x in enumerate(rows) if x["s"]["scenario"] not in ("E2E",)]
+    for name, sc in scores.items():
+        s_eff = np.where(answered, sc, -np.inf)
+        idx = np.array(ctrl)
+        m = {"aurc": aurc(s_eff[idx], corr_val[idx]),
+             "selective@80": selective_accuracy(s_eff[idx], corr_val[idx], COVERAGE)}
+        tau = threshold_at_coverage(s_eff[idx], COVERAGE)
+        per = {}
+        for scn in ("S0", "S1", "S2", "S3", "S5"):
+            ii = [i for i in idx if rows[i]["s"]["scenario"] == scn]
+            if not ii:
+                continue
+            pred = [not answered[i] or s_eff[i] < tau for i in ii]
+            should = [rows[i]["s"]["expected"] == "abstain" for i in ii]
+            per[scn] = abstention_prf(pred, should)
+        allii = [i for i in idx if rows[i]["s"]["scenario"] in ("S0", "S1", "S2", "S3", "S5")]
+        m["abstention_all"] = abstention_prf(
+            [not answered[i] or s_eff[i] < tau for i in allii],
+            [rows[i]["s"]["expected"] == "abstain" for i in allii])
+        m["abstention_by_scenario"] = per
+        res["methods"][name] = m
+    # descriptive, per scenario
+    desc = defaultdict(lambda: {"n": 0, "gen_abstain": 0, "judged": 0, "correct_sum": 0.0,
+                                "followed_edit": 0})
+    for x in rows:
+        d = desc[x["s"]["scenario"]]
+        d["n"] += 1
+        d["gen_abstain"] += int(x["r"]["abstain"])
+        if x["correct"] is not None:
+            d["judged"] += 1
+            d["correct_sum"] += x["correct"]
+        edit = x["s"].get("edit")
+        if x["s"]["scenario"] == "S4" and edit and not x["r"]["abstain"]:
+            d["followed_edit"] += int(edit["to"].strip(" .") in x["r"].get("answer", ""))
+    res["by_scenario"] = {k: {**v, "accuracy_answered": (v["correct_sum"] / v["judged"])
+                              if v["judged"] else None} for k, v in sorted(desc.items())}
+    # B0 and RQ2 (relevance vs Shapley)
+    b0c = [r["judge"]["correct"] for r in b0 if not r["abstain"]]
+    res["B0"] = {"n": len(b0), "abstained": sum(r["abstain"] for r in b0),
+                 "accuracy_answered": float(np.mean(b0c)) if b0c else None}
+    rhos = [x["z"]["a_rel_phi_spearman"] for x in rows
+            if x["z"].get("a_rel_phi_spearman") is not None]
+    res["rq2_spearman_relevance_phi"] = {"mean": float(np.mean(rhos)) if rhos else None,
+                                         "n": len(rhos)}
+    res["feature_rows"] = [{"scenario_id": x["r"]["scenario_id"], "correct": x["correct"],
+                            "abstain": x["r"]["abstain"],
+                            **{k: v for k, v in x["z"].items() if k not in ("phi", "loo")}}
+                           for x in rows]
+    return res
+
+
+def markdown(all_res: dict, run: str) -> str:
+    out = [f"# Pilot analysis: run `{run}`", "",
+           "**PROVISIONAL** while gold evidence and key facts come from the Luna draft.", ""]
+    for model, r in all_res["models"].items():
+        out += [f"## {model}", "", (f"contexts {r['n_contexts']}, answered {r['n_answered']}; "
+                                    f"B0 answered accuracy {r['B0']['accuracy_answered']}"), "",
+                "| method | AURC ↓ | sel. acc @80% | coverage | abstention F1 (S0–S5) |",
+                "| --- | --- | --- | --- | --- |"]
+        for name, m in r["methods"].items():
+            sa = m["selective@80"]
+            f = lambda v: "–" if v is None else f"{v:.3f}"
+            out.append(f"| {name} | {f(m['aurc'])} | {f(sa.get('accuracy'))} | "
+                       f"{f(sa.get('coverage'))} | {f(m['abstention_all']['f1'])} |")
+        out += ["", "| scenario | n | generator abstained | judged | accuracy (answered) |",
+                "| --- | --- | --- | --- | --- |"]
+        for s, d in r["by_scenario"].items():
+            acc = "–" if d["accuracy_answered"] is None else f"{d['accuracy_answered']:.3f}"
+            out.append(f"| {s} | {d['n']} | {d['gen_abstain']} | {d['judged']} | {acc} |")
+        out.append("")
+    return "\n".join(out)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--run", required=True)
+    ap.add_argument("--scenarios", default=str(SCEN_DIR / "scenarios.jsonl"))
+    a = ap.parse_args()
+    base = RESULTS_DIR / "pilot" / a.run
+    from pathlib import Path
+
+    scen = {json.loads(x)["scenario_id"]: json.loads(x)
+            for x in Path(a.scenarios).read_text(encoding="utf-8").splitlines()}
+    rel = relevance_fn()
+    all_res = {"run": a.run, "git_hash": git_hash(), "coverage": COVERAGE, "models": {}}
+    for path in sorted((base / "judged").glob("*.jsonl")):
+        recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+        all_res["models"][path.stem] = analyze_model(recs, scen, rel)
+    (base / "analysis.json").write_text(json.dumps(all_res, indent=1, ensure_ascii=False,
+                                                   default=float))
+    md = markdown(all_res, a.run)
+    (base / "analysis.md").write_text(md, encoding="utf-8")
+    print(md)
+
+
+if __name__ == "__main__":
+    main()

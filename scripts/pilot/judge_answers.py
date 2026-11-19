@@ -1,0 +1,80 @@
+"""Judge the generated pilot answers with gpt-6-luna (login node, container Python; network).
+Abstained answers (by the generator's own flag) are not judged for correctness.
+
+    apptainer exec -B /lustre --env PYTHONPATH=$PWD/src $SIF python3 scripts/pilot/judge_answers.py --run dryrun
+Output: results/pilot/<run>/judged/<model>.jsonl (records + "judge" field).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+from croer.azure import AzureChat, message_text
+from croer.azure.core import RetryPolicy
+from croer.evaluation import judge as J
+from croer.paths import ANNOTATIONS_DIR, EVAL_PATH, RESULTS_DIR
+
+WORKERS = 2
+
+
+def parse_json(text: str):
+    import re
+    t = re.sub(r"^```(json)?|```$", "", text.strip(), flags=re.MULTILINE).strip()
+    for cand in (t, (re.search(r"\{.*\}", t, re.DOTALL) or [None])[0]):
+        if cand:
+            try:
+                return json.loads(cand)
+            except json.JSONDecodeError:
+                pass
+    return None
+
+
+def key_facts() -> tuple[dict[str, list[dict]], str]:
+    rev = ANNOTATIONS_DIR / "pilot_evidence.jsonl"
+    path, src = (rev, "reviewed") if rev.exists() else (
+        ANNOTATIONS_DIR / "pilot_evidence_draft.jsonl", "draft")
+    return {json.loads(x)["question_id"]: json.loads(x)["key_facts"]
+            for x in path.read_text(encoding="utf-8").splitlines()}, src
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--run", required=True)
+    a = ap.parse_args()
+    base = RESULTS_DIR / "pilot" / a.run
+    qs = {json.loads(x)["question_id"]: json.loads(x)
+          for x in EVAL_PATH.read_text(encoding="utf-8").splitlines()}
+    facts, fact_src = key_facts()
+    chat = AzureChat()
+    chat.policy = RetryPolicy(max_attempts=10, base_delay=5.0, max_delay=120.0)
+    (base / "judged").mkdir(exist_ok=True)
+    for path in sorted(base.glob("*.jsonl")):
+        recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+        todo = [r for r in recs if not r["abstain"] and r.get("answer")]
+
+        def ask(r):
+            q = qs[r["question_id"]]
+            rec = chat.complete(J.judge_messages(q, facts.get(r["question_id"], []),
+                                                 r["answer"]), **J.PARAMS)
+            return parse_json(message_text(rec)), rec["key"]
+
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            res = dict(zip([r["scenario_id"] for r in todo], pool.map(ask, todo)))
+        for r in recs:
+            f = facts.get(r["question_id"], [])
+            v, key = res.get(r["scenario_id"], (None, None))
+            r["judge"] = {"verdict": v, "cache_key": key, "correct": J.correctness(v),
+                          "numeric_fact_match": J.numeric_fact_match(f, r.get("answer", "")),
+                          "key_facts_source": fact_src, "model": chat.dep_cfg["model"],
+                          "model_version": chat.dep_cfg["model_version"],
+                          "prompt_version": J.PROMPT_VERSION, "params": J.PARAMS,
+                          "judged": r["scenario_id"] in res}
+        (base / "judged" / path.name).write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")
+        print(path.name, len(todo), "judged", chat.stats)
+
+
+if __name__ == "__main__":
+    main()

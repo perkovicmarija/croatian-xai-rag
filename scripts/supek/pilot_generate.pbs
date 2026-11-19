@@ -1,0 +1,30 @@
+#!/bin/bash
+# Pilot generation (answers, sufficiency over all subsets, contradiction, support, answer
+# log-probs) for the three generators, one after another; every call cached.
+# Variables (qsub -v): RUN (results/pilot/<RUN>), MODELS (default all three),
+# QUESTIONS (space-separated question ids; empty = all scenarios).
+#   qsub -v RUN=dryrun,QUESTIONS="npoo_ki:1.4 npoo_ki:3.78 npoo_ki:5.153" scripts/supek/pilot_generate.pbs
+#PBS -N pilot_gen
+#PBS -q gpu
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64GB
+#PBS -l walltime=02:00:00
+#PBS -j oe
+cd "$PBS_O_WORKDIR"
+export WORK=/lustre/scratch/mperkovi2
+export HF_HOME=$WORK/hf_cache
+export HF_HUB_OFFLINE=1
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+[ -f "$SHIMS/torchcodec/__init__.py" ] || { echo "missing $SHIMS"; exit 1; }
+RUN=${RUN:?set RUN}
+MODELS=${MODELS:-"qwen gemma eurollm"}
+QARGS=""
+[ -n "$QUESTIONS" ] && QARGS="--questions $QUESTIONS"
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
+for M in $MODELS; do
+  echo "===== $M $(date) ====="
+  apptainer exec --nv -B /lustre --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" \
+    --env HF_HOME=$HF_HOME --env HF_HUB_OFFLINE=1 \
+    "$SIF" python3 -m croer.generation.runner --model "$M" --run "$RUN" $QARGS || echo "FAILED $M"
+done
+echo "done $(date)"

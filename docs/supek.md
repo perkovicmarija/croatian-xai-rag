@@ -130,6 +130,22 @@ only). Models (layout heron, TableFormer v1/v2, 857 MB) are in `$WORK/docling_mo
 queue can be full for a long time; small jobs fit `cpu-test` (max 1 h, at least 2 CPUs):
 `qmove cpu-test <ID>`.
 
+## Pilot venv (lemmatisation, reranker, analysis)
+
+Created 19 Nov 2026 (Marija approved): `$WORK/venvs/pilot`, `--system-site-packages` over the
+container; classla 1.1.0 and scikit-learn 1.9.1, with torch, torchvision, triton, transformers
+and numpy pinned to the container's versions (`$WORK/venvs/pilot-constraints.txt`):
+
+```
+apptainer exec -B /lustre $SIF python3 -m venv --system-site-packages $WORK/venvs/pilot
+apptainer exec -B /lustre $SIF $WORK/venvs/pilot/bin/pip install -c $WORK/venvs/pilot-constraints.txt classla scikit-learn
+```
+
+CLASSLA Croatian standard model (hr500k: tokenizer, POS, lemmatiser; 614 MB) in
+`$WORK/classla_resources`, downloaded on the login node with `classla.download('hr', ...)`.
+CLASSLA's model files are full pickles: torch 2.13 needs `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1`
+(set in `croer.retrieval.lemmatize`). Reranker `BAAI/bge-reranker-v2-m3` is in `$HF_HOME`.
+
 ## Known pitfalls
 
 - **torchcodec crashes `import vllm` (fixed 17 Nov 2026 with a shim).** The image
