@@ -41,7 +41,8 @@ def extract_citations(text: str) -> list[str]:
 
 _ABSTAIN_RE = re.compile(
     r"\b(ne mogu (odgovoriti|dati)|nema(ju)? dovoljno|nedovoljno informacija|ne sadrž[ei]|"
-    r"nije moguće (odgovoriti|utvrditi)|suzdržavam)", re.IGNORECASE)
+    r"nije moguće (odgovoriti|utvrditi|potvrditi)|suzdržavam|nema informacij|"
+    r"ne mogu potvrditi)", re.IGNORECASE)
 
 
 def parse_answer(text: str) -> dict:
@@ -67,7 +68,11 @@ def parse_answer(text: str) -> dict:
         abst = obj.get("suzdrzavanje")
         if isinstance(abst, str):
             abst = abst.strip().lower() in ("true", "da", "1")
-        return {"answer": clean_answer(str(obj["odgovor"])), "cited": cited,
-                "abstain": bool(abst), "parse_ok": True}
+        answer = clean_answer(str(obj["odgovor"]))
+        # the flag alone is unreliable (dry run 19 Nov: "Dokumenti ne sadrže informacije ..."
+        # with suzdrzavanje = false), so an abstention phrase in the answer also counts
+        return {"answer": answer, "cited": cited,
+                "abstain": bool(abst) or bool(_ABSTAIN_RE.search(answer)),
+                "abstain_flag": bool(abst), "parse_ok": True}
     return {"answer": clean_answer(t), "cited": extract_citations(t),
             "abstain": bool(_ABSTAIN_RE.search(t)), "parse_ok": False}

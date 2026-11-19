@@ -55,6 +55,13 @@ Last updated: **19 Nov 2026**.
   pairs (analysis only): 15 Tranzicija 2024 questions with a Tranzicija 2022 neighbour at cosine
   ≥ 0.85, 5 of them in different splits (`data/processed/analysis/cross_call_semantic_pairs.jsonl`).
   Pilot candidates: 21–40 passages per question (`data/interim/pilot_candidates.jsonl`).
+- **Pilot chain ready (19 Nov)**, dry run on 3 questions passed end to end (GPU job 1883522;
+  `thesis/notes/2026-11-19-pilot-chain-dryrun.md`): `scripts/pilot/run_pilot.sh RUN` runs
+  scenarios → generation (PBS, 3 models, cached) → Luna judge → analysis. Retrieval: RRF over
+  CLASSLA-lemmatised BM25 and BGE-M3, top-5 within `valid_doc_ids`; provisional capped
+  recall@5 0.737, reranker off (no gain; `thesis/notes/2026-11-19-pilot-retrieval.md`).
+  Scenarios for the 30 questions: S0/S1/S5 28, S2 23 (3 natural), S3 11, S4 23 (provisional).
+  New venv `$WORK/venvs/pilot` (classla, scikit-learn), CLASSLA hr model, bge-reranker-v2-m3.
 - **Literature (19 Nov)**: `paper/references.bib` (50 verified entries,
   `scripts/literature/build_references.py`), 44 open-access PDFs in `docs/literature/pdfs/`
   (not in git; list `docs/literature/pdfs.md`), notes on 14 key papers in
@@ -69,6 +76,7 @@ Last updated: **19 Nov 2026**.
 | --- | --- | --- |
 | Layout parser output acceptable? | Marija | First 5 pages and 4 of the 12-page sample checked by Marija (1 missed strike, 3 minor errors, all fixed); I compared all 12 pages (list in the manual-check note). Remaining known Docling issues: row-boundary errors in long multi-line cells, one not caught by the check (Tranzicija 2024 UzP amend3 p. 73) |
 | Confirm the 4 answers that quote corpus documents | Marija | `data/interim/answer_quotes_review.md` (tick boxes) |
+| S3 coverage (11/30 KI questions), S4 definition, reference answer for amended answers (latest amendment), draft gold capped at 3 passages | Marija / supervisor | Decided provisionally (decisions.md 19 Nov); confirm when reviewing the pilot |
 | Pilot evidence and key facts | Marija | Ticks in `data/interim/pilot_review.md` (after the draft is generated); final annotations are made from the ticks |
 | **Final LLM judge**: `gpt-6-luna` vs `gpt-oss-120b` | Marija, on data | Chosen by agreement with 150 manually rated examples, which do not exist yet |
 | Main generator model | after the pilot | By accuracy and calibration on pilot questions (decision 17 Nov) |
@@ -79,11 +87,9 @@ Last updated: **19 Nov 2026**.
 ## Next steps
 
 1. Marija ticks `data/interim/pilot_review.md` (the only step that needs her).
-2. Meanwhile (Marija, 19 Nov): prepare the whole pilot chain so it starts once the annotations are
-   confirmed: retrieval (lemmatised BM25 + BGE-M3 + RRF, top-5, valid_doc_ids; reranker optional;
-   provisional recall@5 against the draft), scenario builder S0–S5, generation for the three models
-   via PBS with sufficiency and cache, baselines and XES features, Luna judge and key-fact check,
-   dry run on 3 questions.
+2. After the review: write `data/annotations/pilot_evidence.jsonl` from the ticks (gold
+   passages + corrected key facts), rerun `scripts/pilot/retrieval_eval.py` (recheck the
+   reranker), then `scripts/pilot/run_pilot.sh pilot-v1` (about 1 h GPU for three models).
 3. Marija ticks `pilot_review.md` → final pilot annotations; confirms the 4 answer quotes.
 4. Scenario builder S0–S5 for the pilot; pilot run with all three models by **6 Dec 2026**.
 5. Judge choice: 150 manually rated examples (`gpt-6-luna` vs `gpt-oss-120b`).
@@ -92,7 +98,8 @@ Last updated: **19 Nov 2026**.
 
 ## Jobs in progress
 
-- None on PBS. Finished: 1881542 (BGE-M3 embeddings, CPU); 1881540 cancelled.
+- None on PBS. Finished 19 Nov: 1883501 (CLASSLA lemmas), 1883502 (reranker scores), 1883510
+  (dry run, failed: token ids), 1883522 (dry run, OK); 1881542 (BGE-M3 embeddings).
 - The overnight chain (`scripts/pilot/run_after_embeddings.sh`) failed at the Luna judge step
   with HTTP 429 (request-rate limit, 4 parallel workers); rerun on 19 Nov with 2 workers and a
   longer backoff (cached calls are not re-sent).
