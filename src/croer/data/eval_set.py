@@ -2,8 +2,9 @@
 
 One record per question (data/processed/eval.jsonl):
 question_id, call, call_code, code, item_no, category_no, category_name, question, answer,
-answer_amendments, as_of_date (official answer date; null when missing or withdrawn, with
-as_of_date_issue), withdrawn, withdrawn_date, topic_id (per call), external_refs, external_only,
+answer_amendments, answer_date (date of the first official answer), as_of_date (date of the VALID
+answer: the latest amendment's date when the answer was amended, else answer_date; null when
+missing or withdrawn, with as_of_date_issue), as_of_date_source, withdrawn, withdrawn_date, topic_id (per call), external_refs, external_only,
 doc_refs, valid_doc_ids, valid_version_status, answer_verbatim_in_docs.
 
 valid_doc_ids: for every document family of the call (UzP, each annex, each form, the call page)
@@ -18,6 +19,11 @@ used only for scenario S3 (Marija, 18 Nov 2026). valid_version_status:
 * "reconstructed_probable" / "reconstructed_exact": the valid version is reconstructed from the
   markup of a later amendment (KI before 11.05.2022; weakest confidence among the families);
 * "no_date": no answer date.
+
+Amended answers (Marija, 19 Nov 2026): the reference is the latest amendment, so as_of_date is
+the latest amendment's date and valid_doc_ids are computed for that date (KI 5.28: amended
+13.05.2022, after the 2nd amendment of 11.05.2022). An amendment without a date keeps
+answer_date (as_of_date_source "answer_amendment_undated").
 
     PYTHONPATH=src python -m croer.data.eval_set
 """
@@ -91,7 +97,15 @@ def build(call: str, docs: list[dict]) -> list[dict]:
     for line in (base / "qa_items.jsonl").read_text(encoding="utf-8").splitlines():
         q = json.loads(line)
         r = refs.get(q["code"], {})
-        date = q.get("answer_date")
+        answer_date = q.get("answer_date")
+        date, source = answer_date, "answer"
+        amends = q.get("amendments") or []
+        if amends and not q.get("withdrawn") and answer_date:
+            last = amends[-1].get("date")
+            if last:
+                date, source = max(last, answer_date), "latest_amendment"
+            else:
+                source = "answer_amendment_undated"
         issue = None
         if q.get("withdrawn"):
             issue = "answer withdrawn"
@@ -104,7 +118,8 @@ def build(call: str, docs: list[dict]) -> list[dict]:
             "item_no": q["item_no"], "category_no": q.get("category_no"),
             "category_name": q.get("category_name"), "question": q["question"],
             "answer": q.get("answer"), "answer_amendments": q.get("amendments") or [],
-            "as_of_date": date, "as_of_date_issue": issue,
+            "answer_date": answer_date, "as_of_date": date, "as_of_date_source": source,
+            "as_of_date_issue": issue,
             "withdrawn": bool(q.get("withdrawn")), "withdrawn_date": q.get("withdrawn_date"),
             "topic_id": q.get("topic_id"),
             "external_refs": r.get("external_refs", []),

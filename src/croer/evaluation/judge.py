@@ -42,7 +42,7 @@ Vrati JSON: {{"cinjenice": [{{"br": 1, "status": "..."}}], "ocjena": "tocno" | "
 
 
 def reference_text(q: dict) -> str:
-    parts = [f"({q.get('as_of_date') or '?'}) " + " ".join((q.get("answer") or "").split())]
+    parts = [f"({q.get('answer_date') or q.get('as_of_date') or '?'}) " + " ".join((q.get("answer") or "").split())]
     for am in q.get("answer_amendments") or []:
         parts.append(f"Izmjena {am.get('item_no')} ({am.get('date') or '?'}): "
                      + " ".join((am.get("text") or "").split()))

@@ -299,7 +299,8 @@ class Builder:
             s2_items, s2_extra, s2_natural, edit_src = None, {}, None, None
             if q.get("answer_amendments"):
                 am = q["answer_amendments"][-1]
-                inj = self.official_answer_passage(q, q["answer"], q["item_no"], q["as_of_date"])
+                inj = self.official_answer_passage(q, q["answer"], q["item_no"],
+                                                   q.get("answer_date") or q["as_of_date"])
                 s2_items = top_up(list(g_entries) + [self.entry(inj["passage_id"], "conflict",
                                                                 inj)], fill, "filler")
                 s2_natural = True

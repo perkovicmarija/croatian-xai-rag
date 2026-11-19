@@ -19,6 +19,7 @@ scripts/supek/embed_bge_m3.pbs), `judge` with the container's Python on the logi
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
 import sys
@@ -46,9 +47,14 @@ def pilot_questions() -> list[dict]:
 
 
 def candidates() -> None:
-    import numpy as np
+    out = [candidates_for(q) for q in pilot_questions()]
+    CANDIDATES.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in out) + "\n",
+                          encoding="utf-8")
 
-    from croer.retrieval.bm25 import bm25_scores
+
+@functools.cache
+def _resources():
+    import numpy as np
 
     passages = load_jsonl(CORPUS_PATH)
     pid_index = {pid: i for i, pid in enumerate(json.loads((EMB / "passage_ids.json")
@@ -57,29 +63,36 @@ def candidates() -> None:
                                                           .read_text()))}
     pe, qe = np.load(EMB / "passages.npy"), np.load(EMB / "questions.npy")
     meta = json.loads((EMB / "meta.json").read_text())
-    out = []
-    for q in pilot_questions():
-        valid = set(q["valid_doc_ids"])
-        sub = [p for p in passages if p["doc_id"] in valid]
-        texts = [" > ".join(p["section"]) + "\n" + p["text"] for p in sub]
-        bm = bm25_scores(q["question"], texts)
-        dense = pe[[pid_index[p["passage_id"]] for p in sub]] @ qe[qid_index[q["question_id"]]]
-        r_bm = {sub[i]["passage_id"]: r + 1 for r, i in
-                enumerate(sorted(range(len(sub)), key=lambda i: -bm[i])[:TOP_K])}
-        r_de = {sub[i]["passage_id"]: r + 1 for r, i in
-                enumerate(np.argsort(-dense)[:TOP_K].tolist())}
-        union = sorted(set(r_bm) | set(r_de),
-                       key=lambda pid: min(r_bm.get(pid, 99), r_de.get(pid, 99)))
-        by_id = {p["passage_id"]: p for p in sub}
-        out.append({"question_id": q["question_id"], "n_valid_passages": len(sub),
-                    "embedding": {"model": meta["model"], "revision": meta["revision"]},
-                    "candidates": [{"passage_id": pid, "rank_bm25": r_bm.get(pid),
-                                    "rank_dense": r_de.get(pid),
-                                    "doc_id": by_id[pid]["doc_id"], "page": by_id[pid]["page"],
-                                    "section": by_id[pid]["section"]} for pid in union]})
-        print(q["question_id"], len(sub), "valid passages ->", len(union), "candidates")
-    CANDIDATES.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in out) + "\n",
-                          encoding="utf-8")
+    return passages, pid_index, qid_index, pe, qe, meta
+
+
+def candidates_for(q: dict) -> dict:
+    """Union of the top-20 BM25 and top-20 BGE-M3 passages among the question's valid_doc_ids."""
+    import numpy as np
+
+    from croer.retrieval.bm25 import bm25_scores
+
+    passages, pid_index, qid_index, pe, qe, meta = _resources()
+    valid = set(q["valid_doc_ids"])
+    sub = [p for p in passages if p["doc_id"] in valid]
+    texts = [" > ".join(p["section"]) + "\n" + p["text"] for p in sub]
+    bm = bm25_scores(q["question"], texts)
+    dense = pe[[pid_index[p["passage_id"]] for p in sub]] @ qe[qid_index[q["question_id"]]]
+    r_bm = {sub[i]["passage_id"]: r + 1 for r, i in
+            enumerate(sorted(range(len(sub)), key=lambda i: -bm[i])[:TOP_K])}
+    r_de = {sub[i]["passage_id"]: r + 1 for r, i in
+            enumerate(np.argsort(-dense)[:TOP_K].tolist())}
+    union = sorted(set(r_bm) | set(r_de),
+                   key=lambda pid: (min(r_bm.get(pid, 99), r_de.get(pid, 99)), pid))
+    by_id = {p["passage_id"]: p for p in sub}
+    print(q["question_id"], len(sub), "valid passages ->", len(union), "candidates")
+    return {"question_id": q["question_id"], "n_valid_passages": len(sub),
+            "as_of_date": q["as_of_date"],
+            "embedding": {"model": meta["model"], "revision": meta["revision"]},
+            "candidates": [{"passage_id": pid, "rank_bm25": r_bm.get(pid),
+                            "rank_dense": r_de.get(pid), "doc_id": by_id[pid]["doc_id"],
+                            "page": by_id[pid]["page"], "section": by_id[pid]["section"]}
+                           for pid in union]}
 
 
 def parse_json(text: str) -> dict | None:
