@@ -87,9 +87,14 @@ class Backend:
             rest[0]["content"] = sys_ + "\n\n" + rest[0]["content"]
             ids = self.tok.apply_chat_template(rest, add_generation_prompt=True,
                                                tokenize=True, **self.kw)
-        if isinstance(ids, dict):  # BatchEncoding in newer transformers
+        if hasattr(ids, "keys"):  # BatchEncoding (transformers 5) is not a dict subclass
             ids = ids["input_ids"]
-        return list(ids)
+        ids = list(ids)
+        if ids and isinstance(ids[0], list):  # batched form [[...]]
+            ids = ids[0]
+        if not all(isinstance(i, int) for i in ids):
+            raise TypeError(f"chat template returned non-integer token ids: {ids[:5]}")
+        return ids
 
     def _run(self, kind: str, prompts: list[list[int]], params: dict, parse) -> list[dict]:
         from vllm import SamplingParams
