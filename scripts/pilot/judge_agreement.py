@@ -99,16 +99,17 @@ def supported(it):
 
 
 def rater_correct(it, rating, mirror=False):
-    """The corpus_scores rule applied to the rater's fact statuses (partial = part covered).
-    mirror: when every fact of the question is supported, use the rater's overall score, as
-    corpus_scores uses the judge's overall verdict there."""
+    """The corpus_scores rule (fix of 9 Dec 2026) applied to the rater's ratings: any
+    contradicted supported fact or any wrong claim -> 0; all covered -> 1; some covered or
+    partial -> 0.5; none -> 0. mirror: when every fact of the question is supported, use the
+    rater's overall score, as corpus_scores uses the judge's overall verdict there."""
     facts = supported(it)
     if mirror and len(facts) == len(it["key_facts"]):
         return HUMAN_SCORE[rating["overall"]]
     if not facts:
         return None
     st = [(rating.get("facts") or {}).get(str(f["br"])) for f in facts]
-    if "contradicted" in st:
+    if "contradicted" in st or (rating.get("wrong_claims") or 0) > 0:
         return 0.0
     if all(s == "covered" for s in st):
         return 1.0
@@ -124,7 +125,8 @@ def jcorrect(j):
 
 
 def compare(J, items, rated) -> dict | None:
-    ids = [i for i in rated if i in J]
+    # items without any supported fact (1.4) are left out of every kappa (Marija, 9 Dec 2026)
+    ids = [i for i in rated if i in J and supported(items[i])]
     if not ids:
         return None
     res = {"n_items": len(ids)}
@@ -257,24 +259,61 @@ def disagreements(items, keys, rated, js, top=20) -> list[str]:
     return lines
 
 
+def corrected(rated: dict, corrections: list[dict]) -> dict:
+    """The ratings with the post-discussion corrections laid over them (originals untouched):
+    corrected facts replace those facts, overall and wrong claims replace when given."""
+    out = json.loads(json.dumps(rated))
+    for c in corrections:
+        r = out.get(c["item_id"])
+        if r is None:
+            continue
+        r["facts"] = {**(r.get("facts") or {}), **c.get("facts", {})}
+        for k in ("overall", "wrong_claims", "wrong_claims_text"):
+            if k in c:
+                r[k] = c[k]
+        r["corrected"] = True
+    return out
+
+
 def main() -> None:
     items = {r["item_id"]: r for r in load(ANNOTATIONS_DIR / "judge_check_sample.jsonl")}
     keys = {r["item_id"]: r for r in load(ANNOTATIONS_DIR / "judge_check_key.jsonl")}
     rated = {r["item_id"]: r for r in load(ANNOTATIONS_DIR / "judge_check_ratings.jsonl")
              if r.get("status") == "done"}
+    corrections = load(ANNOTATIONS_DIR / "judge_check_corrections.jsonl")
     js = {name: judge_records(name, keys) for name in JUDGES}
-    out = {"items": len(items), "rated": len(rated),
-           "judged_items": {n: len(j) for n, j in js.items()}, "judges": {}}
-    for name, J in js.items():
-        r = compare(J, items, rated)
-        if r:
-            out["judges"][name] = r
     base = RESULTS_DIR / "pilot"
-    (base / "judge_agreement.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
-    md = tables(out) if out["judges"] else [f"No rated answers yet (0 of {out['items']})."]
+    all_out, md = {}, []
+    rated2 = {r["item_id"]: r for r in load(ANNOTATIONS_DIR / "judge_check_ratings_v2.jsonl")
+              if r.get("status") == "done"}
+    versions = [("original", rated), ("corrected", corrected(rated, corrections))]
+    if rated2:  # second round of ratings (kept apart from the first)
+        versions.append(("round2", rated2))
+    for version, ratings in versions:
+        out = {"version": version, "items": len(items), "rated": len(ratings),
+               "excluded_no_supported_fact": [items[i]["question_id"] for i in ratings
+                                              if not supported(items[i])],
+               "corrections": len(corrections) if version == "corrected" else 0,
+               "judged_items": {n: len(j) for n, j in js.items()}, "judges": {}}
+        for name, J in js.items():
+            r = compare(J, items, ratings)
+            if r:
+                out["judges"][name] = r
+        all_out[version] = out
+        if out["judges"]:
+            t = tables(out)
+            t[0] = (f"# Judge check agreement: {version} ratings ({out['rated']} rated; "
+                    f"{len(out['excluded_no_supported_fact'])} without supported facts excluded"
+                    + (f"; {out['corrections']} corrected" if version == "corrected" else "")
+                    + ")")
+            md += t + [""]
+    (base / "judge_agreement.json").write_text(json.dumps(all_out, indent=1, ensure_ascii=False))
+    if not md:
+        md = [f"No rated answers yet (0 of {len(items)})."]
     (base / "judge_agreement.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     (base / "judge_disagreements.md").write_text(
-        "\n".join(disagreements(items, keys, rated, js)) + "\n", encoding="utf-8")
+        "\n".join(disagreements(items, keys, corrected(rated, corrections), js)) + "\n",
+        encoding="utf-8")
     print("\n".join(md))
 
 

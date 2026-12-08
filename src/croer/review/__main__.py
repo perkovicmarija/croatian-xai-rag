@@ -39,6 +39,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
                                   "or with --judge a judge-check sample")
     ap.add_argument("--judge", action="store_true",
                     help="blind manual check of the answer judge (croer.review.judge_app)")
+    ap.add_argument("--round", type=int, default=1, choices=[1, 2],
+                    help="judge check round: 2 = second round of ratings, kept apart "
+                         "(judge_check_ratings_v2.jsonl, proposals judge_check_proposals_v2.csv)")
     ap.add_argument("--annotator", default="M.P.", help="initials stored as verified_by")
     ap.add_argument("--decisions", help="decisions JSONL (default: derived from the input name "
                                         "and annotator, in data/annotations/)")
@@ -62,12 +65,17 @@ def main(argv: list[str] | None = None) -> None:
     elif a.judge:
         slug = "" if a.annotator == "M.P." else "_" + "".join(
             c for c in a.annotator.lower() if c.isalnum())
-        dec = ANNOTATIONS_DIR / f"judge_check_ratings{slug}.jsonl"
+        rnd = "" if a.round == 1 else f"_v{a.round}"
+        dec = ANNOTATIONS_DIR / f"judge_check_ratings{rnd}{slug}.jsonl"
     else:
         dec = default_decisions_path(inp, a.annotator, ANNOTATIONS_DIR)
     cfg = {"input": str(inp), "decisions": str(dec), "annotator": a.annotator,
            "eval": str(Path(a.eval).resolve()), "corpus": str(Path(a.corpus).resolve()),
            "notes": a.notes, "git": not a.no_git}
+    if a.judge:
+        rnd = "" if a.round == 1 else f"_v{a.round}"
+        cfg["proposals"] = str(ANNOTATIONS_DIR / f"judge_check_proposals{rnd}.csv")
+        cfg["round"] = a.round
     token = secrets.token_urlsafe(18)
     port = free_port(a.port)
     os.environ["CROER_REVIEW_CONFIG"] = json.dumps(cfg)

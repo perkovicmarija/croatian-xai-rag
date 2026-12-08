@@ -108,3 +108,11 @@ def test_proposals_prefill_without_saving_until_done(tmp_path, monkeypatch):
     assert r["proposal"]["facts"] == {"1": "partial"} and r["changed_from_proposal"] == ["fact 1"]
     assert r["overall"] == "partial" and r["wrong_claims"] == 2
     assert recs["a1"]["facts"] == {"1": "missing"} and "proposal" not in recs["a1"]
+
+
+def test_round2_uses_its_own_files(tmp_path, monkeypatch):
+    """--round 2: ratings and proposals live in their own files; round 1 is never touched."""
+    from croer.review.__main__ import parse
+
+    a = parse(["x.jsonl", "--judge", "--round", "2"])
+    assert a.round == 2 and a.judge

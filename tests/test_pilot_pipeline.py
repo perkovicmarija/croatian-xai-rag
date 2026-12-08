@@ -106,3 +106,9 @@ def test_corpus_scores_only_supported_facts():
     # no supported fact: nothing to score
     assert corpus_scores(v("pokrivena"), [facts[1]])["correct_corpus"] is None
     assert corpus_scores(None, facts) == {"correct_corpus": None, "out_of_corpus": None}
+    # a wrong claim makes the answer incorrect even when the supported facts are covered
+    wrong = v("pokrivena", "nedostaje", "nedostaje")
+    wrong["krive_tvrdnje"] = ["krivi rok"]
+    assert corpus_scores(wrong, facts)["correct_corpus"] == 0.0
+    wrong["krive_tvrdnje"] = []
+    assert corpus_scores(wrong, facts)["correct_corpus"] == 1.0

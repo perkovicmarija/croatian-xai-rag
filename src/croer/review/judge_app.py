@@ -290,7 +290,8 @@ def cb_done(iid):
     else:
         update(iid, lambda r: r.update(status="done", done_at=now()))
     if CFG.get("git", True):
-        git_commit_push(f"Judge check ratings ({CFG['annotator']})")
+        git_commit_push(f"Judge check ratings ({CFG['annotator']}"
+                        + (f", round {CFG['round']})" if CFG.get("round", 1) > 1 else ")"))
     recs = load_ratings()
     ids = [x["item_id"] for x in items(CFG["input"])]
     i = ids.index(iid)
@@ -313,7 +314,8 @@ def main() -> None:
     its = items(CFG["input"])
     recs = load_ratings()
     ids = [x["item_id"] for x in its]
-    st.sidebar.title("Provjera suca")
+    st.sidebar.title("Provjera suca" + (f" — {CFG['round']}. krug" if CFG.get("round", 1) > 1
+                                        else ""))
     done = sum(status(recs.get(i)) == "done" for i in ids)
     st.sidebar.progress(done / len(ids), text=f"{done}/{len(ids)}")
     if "nav" not in st.session_state:

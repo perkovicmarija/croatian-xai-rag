@@ -113,7 +113,10 @@ def corpus_scores(verdict: dict | None, facts: list[dict]) -> dict:
     `corpus_support` unsupported / contradicted are tracked separately as knowledge outside the
     corpus. When every fact is supported, `correct_corpus` equals the judge's overall score;
     otherwise it is derived from the per-fact statuses of the supported facts: any contradicted
-    -> 0, all covered -> 1, some covered -> 0.5, none -> 0; None without supported facts."""
+    supported fact or any wrong claim (`krive_tvrdnje`, judge v2) -> 0, all covered -> 1, some
+    covered -> 0.5, none -> 0; None without supported facts. (Fix of 9 Dec 2026, Marija: before,
+    wrong claims were ignored here, so e.g. 5.138, 4.2, 5.108, 5.143 and 3.77 got 1 although the
+    judge said "netocno".)"""
     if not verdict:
         return {"correct_corpus": None, "out_of_corpus": None}
     st = fact_status(verdict, len(facts))
@@ -125,7 +128,7 @@ def corpus_scores(verdict: dict | None, facts: list[dict]) -> dict:
         cc = None
     else:
         ss = [st[i] for i in sup]
-        if "proturjecna" in ss:
+        if "proturjecna" in ss or (verdict.get("krive_tvrdnje") or []):
             cc = 0.0
         elif all(x == "pokrivena" for x in ss):
             cc = 1.0

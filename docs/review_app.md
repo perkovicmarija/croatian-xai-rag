@@ -217,4 +217,10 @@ PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.review
 - **Blind readable export**: `scripts/pilot/export_judge_check_blind.py` writes
   `data/annotations/judge_check_blind.md` (not in git): item numbers and fact numbers as in the
   app, the valid official answer, the facts with corpus support and the system answer.
+- **Second round** (9 Dec 2026): `python -m croer.review --judge data/annotations/judge_check_sample.jsonl --round 2`
+  reads `judge_check_proposals_v2.csv` (same format) and saves to `judge_check_ratings_v2.jsonl`.
+  The first round (`judge_check_ratings.jsonl`) is untouched. `judge_agreement.py` reports the
+  second round as its own version.
+- **Corrections** after discussing disagreements: `data/annotations/judge_check_corrections.jsonl`
+  (laid over the first-round ratings in the "corrected" version; the originals are unchanged).
 
