@@ -34,6 +34,7 @@ import argparse
 import difflib
 import hashlib
 import json
+import os
 import random
 import re
 from collections import Counter
@@ -421,10 +422,16 @@ def main(argv: list[str] | None = None) -> None:
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "scenarios.jsonl").write_text(
-        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")
-    (out / "synthetic_passages.jsonl").write_text(
-        "".join(json.dumps(s, ensure_ascii=False) + "\n" for s in b.synthetic), encoding="utf-8")
+    def atomic_write(path: Path, text: str) -> None:
+        # a running generation job may read the file while another run rebuilds it
+        tmp = path.with_name(f".{path.name}.tmp{os.getpid()}")
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+
+    atomic_write(out / "scenarios.jsonl",
+                 "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs))
+    atomic_write(out / "synthetic_passages.jsonl",
+                 "".join(json.dumps(s, ensure_ascii=False) + "\n" for s in b.synthetic))
     stats = Counter((r["scenario"], r["status"], r["natural"]) for r in recs)
     meta = {"questions": len(qids), "scenarios": len(recs), "k": K, "seed": SEED,
             "gold_source": sorted({r["gold_source"] for r in recs}),
