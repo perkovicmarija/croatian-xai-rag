@@ -208,6 +208,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--scenarios", default=str(SCEN_DIR / "scenarios.jsonl"))
+    ap.add_argument("--judged", default="judged", help="judged folder (e.g. judged_astra)")
     ap.add_argument("--correct-threshold", type=float, default=1.0,
                     help="target: judge.correct >= this (pilot-v2: 0.5, decision 8 Dec 2026)")
     ap.add_argument("--embeddings", help="BGE-M3 directory matching the corpus the scenarios "
@@ -222,13 +223,15 @@ def main() -> None:
 
     rel = relevance_fn(_P(a.embeddings) if a.embeddings else None)
     all_res = {"run": a.run, "git_hash": git_hash(), "coverage": COVERAGE, "models": {}}
-    for path in sorted((base / "judged").glob("*.jsonl")):
+    for path in sorted((base / a.judged).glob("*.jsonl")):
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         all_res["models"][path.stem] = analyze_model(recs, scen, rel, a.correct_threshold)
-    (base / "analysis.json").write_text(json.dumps(all_res, indent=1, ensure_ascii=False,
+    suffix = ("" if a.judged == "judged" else "_" + a.judged) + (
+        "" if a.correct_threshold in (1.0,) else f"_thr{a.correct_threshold:g}")
+    (base / f"analysis{suffix}.json").write_text(json.dumps(all_res, indent=1, ensure_ascii=False,
                                                    default=float))
     md = markdown(all_res, a.run)
-    (base / "analysis.md").write_text(md, encoding="utf-8")
+    (base / f"analysis{suffix}.md").write_text(md, encoding="utf-8")
     print(md)
 
 
