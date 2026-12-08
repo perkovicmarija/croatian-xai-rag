@@ -307,3 +307,23 @@ def test_app_saves_clicks_and_reopens(files, monkeypatch):
     at2.run()
     assert at2.checkbox(key="ev|top|c:1|d1#0").value is True
     assert at2.text_area(key="note|c:1").value == "napomena"
+
+
+def test_finalize_applies_passage_id_map(files):
+    """After a corpus rebuild the reviewed passage ids are mapped; decisions stay as reviewed."""
+    _review_both(files)
+    corpus = [json.loads(x) for x in files["corpus"].read_text(encoding="utf-8").splitlines()]
+    for p in corpus:  # the rebuild renamed d1#0 to d1#5
+        if p["passage_id"] == "d1#0":
+            p["passage_id"] = "d1#5"
+    _write(files["corpus"], corpus)
+    idmap = _write(files["tmp"] / "map.jsonl",
+                   [{"old": "d1#0", "new": "d1#5", "method": "exact", "score": 1.0}])
+    out = files["tmp"] / "final.jsonl"
+    args = ["--input", str(files["draft"]), "--decisions", str(files["decisions"]),
+            "--eval", str(files["eval"]), "--corpus", str(files["corpus"]), "--out", str(out)]
+    assert finalize.main(args + ["--id-map", str(idmap)]) == 0
+    r1 = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert r1["gold_passage_ids"] == ["d1#5"] and r1["gold_passage_ids_reviewed"] == ["d1#0"]
+    assert {c["passage_id"] for c in r1["candidates"]} == {"d1#1", "d1#5"}
+    assert "d1#0" in _store(files).get("c:1")["evidence"]  # decisions untouched

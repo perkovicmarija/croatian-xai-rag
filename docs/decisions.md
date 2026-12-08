@@ -71,12 +71,13 @@
 | 8 Dec 2026 | Implementation of the rule above: `judge.correct` = completeness on supported facts. When every fact is supported it is the judge's overall score as before; otherwise it is derived from the per-fact statuses of the supported facts (any contradicted 0, all covered 1, some 0.5, none 0). The judge's overall score stays as `correct_judge`. The same target is used in every scenario (the analysis pools them). For a question with a contradicted fact, S0 **and S5** (both give the erroneous gold and expect an answer) are labelled `document_error`, left out of pooled metrics and reported apart | One target across pooled scenarios; S5 has the same erroneous gold as S0 |
 | 8 Dec 2026 | **S1 removes the gold passages and their near-duplicates** (`croer.data.near_dup`), and the same clean filler pool is used for S3 and S4. Near-duplicate rules: the passage shares a near-identical sentence (≥ 8 content tokens, token Jaccard ≥ 0.8) with a gold passage, ignoring boilerplate sentences repeated in more than 20 passages of the call; or the whole passage is near-identical (Jaccard ≥ 0.8). Dense similarity is not used: Glossary entries (shared parsed header) and the two amendment notices reach cosine 0.92–0.97. Pilot: 38 passages removed from S1 for 19 questions | Marija (examples: #0141/#0315, the "m+3" instruction on every Obrazac 5 sheet, UzP vs the Annex 3 checklist). Conservative on purpose: an extra removed filler cannot make S1 sufficient, a missed duplicate can |
 | 8 Dec 2026 | **Rule: a key fact that the review note says is not in the documents is `unsupported`.** Added: 4.2 (fact 2), 4.17 (1–2), 5.99 (2, 4), 3.77 (2). 3.77 fact 2 carries the tag `derived_from_omission` (transport costs are ineligible only because they are not listed), so analyses can single it out. Pilot facts now: 77 supported / 20 unsupported / 1 contradicted | Marija; notes and labels must agree |
+| 8 Dec 2026 | **Corpus rebuilt with P1 + P3** (`croer.data.corpus`). (1) Call pages lose their dynamic fields (back link, version, status, Q&A count, file list); the fields removed are recorded in `corpus_docs.jsonl`. (2) A two-column table whose "header" is a definition (second cell > 8 words, ending with a full stop or containing a digit) has no column labels, and its first row is kept as data: 35 Glossary tables plus the KI "Rok za podnošenje upita" table. 9,006 → 8,976 passages. The old build is archived in `data/processed/archive/corpus-2026-11-18/` (embeddings, lemmas and reranker scores with the same suffix). Positional ids shifted for 729 passages: `data/annotations/passage_id_map_corpus-2026-12-08.jsonl` (394 exact, 335 fuzzy), applied by `finalize_review.py` (reviewed decisions keep their ids). All 87 pilot gold passages map (78 unchanged, 9 fuzzy, all checked). `eval.jsonl` is byte-identical and the split is unchanged. pilot-v1 is the run **before the rebuild** | Marija: do it before annotating the full set and before the large experiments |
 
 ## Proposals awaiting Marija's confirmation
 
 Nothing below has been changed in code or data yet.
 
-### P1 (8 Dec 2026): the call-page snapshot leaks a later state (5.153)
+### P1 (8 Dec 2026): the call-page snapshot leaks a later state (5.153) — DONE (confirmed by Marija, rebuilt 8 Dec)
 
 The problem:
 - `npoo_ki_call_page#0000/#0001` were saved after the call closed, but they carry
@@ -108,7 +109,7 @@ Options:
   - `call_page#0001` is gold for 5.102 (activities list). Its text is static except the form
     list, so it stays.
 
-### P2 (8 Dec 2026): Croatian morphology in lexical retrieval (5.102, 5.101)
+### P2 (8 Dec 2026): Croatian morphology in lexical retrieval (5.102, 5.101) — the hybrid already uses lemma BM25 (confirmed 8 Dec); stemming stays an optional ablation
 
 The observation:
 - In the review app, a search for "izmjena Poziva" did not find the 11 May 2022 notice. The
@@ -126,7 +127,7 @@ The observation:
 - Optional for the review app: lemmatised search, using the precomputed passage lemmas and a
   light stemmer or CLASSLA for the query.
 
-### P3 (8 Dec 2026): Glossary entries carry the first Glossary row as a header
+### P3 (8 Dec 2026): Glossary entries carry the first Glossary row as a header — DONE (confirmed by Marija, rebuilt 8 Dec)
 
 Found while building the S1 near-duplicate check:
 - **326 passages** of the UzP Glossaries in all three calls (KI amend2: 73) start with

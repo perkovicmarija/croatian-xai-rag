@@ -277,6 +277,9 @@ def build_final(drafts: list[dict], decisions: dict[str, dict], questions: dict[
         out.append({
             "question_id": qid, "status": "reviewed", "annotation_version": FINAL_VERSION,
             "gold_passage_ids": gold, "gold_sources": rec.get("evidence") or {},
+            **({"gold_passage_ids_reviewed": list(rec["evidence_reviewed_ids"])}
+               if rec.get("evidence_reviewed_ids") is not None
+               and list(rec["evidence_reviewed_ids"]) != gold else {}),
             "no_evidence": bool(rec.get("no_evidence")),
             "key_facts": facts, "key_facts_dropped": dropped,
             "key_facts_reference": d.get("key_facts_source", "official_answer"),

@@ -47,6 +47,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fact-support",
                     help="corpus_support of key facts (default: <prefix>_fact_support.jsonl in "
                          "data/annotations/, optional; facts not listed are supported)")
+    ap.add_argument("--id-map", action="append", default=None,
+                    help="passage id map(s) from scripts/data/map_passage_ids.py, applied in "
+                         "order (default: data/annotations/passage_id_map_*.jsonl, sorted)")
     ap.add_argument("--allow-incomplete", action="store_true")
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args(argv)
@@ -62,6 +65,23 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     drafts = load_jsonl(inp)
     decisions = {r["question_id"]: r for r in load_jsonl(dec)}
+    # corpus rebuilds shift positional passage ids: map the reviewed ids (decisions stay as
+    # reviewed) and the draft candidates to the current corpus
+    maps = [Path(x) for x in a.id_map] if a.id_map is not None else sorted(
+        ANNOTATIONS_DIR.glob("passage_id_map_*.jsonl"))
+    remap: dict[str, str] = {}
+    for mp in maps:
+        step = {r["old"]: r["new"] for r in load_jsonl(mp) if r["new"]}
+        remap = {k: step.get(v, v) for k, v in remap.items()} | {
+            k: v for k, v in step.items() if k not in remap}
+    if remap:
+        decisions = {q: {**r, "evidence": {remap.get(p, p): src for p, src in
+                                           (r.get("evidence") or {}).items()},
+                         "evidence_reviewed_ids": r.get("evidence") or {}}
+                     for q, r in decisions.items()}
+        drafts = [{**d, "candidates": [{**c, "passage_id": remap.get(c["passage_id"],
+                                                                    c["passage_id"])}
+                                       for c in d.get("candidates", [])]} for d in drafts]
     want = {d["question_id"] for d in drafts}
     questions = {q["question_id"]: q for q in load_jsonl(Path(a.eval)) if q["question_id"] in want}
     corpus_docs = {p["passage_id"]: p["doc_id"] for p in load_jsonl(Path(a.corpus))}
@@ -69,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
 
     sources = {"draft": {"path": str(inp), "sha256": sha256(inp)},
                "decisions": {"path": str(dec), "sha256": sha256(dec)}}
+    for mp in maps:
+        sources.setdefault("passage_id_maps", []).append({"path": str(mp), "sha256": sha256(mp)})
     fs_path = Path(a.fact_support) if a.fact_support else default_fact_support(inp)
     support = {}
     if fs_path.exists():

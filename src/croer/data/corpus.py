@@ -83,6 +83,17 @@ def _grid(cells: list[dict], key: str = "text") -> tuple[int, int, dict]:
     return nr, nc, pos
 
 
+def header_is_data(header: list[str] | None, nc: int) -> bool:
+    """A two-column "term: definition" table (Glossary, key-value tables) has no column labels;
+    its first row was taken as the header (P3, decision 8 Dec 2026). Recognised by the second
+    header cell being a definition, not a label: more than 8 words, ending with a full stop or
+    containing a digit. Real column labels in these documents never do."""
+    if nc != 2 or not header or len(header) != 2:
+        return False
+    second = (header[1] or "").strip()
+    return len(second.split()) > 8 and (second.endswith(".") or bool(re.search(r"\d", second)))
+
+
 def table_rows_text(table: dict) -> tuple[str | None, list[str]]:
     """(caption, one text line per body row) using the table's column labels."""
     cells = table["cells"]
@@ -91,8 +102,14 @@ def table_rows_text(table: dict) -> tuple[str | None, list[str]]:
     nr, nc, pos = _grid(cells)
     labels = (table.get("header") or [""] * nc) + [""] * nc
     labels = labels[:nc]
+    start = table.get("header_rows") or 0
+    if header_is_data(table.get("header"), nc):
+        # the "header" is the table's first data row (own: header_rows 1) or inherited from
+        # the page where the table starts (header_rows 0): no labels, keep every row
+        labels = [""] * nc
+        start = 0 if start <= 1 else start
     rows = []
-    for r in range(table.get("header_rows") or 0, nr):
+    for r in range(start, nr):
         vals = [(k, pos[(r, k)]) for k in range(nc) if pos.get((r, k))]
         if not vals:
             continue
@@ -251,6 +268,29 @@ def simple_passages(rec: dict, kind: str) -> list[dict]:
              "deleted_text": [], "added_text": []} for t in split_long(rec["text"])]
 
 
+# The call page was saved after the call closed but is valid from publication. Its dynamic
+# fields describe the state on the download date (status, number of Q&A, current file names),
+# which was not true earlier, so they are removed (P1, decision 8 Dec 2026). The status history
+# is in the dated notices.
+_CALL_PAGE_DYNAMIC = [
+    ("back_link", re.compile(r"^\s*POVRATAK NA LISTU POZIVA\s*")),
+    ("version", re.compile(r"\s*Verzija poziva:\s*\d+")),
+    ("status", re.compile(r"\s*Status:\s*[A-ZČĆŽŠĐ]+")),
+    ("qa_count", re.compile(r"\s*Pitanja i odgovori \(\d+\)\s*Pretplati se\s*Pogledaj sve")),
+    ("file_list", re.compile(r"\s*\bObrasci\s+Obrazac\b.*\Z", re.DOTALL)),
+]
+
+
+def call_page_static(text: str) -> tuple[str, list[str]]:
+    """The call-page text without its dynamic fields, and the names of the fields removed."""
+    removed = []
+    for name, rx in _CALL_PAGE_DYNAMIC:
+        text, n = rx.subn(" " if name != "file_list" else "", text, count=1)
+        if n:
+            removed.append(name)
+    return re.sub(r"[ \t]+", " ", text).strip(), removed
+
+
 # ------------------------------------------------------------------ reconstruction (KI)
 
 # KI: the documents valid before the 2nd amendment (11.05.2022) are no longer published. The
@@ -365,7 +405,12 @@ def build_call(call: str) -> tuple[list[dict], list[dict]]:
             rec = json.loads(line)
             meta = {**{k: rec.get(k) for k in DOC_FIELDS}, "call": call,
                     "call_code": rec.get("call_code") or CALLS[call]["call_code"]}
-            docs.append({**meta, "source": name, "published": rec.get("published")})
+            extra = {}
+            if kind == "call_page":
+                text, removed = call_page_static(rec["text"])
+                rec = {**rec, "text": text}
+                extra = {"dynamic_fields_removed": removed}
+            docs.append({**meta, "source": name, "published": rec.get("published"), **extra})
             passages += _with_meta(meta, simple_passages(rec, kind))
     return docs, passages
 

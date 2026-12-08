@@ -33,10 +33,11 @@ from croer.paths import RESULTS_DIR
 from croer.provenance import git_hash
 
 COVERAGE = 0.8
-EMB = RESULTS_DIR / "embeddings" / "bge-m3"
+EMB_DEFAULT = RESULTS_DIR / "embeddings" / "bge-m3"
 
 
-def relevance_fn():
+def relevance_fn(emb=None):
+    EMB = emb or EMB_DEFAULT
     pid = {x: i for i, x in enumerate(json.loads((EMB / "passage_ids.json").read_text()))}
     qid = {x: i for i, x in enumerate(json.loads((EMB / "question_ids.json").read_text()))}
     pe, qe = np.load(EMB / "passages.npy"), np.load(EMB / "questions.npy")
@@ -200,13 +201,17 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--scenarios", default=str(SCEN_DIR / "scenarios.jsonl"))
+    ap.add_argument("--embeddings", help="BGE-M3 directory matching the corpus the scenarios "
+                    "were built from (default: results/embeddings/bge-m3)")
     a = ap.parse_args()
     base = RESULTS_DIR / "pilot" / a.run
     from pathlib import Path
 
     scen = {json.loads(x)["scenario_id"]: json.loads(x)
             for x in Path(a.scenarios).read_text(encoding="utf-8").splitlines()}
-    rel = relevance_fn()
+    from pathlib import Path as _P
+
+    rel = relevance_fn(_P(a.embeddings) if a.embeddings else None)
     all_res = {"run": a.run, "git_hash": git_hash(), "coverage": COVERAGE, "models": {}}
     for path in sorted((base / "judged").glob("*.jsonl")):
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
