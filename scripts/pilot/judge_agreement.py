@@ -1,24 +1,33 @@
-"""Agreement between the LLM answer judges and M.P.'s blind ratings (judge check, 8 Dec 2026).
+"""Agreement between the LLM answer judges and M.P.'s blind ratings (judge check, Dec 2026).
 
-Inputs: data/annotations/judge_check_sample.jsonl (what the rater saw), judge_check_key.jsonl
-(run, model, scenario of each item), judge_check_ratings.jsonl (the ratings; only "done").
-Judges (all with prompt answer-judge-v2):
+Read-only: data/annotations/judge_check_sample.jsonl (what the rater saw), judge_check_key.jsonl
+(run, model, scenario per item), judge_check_ratings.jsonl (ratings with status "done").
+Judges (all prompt answer-judge-v2):
   astra  gpt-6.2-astra   pilot-v1-c2/judged_astra, pilot-v2/judged
   luna   gpt-6-luna      pilot-v1-c2/judged_v2,    pilot-v2/judged_luna_v2
   sol    gpt-6.2-sol     pilot-v1-c2/judged_sol,   pilot-v2/judged_sol
 
-Measures (Cohen's kappa with accuracy and confusion matrices):
-* key facts with corpus support (the ones the rater saw). The rater has 4 levels (covered /
-  partial / missing / contradicted), the judge 3, so "partial" is mapped to "missing" (main: the
-  judge's "pokrivena" means the whole fact) and, as a sensitivity check, to "covered";
-* overall "correct >= 0.5": rater's overall score (1 / 0.5 / 0) vs the judge's score on
-  supported facts (judge.correct), plus the 3-level kappa (also linearly weighted);
-* wrong claims: Spearman of the counts, exact agreement, kappa on "any wrong claim".
-Disagreements between the rater and Astra (overall score difference, then fact-level
-contradiction mismatches) are written with full texts for inspection.
+Analyses (percent agreement and Cohen's kappa everywhere):
+1. Facts, only those with corpus support (the ones the rater saw). The judge has no "partial",
+   so two variants: partial = covered, and partial = missing. Labels covered / missing /
+   contradicted.
+2. Overall A: the rater's overall score (1 / 0.5 / 0) vs each judge's `correct`.
+3. Overall B: "rater correct" computed from the rater's fact statuses with the corpus_scores
+   rule (any contradicted -> 0; all covered -> 1; some covered or partial -> 0.5; none -> 0;
+   no supported fact -> excluded), vs each judge's `correct`. Reason: for questions with
+   unsupported facts `correct` comes from the fact statuses and ignores wrong claims, while
+   the rater's overall score counts them.
+   Also reported: B-mirror, which copies corpus_scores exactly (the rater's overall score when
+   every fact of the question is supported, the fact rule otherwise).
+4. Wrong claims: agreement on the count in classes 0 / 1 / 2+ (also linearly weighted kappa)
+   and on "any wrong claim".
+5. Overall comparisons: linearly weighted kappa on the three levels, and kappa for
+   "correct >= 0.5". The largest disagreements are listed with question, answer, the rater's and
+   every judge's ratings.
 
     PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/judge_agreement.py
-Output: results/pilot/judge_agreement.json and results/pilot/judge_disagreements.md
+Output: results/pilot/judge_agreement.json, results/pilot/judge_agreement.md (tables) and
+results/pilot/judge_disagreements.md
 """
 
 from __future__ import annotations
@@ -34,7 +43,10 @@ JUDGES = {"astra": {"pilot-v1-c2": "judged_astra", "pilot-v2": "judged"},
 FACT = {"pokrivena": "covered", "nedostaje": "missing", "proturjecna": "contradicted"}
 HUMAN_SCORE = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
 FACT_HR = {"covered": "pokrivena", "partial": "djelomično", "missing": "nedostaje",
-           "contradicted": "proturječna"}
+           "contradicted": "proturječna", None: "–"}
+JFACT_HR = {"pokrivena": "pokrivena", "nedostaje": "nedostaje", "proturjecna": "proturječna",
+            None: "–"}
+LEVELS = [1.0, 0.5, 0.0]
 
 
 def load(path):
@@ -58,20 +70,15 @@ def kappa(a, b, labels, weights=None):
     return None if de == 0 else 1 - do / de
 
 
-def spearman(x, y):
-    import numpy as np
-    if len(x) < 3:
-        return None
-    rx, ry = (np.argsort(np.argsort(v)).astype(float) for v in (x, y))
-    return None if rx.std() == 0 or ry.std() == 0 else float(np.corrcoef(rx, ry)[0, 1])
-
-
-def block(h, j, labels):
-    return {"n": len(h), "accuracy": sum(x == y for x, y in zip(h, j)) / len(h) if h else None,
-            "kappa": kappa(h, j, labels),
-            "confusion_rater_x_judge": {str(a): {str(b): sum(1 for x, y in zip(h, j)
-                                                             if x == a and y == b)
-                                                 for b in labels} for a in labels}}
+def block(h, j, labels, weighted=False):
+    out = {"n": len(h), "agreement": sum(x == y for x, y in zip(h, j)) / len(h) if h else None,
+           "kappa": kappa(h, j, labels),
+           "confusion_rater_x_judge": {str(a): {str(b): sum(1 for x, y in zip(h, j)
+                                                            if x == a and y == b)
+                                                for b in labels} for a in labels}}
+    if weighted:
+        out["kappa_linear"] = kappa(h, j, labels, "linear")
+    return out
 
 
 def judge_records(judge: str, keys: dict) -> dict:
@@ -91,12 +98,38 @@ def supported(it):
     return [f for f in it["key_facts"] if f.get("corpus_support", "supported") == "supported"]
 
 
-def compare(name, J, items, rated) -> dict | None:
+def rater_correct(it, rating, mirror=False):
+    """The corpus_scores rule applied to the rater's fact statuses (partial = part covered).
+    mirror: when every fact of the question is supported, use the rater's overall score, as
+    corpus_scores uses the judge's overall verdict there."""
+    facts = supported(it)
+    if mirror and len(facts) == len(it["key_facts"]):
+        return HUMAN_SCORE[rating["overall"]]
+    if not facts:
+        return None
+    st = [(rating.get("facts") or {}).get(str(f["br"])) for f in facts]
+    if "contradicted" in st:
+        return 0.0
+    if all(s == "covered" for s in st):
+        return 1.0
+    return 0.5 if any(s in ("covered", "partial") for s in st) else 0.0
+
+
+def wc_class(n):
+    return "0" if n == 0 else "1" if n == 1 else "2+"
+
+
+def jcorrect(j):
+    return j.get("correct") if j.get("correct") is not None else 0.0
+
+
+def compare(J, items, rated) -> dict | None:
     ids = [i for i in rated if i in J]
     if not ids:
         return None
     res = {"n_items": len(ids)}
-    for mapping, partial in (("partial_as_missing", "missing"), ("partial_as_covered", "covered")):
+    for name, partial in (("facts_partial_as_covered", "covered"),
+                          ("facts_partial_as_missing", "missing")):
         hf, jf = [], []
         for i in ids:
             st = {c.get("br"): FACT.get(c.get("status"))
@@ -106,59 +139,120 @@ def compare(name, J, items, rated) -> dict | None:
                 if hv and st.get(f["br"]):
                     hf.append(partial if hv == "partial" else hv)
                     jf.append(st[f["br"]])
-        res[f"facts_{mapping}"] = block(hf, jf, ["covered", "missing", "contradicted"])
-    hs = [HUMAN_SCORE[rated[i]["overall"]] for i in ids]
-    jsc = [J[i].get("correct") if J[i].get("correct") is not None else 0.0 for i in ids]
-    res["correct_ge_0.5"] = block([x >= 0.5 for x in hs], [x >= 0.5 for x in jsc], [True, False])
-    res["overall_3level"] = block(hs, jsc, [1.0, 0.5, 0.0])
-    res["overall_3level"]["kappa_linear"] = kappa(hs, jsc, [1.0, 0.5, 0.0], "linear")
+        res[name] = block(hf, jf, ["covered", "missing", "contradicted"])
+    variants = {"overall_A": [(HUMAN_SCORE[rated[i]["overall"]], jcorrect(J[i])) for i in ids],
+                "overall_B": [(rater_correct(items[i], rated[i]), jcorrect(J[i])) for i in ids],
+                "overall_B_mirror": [(rater_correct(items[i], rated[i], mirror=True),
+                                      jcorrect(J[i])) for i in ids]}
+    for name, pairs in variants.items():
+        pairs = [(h, j) for h, j in pairs if h is not None]
+        h, j = [p[0] for p in pairs], [p[1] for p in pairs]
+        res[name] = {"three_levels": block(h, j, LEVELS, weighted=True),
+                     "correct_ge_0.5": block([x >= 0.5 for x in h], [x >= 0.5 for x in j],
+                                             [True, False])}
     hw = [rated[i]["wrong_claims"] for i in ids]
     jw = [J[i].get("wrong_claims") for i in ids]
     if all(x is not None for x in jw):
-        res["wrong_claims"] = {"spearman": spearman(hw, jw),
-                               "exact": sum(a == b for a, b in zip(hw, jw)) / len(hw),
-                               "rater_mean": sum(hw) / len(hw), "judge_mean": sum(jw) / len(jw),
-                               "any_wrong": block([a > 0 for a in hw], [b > 0 for b in jw],
-                                                  [True, False])}
+        res["wrong_claims"] = {
+            "classes_0_1_2plus": block([wc_class(x) for x in hw], [wc_class(x) for x in jw],
+                                       ["0", "1", "2+"], weighted=True),
+            "any_wrong": block([x > 0 for x in hw], [x > 0 for x in jw], [True, False]),
+            "rater_mean": sum(hw) / len(hw), "judge_mean": sum(jw) / len(jw)}
     return res
 
 
-def disagreements(items, keys, rated, astra, top=15) -> list[str]:
+def pct(v):
+    return "–" if v is None else f"{100 * v:.0f} %"
+
+
+def k2(v):
+    return "–" if v is None else f"{v:.2f}"
+
+
+def tables(out) -> list[str]:
+    J = out["judges"]
+    names = [n for n in ("astra", "luna", "sol") if n in J]
+    head = "| | " + " | ".join(names) + " |"
+    sep = "| --- |" + " --- |" * len(names)
+    lines = [f"# Judge check agreement ({out['rated']} of {out['items']} answers rated)", "",
+             "Agreement % / Cohen's κ (weighted κ where stated).", "", head, sep]
+
+    def row(label, get):
+        lines.append(f"| {label} | " + " | ".join(get(J[n]) for n in names) + " |")
+    row("Facts, partial = covered", lambda r: f"{pct(r['facts_partial_as_covered']['agreement'])}"
+        f" / {k2(r['facts_partial_as_covered']['kappa'])}")
+    row("Facts, partial = missing", lambda r: f"{pct(r['facts_partial_as_missing']['agreement'])}"
+        f" / {k2(r['facts_partial_as_missing']['kappa'])}")
+    for v, label in (("overall_A", "Overall A (rater overall vs correct)"),
+                     ("overall_B", "Overall B (rater facts → correct vs correct)"),
+                     ("overall_B_mirror", "Overall B-mirror")):
+        row(f"{label}: 3 levels", lambda r, v=v: f"{pct(r[v]['three_levels']['agreement'])} / "
+            f"weighted {k2(r[v]['three_levels']['kappa_linear'])}")
+        row(f"{label}: correct ≥ 0.5", lambda r, v=v: f"{pct(r[v]['correct_ge_0.5']['agreement'])}"
+            f" / {k2(r[v]['correct_ge_0.5']['kappa'])}")
+    row("Wrong claims 0 / 1 / 2+", lambda r: f"{pct(r['wrong_claims']['classes_0_1_2plus']['agreement'])}"
+        f" / {k2(r['wrong_claims']['classes_0_1_2plus']['kappa'])} (weighted "
+        f"{k2(r['wrong_claims']['classes_0_1_2plus']['kappa_linear'])})" if "wrong_claims" in r
+        else "–")
+    row("Any wrong claim", lambda r: f"{pct(r['wrong_claims']['any_wrong']['agreement'])} / "
+        f"{k2(r['wrong_claims']['any_wrong']['kappa'])}" if "wrong_claims" in r else "–")
+    row("Mean wrong claims (rater / judge)", lambda r: f"{r['wrong_claims']['rater_mean']:.2f} / "
+        f"{r['wrong_claims']['judge_mean']:.2f}" if "wrong_claims" in r else "–")
+    return lines
+
+
+def disagreements(items, keys, rated, js, top=20) -> list[str]:
+    astra = js.get("astra", {})
     rows = []
     for i, h in rated.items():
-        j = astra.get(i)
-        if not j:
+        if i not in astra:
             continue
         hs = HUMAN_SCORE[h["overall"]]
-        js = j.get("correct") if j.get("correct") is not None else 0.0
-        st = {c.get("br"): c.get("status") for c in j["verdict"].get("cinjenice") or []}
-        contra = sum(1 for f in supported(items[i])
-                     if ((h.get("facts") or {}).get(str(f["br"])) == "contradicted")
-                     != (st.get(f["br"]) == "proturjecna"))
-        rows.append((abs(hs - js), contra, i, hs, js, st))
+        diff = abs(hs - jcorrect(astra[i]))
+        st = {c.get("br"): FACT.get(c.get("status"))
+              for c in astra[i]["verdict"].get("cinjenice") or []}
+        fact_diff = sum(1 for f in supported(items[i])
+                        if ((h.get("facts") or {}).get(str(f["br"])) or "") not in
+                        (st.get(f["br"]), "partial"))
+        rows.append((diff, fact_diff, i))
     rows.sort(key=lambda x: (-x[0], -x[1], x[2]))
-    lines = ["# Judge check: largest disagreements between M.P. and gpt-6.2-astra", "",
-             ("Sorted by the difference of the overall score, then by fact-level contradiction "
-             "mismatches. Texts are verbatim."), ""]
-    for diff, contra, i, hs, js, st in rows[:top]:
-        if diff == 0 and contra == 0:
+    lines = [("# Judge check: largest disagreements (sorted by |rater overall − Astra correct|, "
+             "then by fact mismatches)"), "", ("Texts verbatim. \"partial\" is not counted as a "
+             "fact mismatch."), ""]
+    for diff, fact_diff, i in rows[:top]:
+        if diff == 0 and fact_diff == 0:
             break
-        it, k, h, v = items[i], keys[i], rated[i], astra[i]["verdict"]
+        it, k, h = items[i], keys[i], rated[i]
         valid = (it["answer_amendments"] or [{}])[-1].get("text") or it["official_answer"]
         lines += [(f"## {it['question_id']} ({k['run']}, {k['model']}, "
                   f"{k['scenario_id'].split('|')[1]})"), "",
-                  (f"M.P.: overall **{hs:g}**, wrong claims {h['wrong_claims']}; Astra: score "
-                  f"**{js:g}** (overall \"{v.get('ocjena')}\"), wrong claims "
-                  f"{len(v.get('krive_tvrdnje') or [])}"), "",
+                  "**Question:** " + " ".join(it["question"].split()), "",
                   "**Valid official answer:** " + " ".join(valid.split()), "",
                   "**System answer:** " + " ".join(it["system_answer"].split()), "",
-                  "| fact | M.P. | Astra |", "| --- | --- | --- |"]
+                  "| | overall | correct | wrong claims |", "| --- | --- | --- | --- |",
+                  (f"| M.P. | {HUMAN_SCORE[h['overall']]:g} | "
+                  f"{rater_correct(it, h)} (from facts) | {h['wrong_claims']} |")]
+        for name in ("astra", "luna", "sol"):
+            j = js.get(name, {}).get(i)
+            if j:
+                lines.append(f"| {name} | {j['verdict'].get('ocjena')} | {jcorrect(j):g} | "
+                             f"{j.get('wrong_claims')} |")
+        lines += ["", "| fact (supported) | M.P. | astra | luna | sol |",
+                  "| --- | --- | --- | --- | --- |"]
         for f in supported(it):
+            cells = []
+            for name in ("astra", "luna", "sol"):
+                j = js.get(name, {}).get(i)
+                st = {c.get("br"): c.get("status")
+                      for c in (j or {}).get("verdict", {}).get("cinjenice") or []}
+                cells.append(JFACT_HR.get(st.get(f["br"]), st.get(f["br"])))
             lines.append(f"| {f['br']}. {f['cinjenica']} | "
-                         f"{FACT_HR.get((h.get('facts') or {}).get(str(f['br'])), '–')} | "
-                         f"{st.get(f['br'], '–')} |")
-        lines += ["", f"Astra's wrong claims: {v.get('krive_tvrdnje')}",
-                  f"Astra's rationale: \"{v.get('obrazlozenje')}\"",
+                         f"{FACT_HR.get((h.get('facts') or {}).get(str(f['br'])))} | "
+                         + " | ".join(cells) + " |")
+        a = astra[i]["verdict"]
+        lines += ["", f"Astra's wrong claims: {a.get('krive_tvrdnje')}",
+                  f"Astra's rationale: \"{a.get('obrazlozenje')}\"",
+                  f"M.P.'s wrong claims: {h.get('wrong_claims_text') or '–'}",
                   f"M.P.'s note: {h.get('note') or '–'}", ""]
     return lines
 
@@ -172,23 +266,16 @@ def main() -> None:
     out = {"items": len(items), "rated": len(rated),
            "judged_items": {n: len(j) for n, j in js.items()}, "judges": {}}
     for name, J in js.items():
-        r = compare(name, J, items, rated)
+        r = compare(J, items, rated)
         if r:
             out["judges"][name] = r
-    (RESULTS_DIR / "pilot" / "judge_agreement.json").write_text(
-        json.dumps(out, indent=1, ensure_ascii=False))
-    print(f"rated {out['rated']} of {out['items']}; judged items per judge {out['judged_items']}")
-
-    def f(v):
-        return "–" if v is None else f"{v:.2f}"
-    for name, r in out["judges"].items():
-        print(f"{name:6} n={r['n_items']}: facts kappa {f(r['facts_partial_as_missing']['kappa'])}"
-              f" (partial→covered {f(r['facts_partial_as_covered']['kappa'])}); correct≥0.5 "
-              f"kappa {f(r['correct_ge_0.5']['kappa'])} acc {f(r['correct_ge_0.5']['accuracy'])};"
-              f" overall linear kappa {f(r['overall_3level']['kappa_linear'])}; wrong-claims "
-              f"Spearman {f((r.get('wrong_claims') or {}).get('spearman'))}")
-    (RESULTS_DIR / "pilot" / "judge_disagreements.md").write_text(
-        "\n".join(disagreements(items, keys, rated, js["astra"])) + "\n", encoding="utf-8")
+    base = RESULTS_DIR / "pilot"
+    (base / "judge_agreement.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
+    md = tables(out) if out["judges"] else [f"No rated answers yet (0 of {out['items']})."]
+    (base / "judge_agreement.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    (base / "judge_disagreements.md").write_text(
+        "\n".join(disagreements(items, keys, rated, js)) + "\n", encoding="utf-8")
+    print("\n".join(md))
 
 
 if __name__ == "__main__":

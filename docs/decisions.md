@@ -173,6 +173,23 @@ scenarios.
    - longer answers;
    - a milder correctness criterion;
    - a larger model as the fourth generator (27–31B, 2 GPUs).
+6. **`correct` is computed in two ways** (noted 8 Dec 2026; decide after the judge check;
+   nothing changed). In `croer.evaluation.judge.corpus_scores`:
+   - **Every key fact of the question supported**: `correct` = the judge's overall verdict (1 /
+     0.5 / 0). That verdict also weighs the whole official answer and wrong claims.
+   - **Some facts unsupported or contradicted**: `correct` is derived from the statuses of the
+     supported facts only (any contradicted 0, all covered 1, some 0.5, none 0). It ignores wrong
+     claims outside those facts.
+
+   This affects the S0 numbers and the XES labels (target = `correct` ≥ 0.5). Example: on the
+   150 check items, a "rater" who copies Astra's fact statuses matches Astra's `correct` on only
+   96 % of items with the fact rule (B), because the all-supported items use the overall
+   verdict. Options:
+   - one rule for all questions (fact-derived, or overall verdict re-scored on supported facts);
+   - combining facts with wrong claims.
+
+   `scripts/pilot/judge_agreement.py` reports both comparisons (A: rater overall vs `correct`;
+   B: rater facts → `correct` rule vs `correct`).
 
    The goal is not to attribute the gain to each change, but to get enough correct answers to
    measure XES at all. The judge check (point 4) runs in parallel on the existing pilot-v1-c2
