@@ -319,7 +319,7 @@ Full per-scenario tables: `results/pilot/pilot-v2/report_tables.md` and
 
 The strict criterion (= 1) leaves 24–26 positives per model.
 - XES: Qwen 0.846, Gemma 0.705, EuroLLM 0.874.
-- Best methods: Qwen M1 0.831, Gemma A3 0.651, EuroLLM A2 0.768.
+- Best methods: Qwen A3 0.813, Gemma A3 0.651, EuroLLM A2 0.768.
 - Source: `results/pilot/pilot-v2/analysis.json`.
 
 What this shows:
