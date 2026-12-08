@@ -1,4 +1,5 @@
-"""Judge the generated pilot answers with gpt-6-luna (login node, container Python; network).
+"""Judge the generated pilot answers (login node, container Python; network). Default judge:
+gpt-6.2-astra, reasoning medium (decision 8 Dec 2026); earlier runs used gpt-6-luna.
 Abstained answers (by the generator's own flag) are not judged for correctness.
 `judge.correct` is completeness against the corpus-supported key facts (decision 8 Dec 2026);
 `correct_judge` is the judge's overall score against all facts; `out_of_corpus` tracks the
@@ -47,8 +48,10 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--out", default="judged", help="output folder under the run (e.g. judged_v2)")
-    ap.add_argument("--judge", default="judge", choices=["judge", "judge_sol", "judge_astra"],
-                    help="deployment role in configs/azure.yaml (judge = gpt-6-luna)")
+    ap.add_argument("--judge", default="judge_astra",
+                    choices=["judge", "judge_sol", "judge_astra"],
+                    help="deployment role in configs/azure.yaml; default gpt-6.2-astra (Marija, "
+                         "8 Dec 2026); judge = gpt-6-luna")
     ap.add_argument("--reasoning", default=None, choices=["low", "medium", "high"],
                     help="reasoning effort for judges that cannot turn it off (Sol, Astra)")
     ap.add_argument("--only-sample", action="store_true",
