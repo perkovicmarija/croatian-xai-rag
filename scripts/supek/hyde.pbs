@@ -1,0 +1,24 @@
+#!/bin/bash
+#PBS -N hyde
+#PBS -q gpu
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64GB
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# HyDE on the pilot: hypothetical answers from the three generators, then BGE-M3 vectors and
+# CLASSLA lemmas of them (scripts/pilot/hyde.py). Pilot venv: vLLM (container) + classla.
+cd "$PBS_O_WORKDIR"
+export WORK=/lustre/scratch/mperkovi2
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+PY="$WORK/venvs/pilot/bin/python"
+run() {
+  apptainer exec --nv -B /lustre --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" \
+    --env HF_HOME=$WORK/hf_cache --env HF_HUB_OFFLINE=1 "$SIF" "$PY" scripts/pilot/hyde.py "$@"
+}
+for M in qwen gemma eurollm; do
+  echo "===== generate $M $(date) ====="
+  run generate --model "$M" || echo "FAILED $M"
+done
+echo "===== encode $(date) ====="
+run encode || echo "FAILED encode"
+echo "done $(date)"
