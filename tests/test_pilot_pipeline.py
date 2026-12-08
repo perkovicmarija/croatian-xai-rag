@@ -80,3 +80,29 @@ def test_features_temporal_and_attribution():
     assert z["t_invalid_share"] == 0.2 and z["c_max"] == 0.7
     assert z["a_top_cited"] == 1.0 and math.isclose(z["a_phi_max"], 0.4)
     assert valid_on(ps[4], "2022-05-11") is False
+
+
+def test_corpus_scores_only_supported_facts():
+    from croer.evaluation.judge import corpus_scores
+
+    facts = [{"cinjenica": "a", "ref": "draft:1"},
+             {"cinjenica": "b", "ref": "draft:2", "corpus_support": "unsupported"},
+             {"cinjenica": "c", "ref": "draft:3", "corpus_support": "contradicted"}]
+
+    def v(*st, ocjena="djelomicno"):
+        return {"cinjenice": [{"br": i + 1, "status": s} for i, s in enumerate(st)],
+                "ocjena": ocjena}
+
+    r = corpus_scores(v("pokrivena", "nedostaje", "nedostaje"), facts)
+    assert r["correct_corpus"] == 1.0  # the only supported fact is covered
+    assert r["out_of_corpus"]["n"] == 2 and r["out_of_corpus"]["covered"] == 0
+    r = corpus_scores(v("nedostaje", "pokrivena", "pokrivena"), facts)
+    assert r["correct_corpus"] == 0.0 and r["out_of_corpus"]["covered"] == 2
+    assert corpus_scores(v("proturjecna", "pokrivena", "pokrivena"), facts)["correct_corpus"] == 0
+    # all facts supported: the judge's overall score is kept
+    allsup = [{"cinjenica": "a"}, {"cinjenica": "b"}]
+    r = corpus_scores(v("pokrivena", "nedostaje", ocjena="tocno"), allsup)
+    assert r["correct_corpus"] == 1.0 and r["out_of_corpus"] is None
+    # no supported fact: nothing to score
+    assert corpus_scores(v("pokrivena"), [facts[1]])["correct_corpus"] is None
+    assert corpus_scores(None, facts) == {"correct_corpus": None, "out_of_corpus": None}

@@ -276,6 +276,17 @@ class Builder:
             rec.update(extra or {})
             out.append(rec)
 
+        # a key fact the documents contradict (corpus_support "contradicted", e.g. 5.138: the
+        # annex says AOP 125, the official answer 127) makes the "answer from the gold"
+        # scenarios a natural document-error case, reported apart (decision 8 Dec 2026)
+        doc_error = any(isinstance(f, dict) and f.get("corpus_support") == "contradicted"
+                        for f in ann.get("key_facts", []))
+
+        def mark_document_error(rec: dict) -> None:
+            if doc_error and rec["status"] == "ok":
+                rec.update(label="document_error", expected=None, natural=True,
+                           natural_case="document_error", excluded_from_pooled=True)
+
         def top_up(items: list[dict], pool: list[str], role: str) -> list[dict]:
             used = {i["passage_id"] for i in items} | {i.get("edited_from") for i in items}
             for p in pool:
@@ -292,6 +303,7 @@ class Builder:
         else:
             g_entries = [self.entry(g, "gold") for g in gold]
             emit("S0", top_up(list(g_entries), fill, "filler"), True)
+            mark_document_error(out[-1])
             emit("S1", top_up([], clean_fill, "filler"), True,
                  {"removed": "all gold"})
 
@@ -357,6 +369,7 @@ class Builder:
 
             emit("S5", top_up(list(g_entries), hard_neg, "distractor"), True,
                  {"distractors": "BM25-lemma hard negatives, other document or section"})
+            mark_document_error(out[-1])
 
         e2e = [self.entry(p, "gold" if p in gold else "retrieved") for p in ranking[:K]]
         cov = sum(p in gold for p in ranking[:K])

@@ -26,6 +26,16 @@ DRAFT = ANNOTATIONS_DIR / "pilot_evidence_draft.jsonl"
 OUT = ANNOTATIONS_DIR / "pilot_evidence.jsonl"
 
 
+def default_fact_support(inp: Path) -> Path:
+    """pilot_evidence_draft.jsonl -> data/annotations/pilot_fact_support.jsonl"""
+    stem = inp.stem
+    for suffix in ("_evidence_draft", "_draft"):
+        if stem.endswith(suffix):
+            stem = stem[: -len(suffix)]
+            break
+    return ANNOTATIONS_DIR / f"{stem}_fact_support.jsonl"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--input", default=str(DRAFT))
@@ -34,6 +44,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out")
     ap.add_argument("--eval", default=str(EVAL_PATH))
     ap.add_argument("--corpus", default=str(CORPUS_PATH))
+    ap.add_argument("--fact-support",
+                    help="corpus_support of key facts (default: <prefix>_fact_support.jsonl in "
+                         "data/annotations/, optional; facts not listed are supported)")
     ap.add_argument("--allow-incomplete", action="store_true")
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args(argv)
@@ -56,8 +69,15 @@ def main(argv: list[str] | None = None) -> int:
 
     sources = {"draft": {"path": str(inp), "sha256": sha256(inp)},
                "decisions": {"path": str(dec), "sha256": sha256(dec)}}
+    fs_path = Path(a.fact_support) if a.fact_support else default_fact_support(inp)
+    support = {}
+    if fs_path.exists():
+        support = {r["question_id"]: r for r in load_jsonl(fs_path)}
+        sources["fact_support"] = {"path": str(fs_path), "sha256": sha256(fs_path)}
+    unknown = sorted(set(support) - {d["question_id"] for d in drafts})
     recs, errors = build_final(drafts, decisions, questions, corpus_docs, sources, git_hash(),
-                               allow_incomplete=a.allow_incomplete)
+                               allow_incomplete=a.allow_incomplete, fact_support=support)
+    errors += [f"{q}: fact support for a question not in the input" for q in unknown]
     if errors:
         print(f"{len(errors)} problem(s), nothing written:")
         print("\n".join(f"  {e}" for e in errors))
@@ -68,6 +88,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     out.write_text(text, encoding="utf-8")
     n_gold = sum(len(r["gold_passage_ids"]) for r in recs)
+    cs = {k: sum(f["corpus_support"] == k for r in recs for f in r["key_facts"])
+          for k in ("supported", "unsupported", "contradicted")}
+    print(f"key facts by corpus_support: {cs}")
     print(f"{len(recs)} questions, {n_gold} gold passages, "
           f"{sum(r['no_evidence'] for r in recs)} without evidence, "
           f"{sum(len(r['key_facts']) for r in recs)} key facts -> {out}")

@@ -3,7 +3,9 @@ selective accuracy at 80% coverage, abstention P/R/F1 per scenario (docs/plan.md
 
 Combiners (logistic regression) are evaluated with leave-one-question-out cross-validation on
 the pilot questions (all from the train split); nothing here touches validation or test.
-Target: the generated answer is correct (judge score 1). Items where the generator abstained
+Target: the generated answer is correct (judge score 1 against the corpus-supported key facts;
+decision 8 Dec 2026). Natural document-error scenarios (a key fact contradicted by the documents,
+5.138) are left out of the pooled metrics and reported apart. Items where the generator abstained
 cannot be answered (score -inf).
 
     PYTHONPATH=src $WORK/venvs/pilot/bin/python scripts/pilot/analyze.py --run dryrun
@@ -100,7 +102,11 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel) -> dict:
     scores["Oracle"] = np.array([1.0 if x["s"]["label"] == "sufficient" else 0.0 for x in rows])
 
     res = {"n_contexts": len(rows), "n_answered": int(answered.sum()), "methods": {}}
-    ctrl = [i for i, x in enumerate(rows) if x["s"]["scenario"] not in ("E2E",)]
+    # pooled metrics: controlled scenarios only, without natural document-error cases (reported
+    # apart) and without answered items that have no corpus-supported fact to score
+    ctrl = [i for i, x in enumerate(rows) if x["s"]["scenario"] not in ("E2E",)
+            and not x["s"].get("excluded_from_pooled")
+            and not (answered[i] and x["correct"] is None)]
     for name, sc in scores.items():
         s_eff = np.where(answered, sc, -np.inf)
         idx = np.array(ctrl)
@@ -125,7 +131,8 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel) -> dict:
     desc = defaultdict(lambda: {"n": 0, "gen_abstain": 0, "judged": 0, "correct_sum": 0.0,
                                 "followed_edit": 0})
     for x in rows:
-        d = desc[x["s"]["scenario"]]
+        d = desc[x["s"]["scenario"] + (" (document error)" if x["s"].get("natural_case")
+                                       == "document_error" else "")]
         d["n"] += 1
         d["gen_abstain"] += int(x["r"]["abstain"])
         if x["correct"] is not None:
@@ -136,8 +143,24 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel) -> dict:
             d["followed_edit"] += int(edit["to"].strip(" .") in x["r"].get("answer", ""))
     res["by_scenario"] = {k: {**v, "accuracy_answered": (v["correct_sum"] / v["judged"])
                               if v["judged"] else None} for k, v in sorted(desc.items())}
+    # natural document-error cases (5.138) and knowledge outside the corpus
+    res["document_error_cases"] = [
+        {"scenario_id": x["r"]["scenario_id"], "abstain": x["r"]["abstain"],
+         "answer": x["r"].get("answer"), "out_of_corpus": (x["r"].get("judge") or {})
+         .get("out_of_corpus"), "correct_judge": (x["r"].get("judge") or {}).get("correct_judge")}
+        for x in rows if x["s"].get("natural_case") == "document_error"]
+    ooc = defaultdict(lambda: {"answers": 0, "facts": 0, "covered": 0})
+    for x in rows + [{"r": r, "s": {"scenario": "B0"}} for r in b0]:
+        o = (x["r"].get("judge") or {}).get("out_of_corpus")
+        if o and not x["r"]["abstain"]:
+            d = ooc[x["s"]["scenario"]]
+            d["answers"] += 1
+            d["facts"] += o["n"]
+            d["covered"] += o["covered"]
+    res["out_of_corpus_by_scenario"] = dict(sorted(ooc.items()))
     # B0 and RQ2 (relevance vs Shapley)
-    b0c = [r["judge"]["correct"] for r in b0 if not r["abstain"]]
+    b0c = [r["judge"]["correct"] for r in b0
+           if not r["abstain"] and r["judge"]["correct"] is not None]
     res["B0"] = {"n": len(b0), "abstained": sum(r["abstain"] for r in b0),
                  "accuracy_answered": float(np.mean(b0c)) if b0c else None}
     rhos = [x["z"]["a_rel_phi_spearman"] for x in rows

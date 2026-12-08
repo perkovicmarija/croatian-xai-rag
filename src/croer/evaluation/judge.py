@@ -88,3 +88,51 @@ def correctness(verdict: dict | None) -> float | None:
     if any(c.get("status") == "proturjecna" for c in verdict.get("cinjenice") or []):
         return 0.0
     return {"tocno": 1.0, "djelomicno": 0.5, "netocno": 0.0}.get(verdict.get("ocjena"))
+
+
+def fact_status(verdict: dict | None, n: int) -> list[str | None]:
+    """Per-fact status from the judge ("pokrivena" / "nedostaje" / "proturjecna"), aligned with
+    the n facts given to the judge (numbered 1..n in the prompt)."""
+    out: list[str | None] = [None] * n
+    for c in (verdict or {}).get("cinjenice") or []:
+        try:
+            i = int(c.get("br")) - 1
+        except (TypeError, ValueError):
+            continue
+        if 0 <= i < n:
+            out[i] = c.get("status")
+    return out
+
+
+def corpus_scores(verdict: dict | None, facts: list[dict]) -> dict:
+    """Completeness against the facts the corpus supports (decision 8 Dec 2026): facts marked
+    `corpus_support` unsupported / contradicted are tracked separately as knowledge outside the
+    corpus. When every fact is supported, `correct_corpus` equals the judge's overall score;
+    otherwise it is derived from the per-fact statuses of the supported facts: any contradicted
+    -> 0, all covered -> 1, some covered -> 0.5, none -> 0; None without supported facts."""
+    if not verdict:
+        return {"correct_corpus": None, "out_of_corpus": None}
+    st = fact_status(verdict, len(facts))
+    sup = [i for i, f in enumerate(facts) if f.get("corpus_support", "supported") == "supported"]
+    other = [i for i in range(len(facts)) if i not in sup]
+    if not other:
+        cc = correctness(verdict)
+    elif not sup:
+        cc = None
+    else:
+        ss = [st[i] for i in sup]
+        if "proturjecna" in ss:
+            cc = 0.0
+        elif all(x == "pokrivena" for x in ss):
+            cc = 1.0
+        else:
+            cc = 0.5 if "pokrivena" in ss else 0.0
+    ooc = None
+    if other:
+        ooc = {"n": len(other),
+               "covered": sum(st[i] == "pokrivena" for i in other),
+               "contradicted_by_answer": sum(st[i] == "proturjecna" for i in other),
+               "facts": [{"ref": facts[i].get("ref"), "corpus_support": facts[i]["corpus_support"],
+                          "status": st[i]} for i in other]}
+    return {"correct_corpus": cc, "out_of_corpus": ooc}
+

@@ -32,7 +32,7 @@ from pathlib import Path
 from croer.retrieval.bm25 import bm25_scores_tokens, tokenize
 
 APP_VERSION = "review-decisions-v1"
-FINAL_VERSION = "reviewed-evidence-v1"
+FINAL_VERSION = "reviewed-evidence-v2"  # v2 (8 Dec 2026): fact refs and corpus_support
 DECISIONS = ("correct", "drop", "fix")
 FACT_KINDS = ("rok", "iznos", "da_ne", "uvjet", "dokument", "ostalo")
 SUPPORT_ORDER = {"potpuna": 0, "djelomicna": 1, "nema": 2, None: 3}
@@ -122,12 +122,38 @@ def final_facts(rec: dict, draft: dict) -> list[dict]:
         d = facts.get(str(i), {})
         if d.get("decision") == "correct":
             out.append({"vrsta": f.get("vrsta", "ostalo"), "cinjenica": f.get("cinjenica", ""),
-                        "origin": "draft"})
+                        "origin": "draft", "ref": f"draft:{i + 1}"})
         elif d.get("decision") == "fix" and (d.get("text") or "").strip():
             out.append({"vrsta": f.get("vrsta", "ostalo"), "cinjenica": d["text"].strip(),
-                        "origin": "fixed", "draft_text": f.get("cinjenica", "")})
-    out += [{**f, "origin": "added"} for f in parse_missing(rec.get("missing_facts", ""))]
+                        "origin": "fixed", "draft_text": f.get("cinjenica", ""),
+                        "ref": f"draft:{i + 1}"})
+    out += [{**f, "origin": "added", "ref": f"added:{j + 1}"}
+            for j, f in enumerate(parse_missing(rec.get("missing_facts", "")))]
     return out
+
+
+CORPUS_SUPPORT = ("supported", "unsupported", "contradicted")
+
+
+def apply_fact_support(facts: list[dict], support: dict | None, qid: str) -> list[str]:
+    """Set `corpus_support` on every final fact from a fact-support record ({default, facts:
+    [{ref, corpus_support, note}]}; refs as in final_facts: "draft:N" = the app's fact N,
+    "added:N"). Facts not listed get the default ("supported"). Returns errors."""
+    errors = []
+    default = (support or {}).get("default", "supported")
+    by_ref = {x["ref"]: x for x in (support or {}).get("facts", [])}
+    refs = {f["ref"] for f in facts}
+    for ref, x in by_ref.items():
+        if ref not in refs:
+            errors.append(f"{qid}: fact support for {ref}, which is not a final fact")
+        if x.get("corpus_support") not in CORPUS_SUPPORT:
+            errors.append(f"{qid}: bad corpus_support {x.get('corpus_support')!r} for {ref}")
+    for f in facts:
+        x = by_ref.get(f["ref"], {})
+        f["corpus_support"] = x.get("corpus_support", default)
+        if x.get("note"):
+            f["corpus_support_note"] = x["note"]
+    return errors
 
 
 @dataclass
@@ -212,7 +238,8 @@ class PassageSearch:
 
 def build_final(drafts: list[dict], decisions: dict[str, dict], questions: dict[str, dict],
                 corpus_docs: dict[str, str], sources: dict, git: str | None = None,
-                allow_incomplete: bool = False) -> tuple[list[dict], list[str]]:
+                allow_incomplete: bool = False,
+                fact_support: dict[str, dict] | None = None) -> tuple[list[dict], list[str]]:
     """Reviewed annotations in the format the pilot reads (gold_passage_ids, key_facts). Returns
     (records, errors); with errors nothing should be written. Every question must be done unless
     allow_incomplete (then only done questions are written)."""
@@ -241,6 +268,7 @@ def build_final(drafts: list[dict], decisions: dict[str, dict], questions: dict[
         errors += [f"{qid}: evidence passage outside valid_doc_ids: {p}" for p in gold
                    if p in corpus_docs and corpus_docs[p] not in valid]
         facts = final_facts(rec, d)
+        errors += apply_fact_support(facts, (fact_support or {}).get(qid), qid)
         dropped = [{"vrsta": f.get("vrsta"), "cinjenica": f.get("cinjenica")}
                    for i, f in enumerate(d.get("key_facts") or [])
                    if rec["facts"].get(str(i), {}).get("decision") == "drop"]

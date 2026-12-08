@@ -156,13 +156,34 @@ def test_build_final_format(files):
     assert r1["gold_passage_ids"] == ["d1#0"] and r1["status"] == "reviewed"
     assert r1["key_facts"] == [
         {"vrsta": "rok", "cinjenica": "Rok je 30. 6. 2022.", "origin": "fixed",
-         "draft_text": "Rok je 30. 6."},
-        {"vrsta": "uvjet", "cinjenica": "Prijava online", "origin": "added"}]
+         "draft_text": "Rok je 30. 6.", "ref": "draft:1", "corpus_support": "supported"},
+        {"vrsta": "uvjet", "cinjenica": "Prijava online", "origin": "added", "ref": "added:1",
+         "corpus_support": "supported"}]
     assert r1["key_facts_dropped"] == [{"vrsta": "ostalo", "cinjenica": "Pointer."}]
     assert r1["key_facts_reference"] == "latest_amendment"
     assert r1["candidates"] == files["drafts"][0]["candidates"]
     assert r1["verified_by"] == "M.P." and r1["note"] == "provjereno" and r1["git_hash"] == "abc"
     assert r2["gold_passage_ids"] == [] and r2["no_evidence"] is True
+
+
+def test_build_final_fact_support(files):
+    s = _review_both(files)
+    support = {"c:1": {"default": "supported", "facts": [
+        {"ref": "draft:1", "corpus_support": "contradicted", "note": "doc says 1. 1."},
+        {"ref": "added:1", "corpus_support": "unsupported", "note": ""}]}}
+    recs, errors = build_final(files["drafts"], s.load(), files["questions"],
+                               files["corpus_docs"], {}, fact_support=support)
+    assert errors == []
+    f = recs[0]["key_facts"]
+    assert [x["corpus_support"] for x in f] == ["contradicted", "unsupported"]
+    assert f[0]["corpus_support_note"] == "doc says 1. 1." and "corpus_support_note" not in f[1]
+    assert recs[1]["key_facts"][0]["corpus_support"] == "supported"
+    # a reference to a dropped fact (draft:2) or a bad label is an error
+    bad = {"c:1": {"facts": [{"ref": "draft:2", "corpus_support": "unsupported"},
+                             {"ref": "draft:1", "corpus_support": "maybe"}]}}
+    _, errors = build_final(files["drafts"], s.load(), files["questions"], files["corpus_docs"],
+                            {}, fact_support=bad)
+    assert any("draft:2" in e for e in errors) and any("maybe" in e for e in errors)
 
 
 def test_build_final_rejects_incomplete_changed_or_invalid(files):

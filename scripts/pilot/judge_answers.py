@@ -1,5 +1,8 @@
 """Judge the generated pilot answers with gpt-6-luna (login node, container Python; network).
 Abstained answers (by the generator's own flag) are not judged for correctness.
+`judge.correct` is completeness against the corpus-supported key facts (decision 8 Dec 2026);
+`correct_judge` is the judge's overall score against all facts; `out_of_corpus` tracks the
+unsupported / contradicted facts.
 
     apptainer exec -B /lustre --env PYTHONPATH=$PWD/src $SIF python3 scripts/pilot/judge_answers.py --run dryrun
 Output: results/pilot/<run>/judged/<model>.jsonl (records + "judge" field).
@@ -68,7 +71,11 @@ def main() -> None:
         for r in recs:
             f = facts.get(r["question_id"], [])
             v, key = res.get(r["scenario_id"], (None, None))
-            r["judge"] = {"verdict": v, "cache_key": key, "correct": J.correctness(v),
+            cs = J.corpus_scores(v, f)
+            r["judge"] = {"verdict": v, "cache_key": key,
+                          # primary target: completeness against corpus-supported facts
+                          "correct": cs["correct_corpus"], "correct_judge": J.correctness(v),
+                          "out_of_corpus": cs["out_of_corpus"],
                           "numeric_fact_match": J.numeric_fact_match(f, r.get("answer", "")),
                           "key_facts_source": fact_src, "model": chat.dep_cfg["model"],
                           "model_version": chat.dep_cfg["model_version"],
