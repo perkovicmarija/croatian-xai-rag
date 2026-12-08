@@ -58,7 +58,10 @@ def main() -> None:
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         for r in recs:  # re-derive with the current parser (abstention rule of 19 Nov)
             r.update(parse_answer(r["raw"].get("text", "")))
-        todo = [r for r in recs if not r["abstain"] and r.get("answer")]
+        # pilot-v2 ("always answer"): every answer is judged, abstention is XES's decision;
+        # pilot-v1: answers the generator abstained on are not judged
+        todo = [r for r in recs if r.get("answer")
+                and (not r["abstain"] or r.get("prompt_version") == "pilot-v2")]
 
         def ask(r):
             q = qs[r["question_id"]]

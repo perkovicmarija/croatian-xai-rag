@@ -71,11 +71,13 @@ class Backend:
         self.llm = LLM(model=self.hf_id, dtype=s["dtype"], max_model_len=self.max_model_len,
                        gpu_memory_utilization=s["gpu_memory_utilization"],
                        enable_prefix_caching=s["enable_prefix_caching"],
+                       tensor_parallel_size=g.get("tensor_parallel_size", 1),
                        seed=cfg["sampling"]["seed"])
         self.tok = self.llm.get_tokenizer()
         self.seed = cfg["sampling"]["seed"]
         self.cache = LLMCache(self.hf_id)
         self.n_calls = 0
+        self.max_tokens = ANSWER_MAX_TOKENS
 
     def render(self, messages: list[dict]) -> list[int]:
         try:
@@ -127,7 +129,7 @@ class Backend:
                     "min_logprob": min(lps) if lps else None,
                     "finish_reason": c.finish_reason}
         return self._run("generate", [self.render(m) for m in msgs],
-                         {"temperature": 0.0, "max_tokens": ANSWER_MAX_TOKENS, "logprobs": 1},
+                         {"temperature": 0.0, "max_tokens": self.max_tokens, "logprobs": 1},
                          parse)
 
     def yes_prob(self, msgs: list[list[dict]], kind: str) -> list[dict]:
@@ -164,13 +166,14 @@ def subset(passages: list[dict], mask: int) -> list[dict]:
 
 
 def run_model(be: Backend, scenarios: list[dict], questions: dict[str, dict], out: Path,
-              run: str) -> None:
+              run: str, prompt_version: str = P.PROMPT_VERSION,
+              max_tokens: int = ANSWER_MAX_TOKENS) -> None:
     t0 = time.time()
     ok = [s for s in scenarios if s["status"] == "ok"]
     qids = sorted({s["question_id"] for s in scenarios})
     meta = {"model_key": be.key, "model": be.hf_id, "revision": be.revision, "run": run,
-            "prompt_version": P.PROMPT_VERSION, "git_hash": git_hash(),
-            "params": {"temperature": 0.0, "max_tokens": ANSWER_MAX_TOKENS, "seed": be.seed,
+            "prompt_version": prompt_version, "git_hash": git_hash(),
+            "params": {"temperature": 0.0, "max_tokens": max_tokens, "seed": be.seed,
                        "chat_template_kwargs": be.kw, "max_model_len": be.max_model_len}}
 
     def qa(s):
@@ -178,10 +181,11 @@ def run_model(be: Backend, scenarios: list[dict], questions: dict[str, dict], ou
         return q["question"], q["as_of_date"]
 
     # B0: no retrieval
-    b0 = be.generate([P.answer_messages(questions[q]["question"], questions[q]["as_of_date"], [])
-                      for q in qids])
+    be.max_tokens = max_tokens
+    b0 = be.generate([P.answer_messages(questions[q]["question"], questions[q]["as_of_date"], [],
+                                        prompt_version) for q in qids])
     # 1. answers
-    ans = be.generate([P.answer_messages(*qa(s), s["passages"]) for s in ok])
+    ans = be.generate([P.answer_messages(*qa(s), s["passages"], prompt_version) for s in ok])
     parsed = [parse_answer(a.get("text", "")) for a in ans]
     # 2. sufficiency over all subsets
     suff_jobs = [(i, m) for i, s in enumerate(ok) for m in all_masks(len(s["passages"]))]
@@ -203,7 +207,8 @@ def run_model(be: Backend, scenarios: list[dict], questions: dict[str, dict], ou
         for name, m in [("full", full), ("empty", 0)] + [(f"loo{j}", full & ~(1 << j))
                                                           for j in range(k)]:
             lp_jobs.append((i, name, m))
-    lps = be.answer_logprob([(P.answer_messages(*qa(ok[i]), subset(ok[i]["passages"], m)),
+    lps = be.answer_logprob([(P.answer_messages(*qa(ok[i]), subset(ok[i]["passages"], m),
+                                                prompt_version),
                               ans[i].get("text", "")) for i, _, m in lp_jobs])
 
     recs = []
@@ -243,6 +248,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--run", required=True)
     ap.add_argument("--scenarios", default=str(SCEN_DIR / "scenarios.jsonl"))
     ap.add_argument("--questions", nargs="*", default=None, help="subset (dry run)")
+    ap.add_argument("--prompt-version", default=P.PROMPT_VERSION, choices=sorted(P.ANSWER_PROMPTS))
+    ap.add_argument("--max-tokens", type=int, default=ANSWER_MAX_TOKENS)
     a = ap.parse_args(argv)
     cfg = yaml.safe_load((CONFIGS_DIR / "models.yaml").read_text())
     scen = [json.loads(x) for x in Path(a.scenarios).read_text(encoding="utf-8").splitlines()]
@@ -251,7 +258,8 @@ def main(argv: list[str] | None = None) -> None:
     questions = {json.loads(x)["question_id"]: json.loads(x)
                  for x in EVAL_PATH.read_text(encoding="utf-8").splitlines()}
     be = Backend(a.model, cfg)
-    run_model(be, scen, questions, RESULTS_DIR / "pilot" / a.run, a.run)
+    run_model(be, scen, questions, RESULTS_DIR / "pilot" / a.run, a.run, a.prompt_version,
+              a.max_tokens)
 
 
 if __name__ == "__main__":

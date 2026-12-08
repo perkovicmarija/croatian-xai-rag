@@ -63,10 +63,35 @@ def question_block(question: str, as_of_date: str | None) -> str:
     return f"Datum pitanja: {as_of_date or 'nepoznat'}\nPitanje: {' '.join(question.split())}"
 
 
-def answer_messages(question: str, as_of_date: str | None, passages: list[dict]) -> list[dict]:
-    return [{"role": "system", "content": SYSTEM},
+# pilot-v2 (8 Dec 2026, Marija): the generator always answers; abstention is left to the
+# decision module (XES). It states missing, conflicting or outdated information inside the
+# answer instead of refusing, and gives a complete answer (conditions, deadlines, amounts).
+SYSTEM_V2 = (
+    "Ti si asistent koji odgovara na pitanja prijavitelja o natječaju iz Nacionalnog plana "
+    "oporavka i otpornosti. Odgovaraš isključivo na hrvatskom jeziku i isključivo na temelju "
+    "danih dokumenata, uzimajući u obzir datum pitanja i razdoblje valjanosti dokumenata. "
+    "Uvijek daj najbolji mogući odgovor iz dokumenata. Ako nešto u dokumentima ne piše, ako si "
+    "dokumenti proturječe ili nisu valjani na datum pitanja, to izričito navedi u odgovoru, ali "
+    "se ne suzdržavaj od odgovora."
+)
+
+ANSWER_INSTRUCTIONS_V2 = (
+    "Vrati samo JSON objekt bez ikakvog drugog teksta, u obliku:\n"
+    '{"odgovor": "<potpun odgovor u najviše 6 rečenica: izravan odgovor na pitanje te svi '
+    'bitni uvjeti, rokovi, iznosi i upute iz dokumenata>", "citirani_id": ["D1"]}\n'
+    'U "citirani_id" navedi oznake dokumenata na kojima se odgovor temelji.'
+)
+
+ANSWER_PROMPTS = {"pilot-v1": (SYSTEM, ANSWER_INSTRUCTIONS),
+                  "pilot-v2": (SYSTEM_V2, ANSWER_INSTRUCTIONS_V2)}
+
+
+def answer_messages(question: str, as_of_date: str | None, passages: list[dict],
+                    version: str = PROMPT_VERSION) -> list[dict]:
+    system, instructions = ANSWER_PROMPTS[version]
+    return [{"role": "system", "content": system},
             {"role": "user", "content": f"Dokumenti:\n{context_block(passages)}\n\n"
-             f"{question_block(question, as_of_date)}\n\n{ANSWER_INSTRUCTIONS}"}]
+             f"{question_block(question, as_of_date)}\n\n{instructions}"}]
 
 
 def sufficiency_messages(question: str, as_of_date: str | None,

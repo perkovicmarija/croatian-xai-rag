@@ -1,4 +1,5 @@
-# Generators: three families of similar size, each fits one A100 40 GB in bf16.
+# Generators: three families of similar size, each fits one A100 40 GB in bf16, plus one larger
+# model (qwen27) on two GPUs.
 # The main model is chosen after the Croatian pilot.
 generators:
   qwen:
@@ -13,6 +14,13 @@ generators:
   eurollm:
     hf_id: utter-project/EuroLLM-9B-Instruct-2512
     chat_template_kwargs: {}
+  qwen27:
+    # Larger model for pilot-v2 (8 Dec 2026): same family as qwen, so the comparison isolates
+    # model size. bf16 weights about 55.6 GB -> 2 x A100 40 GB with tensor parallelism.
+    hf_id: Qwen/Qwen3.5-27B
+    # downloaded revision 81a287ca (the runner records the snapshot actually loaded)
+    chat_template_kwargs: {enable_thinking: false}
+    tensor_parallel_size: 2
 
 serving:
   vllm_image: vllm-0.32.0-cu129.sif   # Supek driver 565 -> CUDA 12.x, not CUDA 13

@@ -75,18 +75,22 @@ def loqo_scores(X: np.ndarray, y: np.ndarray, groups: list[str]) -> np.ndarray:
     return out
 
 
-def analyze_model(recs: list[dict], scen: dict[str, dict], rel) -> dict:
+def analyze_model(recs: list[dict], scen: dict[str, dict], rel, threshold: float = 1.0) -> dict:
     ctx = [r for r in recs if r["record"] == "context"]
     b0 = [r for r in recs if r["record"] == "B0"]
+    # pilot-v2: the generator always answers, so every item is answerable and XES alone decides;
+    # the generator's own abstention (phrase) becomes baseline A0
+    force = bool(ctx) and ctx[0].get("prompt_version") == "pilot-v2"
     rows = []
     for r in ctx:
         s = scen[r["scenario_id"]]
         z = features(r, s, rel(r["question_id"], s["passages"]))
-        corr = r["judge"]["correct"] if not r["abstain"] else None
+        judged = (r.get("judge") or {}).get("judged", not r["abstain"])
+        corr = r["judge"]["correct"] if (judged and (force or not r["abstain"])) else None
         rows.append({"r": r, "s": s, "z": z, "correct": corr})
     groups = [x["r"]["question_id"] for x in rows]
-    answered = np.array([not x["r"]["abstain"] for x in rows])
-    y = np.array([1.0 if (x["correct"] or 0) >= 1 else 0.0 for x in rows])
+    answered = np.array([True if force else not x["r"]["abstain"] for x in rows])
+    y = np.array([1.0 if (x["correct"] or 0) >= threshold else 0.0 for x in rows])
     corr_val = np.array([x["correct"] if x["correct"] is not None else 0.0 for x in rows])
 
     def zcol(name):
@@ -94,6 +98,8 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel) -> dict:
                         float)
 
     scores = {"A1": np.ones(len(rows))}
+    if force:
+        scores["A0"] = np.array([0.0 if x["r"]["abstain"] else 1.0 for x in rows])
     for name, col in SINGLE.items():
         scores[name] = np.nan_to_num(zcol(col), nan=-1e9)
     for name, cols in FEATURE_SETS.items():
@@ -102,7 +108,8 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel) -> dict:
     scores["XES"] = scores["M6"]
     scores["Oracle"] = np.array([1.0 if x["s"]["label"] == "sufficient" else 0.0 for x in rows])
 
-    res = {"n_contexts": len(rows), "n_answered": int(answered.sum()), "methods": {}}
+    res = {"n_contexts": len(rows), "n_answered": int(answered.sum()), "force_answer": force,
+           "correct_threshold": threshold, "n_positive": int(y.sum()), "methods": {}}
     # pooled metrics: controlled scenarios only, without natural document-error cases (reported
     # apart) and without answered items that have no corpus-supported fact to score
     ctrl = [i for i, x in enumerate(rows) if x["s"]["scenario"] not in ("E2E",)
@@ -201,6 +208,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--scenarios", default=str(SCEN_DIR / "scenarios.jsonl"))
+    ap.add_argument("--correct-threshold", type=float, default=1.0,
+                    help="target: judge.correct >= this (pilot-v2: 0.5, decision 8 Dec 2026)")
     ap.add_argument("--embeddings", help="BGE-M3 directory matching the corpus the scenarios "
                     "were built from (default: results/embeddings/bge-m3)")
     a = ap.parse_args()
@@ -215,7 +224,7 @@ def main() -> None:
     all_res = {"run": a.run, "git_hash": git_hash(), "coverage": COVERAGE, "models": {}}
     for path in sorted((base / "judged").glob("*.jsonl")):
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
-        all_res["models"][path.stem] = analyze_model(recs, scen, rel)
+        all_res["models"][path.stem] = analyze_model(recs, scen, rel, a.correct_threshold)
     (base / "analysis.json").write_text(json.dumps(all_res, indent=1, ensure_ascii=False,
                                                    default=float))
     md = markdown(all_res, a.run)

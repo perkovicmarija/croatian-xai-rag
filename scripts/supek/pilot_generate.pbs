@@ -18,9 +18,11 @@ SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
 [ -f "$SHIMS/torchcodec/__init__.py" ] || { echo "missing $SHIMS"; exit 1; }
 RUN=${RUN:?set RUN}
 MODELS=${MODELS:-"qwen gemma eurollm"}
+[ -n "$MODELS_PLUS" ] && MODELS="${MODELS_PLUS//+/ }"   # qsub -v cannot pass spaces
 QARGS=""
 [ -n "$QUESTIONS" ] && QARGS="--questions ${QUESTIONS//+/ }"
 [ -n "$SCENARIOS" ] && QARGS="$QARGS --scenarios $SCENARIOS"
+QARGS="$QARGS --prompt-version ${PROMPT:-pilot-v1} --max-tokens ${MAX_TOKENS:-256}"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 for M in $MODELS; do
   echo "===== $M $(date) ====="
