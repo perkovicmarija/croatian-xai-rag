@@ -111,8 +111,91 @@ def status(rec: dict | None) -> str:
     return "not_started" if not rec else rec.get("status", "in_progress")
 
 
+# ------------------------------------------------------------------ proposals (8 Dec 2026)
+# Optional suggested ratings in judge_check_proposals.csv (next to the sample). For an item that
+# has no rating record yet the form is pre-filled from the proposal; edits stay in the session
+# (a draft) and nothing is written until "Gotovo". The final record then also keeps the original
+# proposal and the list of fields the rater changed. Items that already have a record ignore it.
+PROP_FACT = {"pokrivena": "covered", "djelomično": "partial", "djelomicno": "partial",
+             "nedostaje": "missing", "proturječna": "contradicted",
+             "proturjecna": "contradicted"}
+PROP_OVERALL = {"1": "correct", "1.0": "correct", "0.5": "partial", "0,5": "partial",
+                "0": "incorrect", "0.0": "incorrect"}
+
+
+@st.cache_resource
+def proposals(path: str, mtime: float) -> tuple[dict[str, dict], list[str]]:
+    """{item_id: proposal record}, problems. `item` is the app's item number or an item id."""
+    import csv
+
+    its = items(CFG["input"])
+    ids = [x["item_id"] for x in its]
+    out, issues = {}, []
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        for n, row in enumerate(csv.DictReader(fh), 2):
+            key = (row.get("item") or "").strip()
+            iid = ids[int(key) - 1] if key.isdigit() and 0 < int(key) <= len(ids) else key
+            if iid not in ids:
+                issues.append(f"redak {n}: nepoznata stavka {key!r}")
+                continue
+            it = its[ids.index(iid)]
+            if (row.get("question_id") or "").strip() not in ("", it["question_id"]):
+                issues.append(f"redak {n}: question_id ne odgovara stavci {key}")
+                continue
+            facts = {}
+            for part in (row.get("facts") or "").split(";"):
+                if "=" in part:
+                    br, val = (x.strip() for x in part.split("=", 1))
+                    if val.lower() in PROP_FACT:
+                        facts[br] = PROP_FACT[val.lower()]
+                    else:
+                        issues.append(f"redak {n}: nepoznat status {val!r}")
+            wc = (row.get("wrong_claims") or "").strip()
+            out[iid] = {"facts": facts,
+                        "overall": PROP_OVERALL.get((row.get("overall") or "").strip()),
+                        "wrong_claims": int(wc) if wc.isdigit() else None,
+                        "wrong_claims_text": "\n".join(
+                            x.strip() for x in (row.get("wrong_claims_text") or "").split(" | ")
+                            if x.strip()),
+                        "note": (row.get("note") or "").strip()}
+    return out, issues
+
+
+def proposal_map() -> tuple[dict[str, dict], list[str]]:
+    path = Path(CFG.get("proposals") or Path(CFG["input"]).with_name(
+        "judge_check_proposals.csv"))
+    if not path.exists():
+        return {}, []
+    return proposals(str(path), path.stat().st_mtime)
+
+
+def drafts() -> dict[str, dict]:
+    return st.session_state.setdefault("_drafts", {})
+
+
+def draft_for(iid: str, recs: dict) -> dict | None:
+    """The session draft of an unrated item with a proposal (created on first view)."""
+    if iid in recs:
+        return None
+    props, _ = proposal_map()
+    if iid not in props:
+        return None
+    d = drafts()
+    if iid not in d:
+        p = props[iid]
+        d[iid] = {"item_id": iid, "status": "in_progress", "facts": dict(p["facts"]),
+                  "overall": p["overall"], "wrong_claims": p["wrong_claims"],
+                  "wrong_claims_text": p["wrong_claims_text"], "note": p["note"],
+                  "started_at": now(), "_proposal": json.loads(json.dumps(p))}
+    return d[iid]
+
+
 def update(iid: str, fn) -> None:
     recs = load_ratings()
+    draft = draft_for(iid, recs)
+    if draft is not None:  # proposal draft: stays in the session until "Gotovo"
+        fn(draft)
+        return
     it = next(x for x in items(CFG["input"]) if x["item_id"] == iid)
     rec = recs.get(iid) or {"item_id": iid, "status": "in_progress", "facts": {},
                             "overall": None, "wrong_claims": None, "wrong_claims_text": "",
@@ -186,10 +269,26 @@ def cb_field(iid, name, key):
 
 def cb_done(iid):
     it = next(x for x in items(CFG["input"]) if x["item_id"] == iid)
-    probs = problems(load_ratings().get(iid), it)
+    recs = load_ratings()
+    draft = draft_for(iid, recs)
+    probs = problems(draft if draft is not None else recs.get(iid), it)
     if probs:
         return
-    update(iid, lambda r: r.update(status="done", done_at=now()))
+    if draft is not None:  # first write of a proposal-based rating: final + proposal kept apart
+        prop = draft.pop("_proposal")
+        rec = {k: v for k, v in draft.items()}
+        changed = [k for k in ("overall", "wrong_claims", "wrong_claims_text", "note")
+                   if rec.get(k) != prop.get(k)]
+        changed += [f"fact {br}" for br in sorted(set(rec["facts"]) | set(prop["facts"]),
+                                                  key=lambda x: int(x) if x.isdigit() else 0)
+                    if rec["facts"].get(br) != prop["facts"].get(br)]
+        rec.update(status="done", done_at=now(), rater=CFG["annotator"], updated_at=now(),
+                   app_version=APP_VERSION, proposal=prop, changed_from_proposal=changed)
+        recs[iid] = rec
+        save(recs)
+        drafts().pop(iid, None)
+    else:
+        update(iid, lambda r: r.update(status="done", done_at=now()))
     if CFG.get("git", True):
         git_commit_push(f"Judge check ratings ({CFG['annotator']})")
     recs = load_ratings()
@@ -228,13 +327,21 @@ def main() -> None:
         (st.sidebar.success if last["result"] == "ok" else st.sidebar.error)(
             f"git {last['time'][11:19]}: {last['result']}")
     it = next(x for x in its if x["item_id"] == iid)
-    rec = recs.get(iid) or {}
+    draft = draft_for(iid, recs)
+    rec = recs.get(iid) or draft or {}
+    _, prop_issues = proposal_map()
+    if prop_issues:
+        st.sidebar.warning("Prijedlozi: " + "; ".join(prop_issues[:5]))
     n = ids.index(iid) + 1
     st.progress(done / len(ids), text=f"Ocijenjeno {done}/{len(ids)}")
     with st.expander("Pravila ocjenjivanja", expanded=True):
         st.markdown(RULES)
     st.header(f"{n}. pitanje {it['question_id'].split(':')[1]}")
     st.caption("Model, scenarij i ocjene sudaca namjerno nisu prikazani.")
+    if draft is not None:
+        st.info("Obrazac je popunjen **prijedlogom ocjene**. Ništa nije spremljeno kao tvoja "
+                "ocjena dok ne klikneš „Gotovo“; tada se uz tvoju ocjenu zasebno spremaju i "
+                "prijedlog i polja koja si promijenila.")
     st.subheader(f"Pitanje (datum {it['as_of_date']})")
     text(it["question"])
     st.subheader("Službeni odgovor")

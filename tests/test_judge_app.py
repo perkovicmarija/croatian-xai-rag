@@ -67,3 +67,44 @@ def test_judge_app_saves_and_is_blind(tmp_path, monkeypatch):
     assert any("Važeći odgovor" in s.value for s in at.success)  # amended answer highlighted
     assert any("Pravila" in e.label for e in at.expander)
     assert any("Prikaži prave odlomke" in e.label for e in at.expander)
+
+
+def test_proposals_prefill_without_saving_until_done(tmp_path, monkeypatch):
+    st_testing = pytest.importorskip("streamlit.testing.v1")
+    sample = _items(tmp_path)
+    ratings = tmp_path / "ratings.jsonl"
+    # item a1 already has the rater's own (in-progress) record: the proposal must not touch it
+    ratings.write_text(json.dumps({"item_id": "a1", "status": "in_progress",
+                                   "facts": {"1": "missing"}, "overall": None,
+                                   "wrong_claims": None, "wrong_claims_text": "",
+                                   "note": ""}) + "\n", encoding="utf-8")
+    (tmp_path / "judge_check_proposals.csv").write_text(
+        "item,question_id,facts,wrong_claims,wrong_claims_text,overall,note\n"
+        "1,c:1,1=pokrivena;2=pokrivena,0,,1,should be ignored\n"
+        "2,c:2,1=djelomično,2,tvrdnja A | tvrdnja B,0.5,prijedlog\n", encoding="utf-8")
+    monkeypatch.setenv("CROER_REVIEW_CONFIG", json.dumps(
+        {"input": str(sample), "decisions": str(ratings), "annotator": "M.P.", "git": False}))
+    monkeypatch.setenv("CROER_REVIEW_TOKEN", "tok")
+    at = st_testing.AppTest.from_file(str(APP), default_timeout=30)
+    at.query_params["token"] = "tok"
+    at.run()
+    assert at.segmented_control(key="jf|a1|1").value == "Nedostaje"  # own record wins
+    at.session_state["nav"] = "b2"
+    at.run()
+    assert not at.exception
+    assert any("prijedlogom" in i.value for i in at.info)
+    assert at.segmented_control(key="jf|b2|1").value == "Djelomično"
+    assert at.segmented_control(key="jo|b2").value == "0,5"
+    assert at.segmented_control(key="jw|b2").value == "2"
+    assert at.text_area(key="jt|b2").value == "tvrdnja A\ntvrdnja B"
+    before = ratings.read_text(encoding="utf-8")
+    at.segmented_control(key="jf|b2|1").set_value("Pokrivena").run()  # rater changes a fact
+    assert ratings.read_text(encoding="utf-8") == before  # nothing saved before "Gotovo"
+    next(b for b in at.button if "Gotovo" in b.label).click().run()
+    recs = {json.loads(x)["item_id"]: json.loads(x) for x in
+            ratings.read_text(encoding="utf-8").splitlines()}
+    r = recs["b2"]
+    assert r["status"] == "done" and r["facts"] == {"1": "covered"}
+    assert r["proposal"]["facts"] == {"1": "partial"} and r["changed_from_proposal"] == ["fact 1"]
+    assert r["overall"] == "partial" and r["wrong_claims"] == 2
+    assert recs["a1"]["facts"] == {"1": "missing"} and "proposal" not in recs["a1"]

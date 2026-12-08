@@ -204,3 +204,17 @@ PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.review
 - **Agreement**: `scripts/pilot/judge_agreement.py` gives Cohen's κ for Astra, Luna and Sol at
   fact level and for "correct ≥ 0.5", plus wrong claims (`results/pilot/judge_agreement.json`).
   The largest disagreements with Astra are written to `results/pilot/judge_disagreements.md`.
+- **Proposals (optional)**: `data/annotations/judge_check_proposals.csv` with the columns
+  `item` (the app's item number or the item id), `question_id`, `facts`
+  (`1=pokrivena;2=nedostaje;3=proturječna`; values pokrivena / djelomično / nedostaje /
+  proturječna), `wrong_claims` (number), `wrong_claims_text` (claims separated by ` | `),
+  `overall` (1, 0.5 or 0) and `note`.
+  - For an item without a rating record the form is pre-filled from the proposal. Edits stay in
+    the session, and nothing is saved as the rating until "Gotovo".
+  - The final record then keeps the original proposal (`proposal`) and the fields the rater
+    changed (`changed_from_proposal`).
+  - Items that already have a record ignore the proposal.
+- **Blind readable export**: `scripts/pilot/export_judge_check_blind.py` writes
+  `data/annotations/judge_check_blind.md` (not in git): item numbers and fact numbers as in the
+  app, the valid official answer, the facts with corpus support and the system answer.
+
