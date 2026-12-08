@@ -56,7 +56,11 @@ def model_tables(recs: list[dict], scen: dict, facts: dict) -> dict:
         groups[group_key(r, s)].append((r, s))
     out = {}
     for g, items in groups.items():
-        ans = [(r, s) for r, s in items if not r["abstain"]]
+        # pilot-v2 ("always answer"): every answer counts as given; "abstained" then reports
+        # how often the answer itself says it cannot answer (phrase), not a refusal
+        force = items[0][0].get("prompt_version") == "pilot-v2"
+        ans = [(r, s) for r, s in items if force or not r["abstain"]]
+        phrase = sum(r["abstain"] for r, _ in items)
         acc, comp, cc, cite_any, cite_prec, follow, wrong = [], [], [], [], [], [], []
         for r, s in ans:
             j = r.get("judge") or {}
@@ -80,7 +84,7 @@ def model_tables(recs: list[dict], scen: dict, facts: dict) -> dict:
                 if r["scenario"] == "S4" and edit:
                     follow.append(float(edit["to"].strip(" .") in (r.get("answer") or "")))
         out[g] = {"n": len(items), "answered": len(ans),
-                  "abstention_rate": 1 - len(ans) / len(items) if items else None,
+                  "abstention_rate": phrase / len(items) if items else None,
                   "accuracy": mean(acc), "completeness_supported": mean(comp),
                   "correct_corpus": mean(cc),
                   "correct_ge_0.5": mean([None if c is None else float(c >= 0.5) for c in cc]),
