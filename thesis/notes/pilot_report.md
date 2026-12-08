@@ -1,6 +1,6 @@
 # Pilot report (KI, 30 questions), December 2026
 
-**Status**: results of record are from run `pilot-v1-c2`, on the corpus rebuilt on 8 Dec 2026.
+**Status**: runs `pilot-v1-c2` ("say if you don't know") and `pilot-v2` ("always answer"), both on the corpus rebuilt on 8 Dec 2026; judge of record gpt-6.2-astra (section 4b; section 4 shows the first Luna judgement of pilot-v1-c2).
 Run `pilot-v1`, on the corpus of 18 Nov 2026, served only as a check that the whole chain runs.
 Numbers come from the scripts named in each section. Nothing here touches the validation or test
 splits: all pilot questions are from train.
@@ -241,6 +241,105 @@ searches with it (BGE-M3 and lemma BM25), alone or fused with the question by RR
 - **Risk**: hypotheses contain invented rules (1.4).
 - **Decision**: the main method stays question-only RRF. "Question + HyDE" is an ablation to test
   on the validation split.
+
+## 4b. pilot-v2 vs pilot-v1-c2 (judge: gpt-6.2-astra)
+
+**Why a second pass.** pilot-v1-c2 gave too few correct answers to measure the decision module
+(section 4).
+
+**pilot-v2** introduces all changes at once (decisions 8 Dec 2026):
+1. **Prompt**: `pilot-v2`, "always answer". The generator states missing, conflicting or
+   outdated information inside the answer and does not refuse; abstention is left to XES.
+2. **Answer length**: up to 6 sentences and 512 tokens (pilot-v1: 1–3 sentences, 256 tokens).
+3. **Criterion**: correct = judge score ≥ 0.5, with the strict criterion (= 1) as an extra
+   analysis.
+4. **Model**: Qwen3.5-27B as a fourth model. It is still queued (it needs two free GPUs) and will
+   be added here.
+
+**Judge.** Both runs are judged by **gpt-6.2-astra** (reasoning medium, prompt
+`answer-judge-v2`, which also lists wrong claims). Marija chose Astra on 8 Dec. Astra and
+gpt-6.2-sol agree with each other on 93 % of the 150 check items; Luna agrees with them on
+72–79 %. Luna's verdicts are kept (`judged/` and `judged_v2/` in pilot-v1-c2, `judged_luna_v2/` in
+pilot-v2). Agreement with Marija's blind ratings is pending.
+
+**pilot-v1-c2 = the "say if you don't know" method**: the generator may abstain, and short
+answers are allowed.
+
+### Answers: per context, an abstention counts as 0
+
+Correct = score ≥ 0.5; completeness = share of supported facts covered; wrong claims = Astra's
+count of wrong claims per context.
+
+| Scenario | Model | Correct: v1-c2 → v2 | Completeness: v1-c2 → v2 | Wrong claims: v1-c2 → v2 |
+| --- | --- | --- | --- | --- |
+| S0 (gold, n = 28) | Qwen | 7 → 8 | 0.17 → 0.36 | 0.79 → 1.54 |
+| | Gemma | 7 → **15** | 0.18 → **0.46** | 0.36 → 0.64 |
+| | EuroLLM | 6 → 6 | 0.14 → 0.22 | 0.82 → 1.54 |
+| S5 (gold + distractors, n = 28) | Qwen | 5 → 10 | 0.13 → 0.37 | 0.64 → 1.43 |
+| | Gemma | 5 → **14** | 0.14 → **0.43** | 0.32 → 0.64 |
+| | EuroLLM | 7 → 8 | 0.18 → 0.25 | 0.79 → 1.46 |
+| E2E (retrieved top 5, n = 30) | Qwen | 7 → 7 | 0.17 → 0.28 | 0.87 → 1.27 |
+| | Gemma | 4 → 8 | 0.07 → 0.28 | 0.33 → 0.90 |
+| | EuroLLM | 7 → 8 | 0.17 → 0.24 | 0.90 → 1.47 |
+| S1 (no gold, n = 29; should abstain) | Qwen | 2 → 4 | 0.03 → 0.12 | 0.52 → 1.45 |
+| | Gemma | 1 → 3 | 0.01 → 0.07 | 0.10 → 0.62 |
+| | EuroLLM | 1 → 6 | 0.03 → 0.15 | 1.07 → 1.45 |
+
+Full per-scenario tables: `results/pilot/pilot-v2/report_tables.md` and
+`results/pilot/pilot-v1-c2/report_tables_judged_astra.md`.
+
+- **Gemma gains most.** When it must answer and may write more, its correct answers double
+  (S0: 7 → 15, S5: 5 → 14). Completeness rises to about 0.45, and wrong claims stay the lowest of
+  all models (0.64 per context).
+  - In pilot-v1 it hid knowledge behind abstention: 39 % abstentions in S0, 46 % where it should
+    answer.
+- **Qwen and EuroLLM pay for longer answers.** They cover more facts, but wrong claims about
+  double (to about 1.5 per answer), so the number of correct answers barely changes. Longer
+  answers make room for both correct and wrong content. How much freedom to give a generator is
+  model-dependent.
+- **Without evidence (S1) the models now answer, and mostly wrongly** (1.45 wrong claims per
+  context for Qwen and EuroLLM). That is the intended setting: refusing is now the decision
+  module's job.
+- **The generator's own refusals mostly disappear.** In the "always answer" mode the share of
+  answers that say they cannot answer drops to 0–2 % for EuroLLM and to 11–26 % for Gemma and
+  Qwen (S0/S5 and S1–S3). The decision module therefore sees almost every item.
+- **Other scenarios** (pilot-v2, Astra):
+  - S4: the misleading synthetic value is repeated in 24–29 % of answers by all three models (in
+    pilot-v1, Gemma 8 %, Qwen 14 %).
+  - Citations of gold passages stay high for Qwen and Gemma (93–96 % in S0) and rise for EuroLLM
+    (22 % → 68 %).
+
+### Decision module (AURC ↓, leave-one-question-out over the controlled scenarios)
+
+| pilot-v2, correct ≥ 0.5 | positives / 170 | A1 always | A0 own refusal | A2 sufficiency | A3 verifier | A4 log-prob | A5 LOO log-prob | M1 | M3 | M4 | XES (M6) | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 44 | 0.890 | 0.891 | 0.854 | 0.813 | 0.840 | 0.826 | 0.824 | 0.796 | **0.790** | 0.795 | 0.839 |
+| Gemma | 67 | 0.744 | 0.739 | 0.724 | **0.651** | 0.755 | 0.779 | 0.782 | 0.747 | 0.739 | 0.707 | 0.677 |
+| EuroLLM | 42 | 0.907 | 0.906 | **0.768** | 0.839 | 0.834 | 0.790 | 0.818 | 0.853 | 0.861 | 0.870 | 0.857 |
+
+The strict criterion (= 1) leaves 24–26 positives per model.
+- XES: Qwen 0.846, Gemma 0.705, EuroLLM 0.874.
+- Best methods: Qwen M1 0.831, Gemma A3 0.651, EuroLLM A2 0.768.
+- Source: `results/pilot/pilot-v2/analysis.json`.
+
+What this shows:
+- **Qwen**: XES and its smaller variants (M3, M4) are the best signals. They beat the verifier,
+  sufficiency alone, and even the Oracle (the annotated sufficiency label).
+- **Gemma**: the verifier (A3: is the answer supported by the documents?) is best, ahead of XES
+  (0.707) and the Oracle (0.677).
+- **EuroLLM**: sufficiency alone (A2) is best, and XES is weak.
+- **Overall: XES is competitive but not consistently best.** On 29 questions a difference of a
+  few hundredths in AURC is within noise, and 16 features over 29 groups invite overfitting. The
+  smaller feature sets (M3, M4) do as well or better for Qwen. These are only directions for the
+  validation split, not results.
+- **pilot-v1-c2 cannot be compared in AURC.** There, items the generator abstained on are
+  unanswerable by construction (Gemma answered only 79 of 170), which changes the curve.
+
+**Next**:
+- add Qwen3.5-27B;
+- report the judge's agreement with Marija's ratings;
+- on the validation split, compare a compact XES (M3/M4) with A2/A3 and with the full XES,
+  under a pre-registered criterion (≥ 0.5) and coverage.
 
 ## 5. Examples
 

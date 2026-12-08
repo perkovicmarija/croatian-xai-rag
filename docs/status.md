@@ -110,8 +110,10 @@ Last updated: **8 Dec 2026**.
 1. **Pilot done (8 Dec)**: report `thesis/notes/pilot_report.md` (run `pilot-v1-c2` on the
    rebuilt corpus). Meeting with the supervisor around 15 Dec: workshop decision (SlavicNLP 9 Jan
    2027) and the four open points in `docs/decisions.md` ("Open after the pilot").
-2. **pilot-v2 running** (8 Dec): small models job 2248309, Qwen3.5-27B queued after the smoke
-   test (job 2248307, waits for 2 free GPUs); then report pilot-v2 next to pilot-v1-c2.
+2. **pilot-v2 done for the three small models** (8 Dec; judge gpt-6.2-astra; report section 4b):
+   Gemma doubles its correct answers, Qwen/EuroLLM add wrong claims; XES competitive but not
+   consistently best. Qwen3.5-27B still queued (smoke job 2248307 waits for 2 GPUs; the full
+   27B run starts automatically after it).
 3. **Marija: blind judge check**, 150 answers:
    `python -m croer.review --judge data/annotations/judge_validation_sample.jsonl`
    (`docs/review_app.md`); then `scripts/pilot/judge_agreement.py`.
