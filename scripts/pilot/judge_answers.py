@@ -46,6 +46,7 @@ def key_facts() -> tuple[dict[str, list[dict]], str]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
+    ap.add_argument("--out", default="judged", help="output folder under the run (e.g. judged_v2)")
     a = ap.parse_args()
     base = RESULTS_DIR / "pilot" / a.run
     qs = {json.loads(x)["question_id"]: json.loads(x)
@@ -53,7 +54,7 @@ def main() -> None:
     facts, fact_src = key_facts()
     chat = AzureChat()
     chat.policy = RetryPolicy(max_attempts=10, base_delay=5.0, max_delay=120.0)
-    (base / "judged").mkdir(exist_ok=True)
+    (base / a.out).mkdir(exist_ok=True)
     for path in sorted(base.glob("*.jsonl")):
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         for r in recs:  # re-derive with the current parser (abstention rule of 19 Nov)
@@ -79,12 +80,14 @@ def main() -> None:
                           # primary target: completeness against corpus-supported facts
                           "correct": cs["correct_corpus"], "correct_judge": J.correctness(v),
                           "out_of_corpus": cs["out_of_corpus"],
+                          "wrong_claims": (len(v.get("krive_tvrdnje") or [])
+                                           if v and "krive_tvrdnje" in v else None),
                           "numeric_fact_match": J.numeric_fact_match(f, r.get("answer", "")),
                           "key_facts_source": fact_src, "model": chat.dep_cfg["model"],
                           "model_version": chat.dep_cfg["model_version"],
                           "prompt_version": J.PROMPT_VERSION, "params": J.PARAMS,
                           "judged": r["scenario_id"] in res}
-        (base / "judged" / path.name).write_text(
+        (base / a.out / path.name).write_text(
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")
         print(path.name, len(todo), "judged", chat.stats)
 

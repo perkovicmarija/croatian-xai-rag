@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import re
 
-PROMPT_VERSION = "answer-judge-v1"
-PARAMS = {"reasoning_effort": "none", "temperature": 0, "seed": 42, "max_completion_tokens": 500}
+PROMPT_VERSION = "answer-judge-v2"  # v2 (8 Dec 2026): also lists wrong claims in the answer
+PARAMS = {"reasoning_effort": "none", "temperature": 0, "seed": 42, "max_completion_tokens": 800}
 
 SYSTEM = ("Ti si strogi ocjenjivač odgovora na pitanja prijavitelja o natječaju iz Nacionalnog "
           "plana oporavka i otpornosti. Odgovaraš isključivo valjanim JSON-om, bez drugog teksta.")
@@ -37,8 +37,12 @@ Zadatak: usporedi odgovor sustava sa službenim odgovorom.
   pokriven, ništa bitno proturječno) ili "netocno" (bitna činjenica proturječna ili odgovor
   promašuje pitanje).
 - "suzdrzavanje": true ako sustav zapravo ne odgovara (kaže da ne zna ili da nema informacija).
+- "krive_tvrdnje": popis tvrdnji iz odgovora sustava koje su netočne, tj. proturječe službenom
+  odgovoru ili navode rok, iznos, uvjet ili pravilo koje nije točno (kratki citat ili sažetak
+  svake). Tvrdnje koje su točne ili ih službeni odgovor samo ne spominje, a nisu u suprotnosti s
+  njim, ne navodi. Prazan popis ako nema netočnih tvrdnji.
 Ako je službeni odgovor kasnije izmijenjen, vrijedi zadnja izmjena.
-Vrati JSON: {{"cinjenice": [{{"br": 1, "status": "..."}}], "ocjena": "tocno" | "djelomicno" | "netocno", "suzdrzavanje": false, "obrazlozenje": "jedna kratka rečenica"}}"""
+Vrati JSON: {{"cinjenice": [{{"br": 1, "status": "..."}}], "ocjena": "tocno" | "djelomicno" | "netocno", "suzdrzavanje": false, "krive_tvrdnje": ["..."], "obrazlozenje": "jedna kratka rečenica"}}"""
 
 
 def reference_text(q: dict) -> str:
