@@ -35,7 +35,10 @@ def free_port(start: int, tries: int = 50) -> int:
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="python -m croer.review",
                                  description="Review key facts and gold evidence.")
-    ap.add_argument("input", help="evidence draft JSONL (question_id, key_facts, candidates)")
+    ap.add_argument("input", help="evidence draft JSONL (question_id, key_facts, candidates), "
+                                  "or with --judge a judge-check sample")
+    ap.add_argument("--judge", action="store_true",
+                    help="blind manual check of the answer judge (croer.review.judge_app)")
     ap.add_argument("--annotator", default="M.P.", help="initials stored as verified_by")
     ap.add_argument("--decisions", help="decisions JSONL (default: derived from the input name "
                                         "and annotator, in data/annotations/)")
@@ -54,8 +57,14 @@ def main(argv: list[str] | None = None) -> None:
     inp = Path(a.input).resolve()
     if not inp.exists():
         raise SystemExit(f"input not found: {inp}")
-    dec = Path(a.decisions).resolve() if a.decisions else default_decisions_path(
-        inp, a.annotator, ANNOTATIONS_DIR)
+    if a.decisions:
+        dec = Path(a.decisions).resolve()
+    elif a.judge:
+        slug = "" if a.annotator == "M.P." else "_" + "".join(
+            c for c in a.annotator.lower() if c.isalnum())
+        dec = ANNOTATIONS_DIR / f"judge_validation_ratings{slug}.jsonl"
+    else:
+        dec = default_decisions_path(inp, a.annotator, ANNOTATIONS_DIR)
     cfg = {"input": str(inp), "decisions": str(dec), "annotator": a.annotator,
            "eval": str(Path(a.eval).resolve()), "corpus": str(Path(a.corpus).resolve()),
            "notes": a.notes, "git": not a.no_git}
@@ -70,7 +79,8 @@ def main(argv: list[str] | None = None) -> None:
           "token)\n", flush=True)
     from streamlit.web import cli as stcli
 
-    sys.argv = ["streamlit", "run", str(Path(__file__).with_name("app.py")),
+    app = "judge_app.py" if a.judge else "app.py"
+    sys.argv = ["streamlit", "run", str(Path(__file__).with_name(app)),
                 "--server.address", HOST, "--server.port", str(port),
                 "--server.headless", "true", "--browser.gatherUsageStats", "false",
                 "--server.fileWatcherType", "none", "--server.runOnSave", "false",

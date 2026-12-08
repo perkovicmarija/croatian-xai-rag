@@ -110,9 +110,12 @@ Last updated: **8 Dec 2026**.
 1. **Pilot done (8 Dec)**: report `thesis/notes/pilot_report.md` (run `pilot-v1-c2` on the
    rebuilt corpus). Meeting with the supervisor around 15 Dec: workshop decision (SlavicNLP 9 Jan
    2027) and the four open points in `docs/decisions.md` ("Open after the pilot").
-2. Next technical steps after the meeting: judge validation (150 answers), the target and
-   force-answer decisions, then annotation of the full KI set.
-3. Marija confirms the 4 answer quotes.
+2. **pilot-v2 running** (8 Dec): small models job 2248309, Qwen3.5-27B queued after the smoke
+   test (job 2248307, waits for 2 free GPUs); then report pilot-v2 next to pilot-v1-c2.
+3. **Marija: blind judge check**, 150 answers:
+   `python -m croer.review --judge data/annotations/judge_validation_sample.jsonl`
+   (`docs/review_app.md`); then `scripts/pilot/judge_agreement.py`.
+4. Marija confirms the 4 answer quotes.
 5. Judge choice: 150 manually rated examples (`gpt-6-luna` vs `gpt-oss-120b`).
 6. Pending manual fix: KI Q&A 3.53 has "Invalid DateTime" as answer date in the source PDF.
 7. Legal acts into the corpus from HTML by article (later).

@@ -1,0 +1,260 @@
+"""Streamlit UI for the manual check of the LLM answer judge (plan §8). Started by
+`python -m croer.review --judge data/annotations/judge_validation_sample.jsonl`.
+
+Blind by design: the sample file holds only the question, the official answer (with amendments),
+the key facts and the system answer. The model, the scenario and the judge's verdict are not in
+it, so nothing here can show them. Every change is saved at once to the ratings file (one record
+per item); "Gotovo" commits and pushes it. UI text is Croatian, code and comments English.
+"""
+
+from __future__ import annotations
+
+import hmac
+import html
+import json
+import os
+import subprocess
+import threading
+from pathlib import Path
+
+import streamlit as st
+
+from croer.review.store import load_jsonl, now
+
+CFG = json.loads(os.environ.get("CROER_REVIEW_CONFIG", "{}"))
+FACT = {"covered": "Pokrivena", "missing": "Nedostaje", "contradicted": "Proturječna"}
+FACT_R = {v: k for k, v in FACT.items()}
+OVERALL = {"correct": "Točno", "partial": "Djelomično", "incorrect": "Netočno"}
+OVERALL_R = {v: k for k, v in OVERALL.items()}
+ICON = {"not_started": "⚪", "in_progress": "🟡", "done": "✅"}
+APP_VERSION = "judge-ratings-v1"
+
+st.set_page_config(page_title="Provjera suca", page_icon="⚖️", layout="wide")
+
+
+def check_token() -> None:
+    expected = os.environ.get("CROER_REVIEW_TOKEN")
+    if not expected or st.session_state.get("_auth"):
+        return
+    given = str(st.query_params.get("token", "") or st.session_state.get("_token_input", ""))
+    if given and hmac.compare_digest(given.strip(), expected):
+        st.session_state["_auth"] = True
+        st.query_params["token"] = given.strip()
+        return
+    st.error("Pristup nije dopušten: adresa nema ispravan token.")
+    st.text_input("Zalijepi token iz terminala (redak „Token:“)", key="_token_input",
+                  type="password")
+    st.stop()
+
+
+@st.cache_resource
+def items(path: str) -> list[dict]:
+    return load_jsonl(Path(path))
+
+
+def ratings_path() -> Path:
+    return Path(CFG["decisions"])
+
+
+def load_ratings() -> dict[str, dict]:
+    p = ratings_path()
+    return {r["item_id"]: r for r in load_jsonl(p)} if p.exists() else {}
+
+
+def save(recs: dict[str, dict]) -> None:
+    order = {it["item_id"]: i for i, it in enumerate(items(CFG["input"]))}
+    p = ratings_path()
+    tmp = p.with_name(f".{p.name}.tmp")
+    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n"
+                           for r in sorted(recs.values(), key=lambda r: order.get(r["item_id"],
+                                                                                  10**6))),
+                   encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def problems(rec: dict | None, it: dict) -> list[str]:
+    rec = rec or {}
+    out = [f"Činjenica {f['br']}: odaberi ocjenu." for f in it["key_facts"]
+           if (rec.get("facts") or {}).get(str(f["br"])) not in FACT]
+    if rec.get("overall") not in OVERALL:
+        out.append("Odaberi ukupnu ocjenu.")
+    if rec.get("wrong_claims") is None:
+        out.append("Upiši broj krivih tvrdnji (0 ako ih nema).")
+    return out
+
+
+def status(rec: dict | None) -> str:
+    return "not_started" if not rec else rec.get("status", "in_progress")
+
+
+def update(iid: str, fn) -> None:
+    recs = load_ratings()
+    it = next(x for x in items(CFG["input"]) if x["item_id"] == iid)
+    rec = recs.get(iid) or {"item_id": iid, "status": "in_progress", "facts": {},
+                            "overall": None, "wrong_claims": None, "wrong_claims_text": "",
+                            "note": "", "started_at": now()}
+    fn(rec)
+    rec.update(rater=CFG["annotator"], updated_at=now(), app_version=APP_VERSION)
+    if rec["status"] == "done" and problems(rec, it):
+        rec["status"] = "in_progress"
+    recs[iid] = rec
+    save(recs)
+
+
+@st.cache_resource
+def git_state() -> dict:
+    return {"lock": threading.Lock(), "last": None}
+
+
+def git_commit_push(message: str) -> None:
+    gs, path = git_state(), ratings_path()
+
+    def run():
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+        with gs["lock"]:
+            msg = "ok"
+            for cmd in (["git", "add", "--", str(path)],
+                        ["git", "commit", "-q", "-m", message, "--", str(path)],
+                        ["git", "push", "-q"]):
+                r = subprocess.run(cmd, check=False, cwd=path.resolve().parent, env=env,
+                                   capture_output=True, text=True, timeout=120)
+                out = (r.stdout + r.stderr).strip()
+                if r.returncode and not (cmd[1] == "commit" and "nothing" in out):
+                    msg = f"{cmd[1]} nije uspio: {out[-300:]}"
+                    break
+            gs["last"] = {"time": now(), "result": msg}
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def bind(key: str, value):
+    st.session_state[key] = value
+    return key
+
+
+def cb_fact(iid, br, key):
+    label = st.session_state.get(key)
+    if label is None:  # second click on the selected button: keep the rating
+        return
+    update(iid, lambda r: r["facts"].update({str(br): FACT_R[label]}))
+
+
+def cb_overall(iid, key):
+    label = st.session_state.get(key)
+    if label is None:
+        return
+    update(iid, lambda r: r.update(overall=OVERALL_R[label]))
+
+
+WRONG = ["0", "1", "2", "3", "4", "5+"]
+
+
+def cb_wrong(iid, key):
+    label = st.session_state.get(key)
+    if label is None:
+        return
+    update(iid, lambda r: r.update(wrong_claims=5 if label == "5+" else int(label)))
+
+
+def cb_field(iid, name, key):
+    update(iid, lambda r: r.update({name: st.session_state.get(key)}))
+
+
+def cb_done(iid):
+    it = next(x for x in items(CFG["input"]) if x["item_id"] == iid)
+    probs = problems(load_ratings().get(iid), it)
+    if probs:
+        return
+    update(iid, lambda r: r.update(status="done", done_at=now()))
+    if CFG.get("git", True):
+        git_commit_push(f"Judge check ratings ({CFG['annotator']})")
+    recs = load_ratings()
+    ids = [x["item_id"] for x in items(CFG["input"])]
+    i = ids.index(iid)
+    nxt = [x for x in ids[i + 1:] + ids[:i] if status(recs.get(x)) != "done"]
+    if nxt:
+        st.session_state["nav"] = nxt[0]
+
+
+def text(t: str, color: str | None = None) -> None:
+    style = f"color:{color};" if color else ""
+    st.markdown(f"<div style='{style}'>{html.escape(t or '').replace(chr(10), '<br>')}</div>",
+                unsafe_allow_html=True)
+
+
+def main() -> None:
+    if not CFG:
+        st.error("Pokreni s: python -m croer.review --judge <uzorak>")
+        st.stop()
+    check_token()
+    its = items(CFG["input"])
+    recs = load_ratings()
+    ids = [x["item_id"] for x in its]
+    st.sidebar.title("Provjera suca")
+    done = sum(status(recs.get(i)) == "done" for i in ids)
+    st.sidebar.progress(done / len(ids), text=f"Gotovo {done}/{len(ids)}")
+    if "nav" not in st.session_state:
+        st.session_state["nav"] = next((i for i in ids if status(recs.get(i)) != "done"), ids[0])
+    iid = st.sidebar.radio("Odgovori", ids, key="nav",
+                           format_func=lambda x: f"{ICON[status(recs.get(x))]} "
+                                                 f"{ids.index(x) + 1}. "
+                                                 f"{next(i for i in its if i['item_id'] == x)['question_id'].split(':')[1]}")
+    last = git_state()["last"]
+    if last:
+        (st.sidebar.success if last["result"] == "ok" else st.sidebar.error)(
+            f"git {last['time'][11:19]}: {last['result']}")
+    it = next(x for x in its if x["item_id"] == iid)
+    rec = recs.get(iid) or {}
+    n = ids.index(iid) + 1
+    st.header(f"{n}. pitanje {it['question_id'].split(':')[1]}")
+    st.caption("Model, scenarij i ocjena suca namjerno nisu prikazani. Ocijeni odgovor sustava "
+               "prema službenom (važećem) odgovoru, kao što to radi sudac.")
+    st.subheader(f"Pitanje (datum {it['as_of_date']})")
+    text(it["question"])
+    st.subheader("Službeni odgovor")
+    am = it.get("answer_amendments") or []
+    if am:
+        st.success(f"**Važeći odgovor** (izmjena {am[-1].get('item_no')}, {am[-1].get('date')}):"
+                   f"\n\n{' '.join(am[-1]['text'].split())}")
+        st.markdown(f"<span style='color:gray'>Zamijenjeni odgovor ({it.get('answer_date')}):"
+                    "</span>", unsafe_allow_html=True)
+        text(it["official_answer"], "gray")
+    else:
+        text(it["official_answer"])
+    st.subheader("Odgovor sustava")
+    st.info(it["system_answer"])
+    st.subheader("Ključne činjenice: je li svaka pokrivena u odgovoru sustava?")
+    for f in it["key_facts"]:
+        a, b = st.columns([7, 5])
+        a.markdown(f"**{f['br']}.** ({f.get('vrsta') or '?'}) {f['cinjenica']}")
+        key = bind(f"jf|{iid}|{f['br']}", FACT.get((rec.get("facts") or {}).get(str(f["br"]))))
+        b.segmented_control(f"Činjenica {f['br']}", list(FACT.values()), key=key,
+                            on_change=cb_fact, args=(iid, f["br"], key),
+                            label_visibility="collapsed")
+    st.subheader("Ukupno")
+    okey = bind(f"jo|{iid}", OVERALL.get(rec.get("overall")))
+    st.segmented_control("Ukupna ocjena", list(OVERALL.values()), key=okey,
+                         on_change=cb_overall, args=(iid, okey),
+                         help="Točno: sve bitne činjenice pokrivene, ništa proturječno. "
+                              "Djelomično: dio pokriven, ništa bitno proturječno. Netočno: "
+                              "bitna činjenica proturječna ili odgovor promašuje pitanje.")
+    st.markdown("**Broj krivih tvrdnji u odgovoru sustava** (proturječe službenom odgovoru ili "
+                "navode krivi rok, iznos, uvjet ili pravilo; tvrdnje koje službeni odgovor samo "
+                "ne spominje ne računaju se)")
+    wc = rec.get("wrong_claims")
+    wkey = bind(f"jw|{iid}", None if wc is None else ("5+" if wc >= 5 else str(wc)))
+    st.segmented_control("Krive tvrdnje", WRONG, key=wkey, on_change=cb_wrong,
+                         args=(iid, wkey), label_visibility="collapsed")
+    tkey = bind(f"jt|{iid}", rec.get("wrong_claims_text", ""))
+    st.text_area("Koje su to tvrdnje (kratko, po jedna u retku; nije obavezno)", key=tkey,
+                 on_change=cb_field, args=(iid, "wrong_claims_text", tkey), height=70)
+    nkey = bind(f"jn|{iid}", rec.get("note", ""))
+    st.text_area("Napomena", key=nkey, on_change=cb_field, args=(iid, "note", nkey), height=70)
+    probs = problems(rec, it)
+    if probs:
+        st.warning("Prije „Gotovo“:\n\n" + "\n".join(f"- {p}" for p in probs))
+    st.button("Gotovo → sljedeće", type="primary", disabled=bool(probs), on_click=cb_done,
+              args=(iid,))
+
+
+main()

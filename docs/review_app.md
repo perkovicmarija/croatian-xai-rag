@@ -170,3 +170,29 @@ for the commits.
 /usr/bin/python3.11 -m venv --without-pip /lustre/scratch/mperkovi2/venvs/review
 /lustre/scratch/mperkovi2/venvs/dev/bin/uv pip install --python /lustre/scratch/mperkovi2/venvs/review/bin/python streamlit numpy pyyaml pytest
 ```
+
+## Judge check (blind)
+
+The second mode of the app is the manual check of the LLM answer judge (plan §8). Start it with:
+
+```
+PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.review --judge data/annotations/judge_validation_sample.jsonl
+```
+
+- **Sample**: `data/annotations/judge_validation_sample.jsonl`, 150 answers from run `pilot-v1-c2`,
+  frozen and built by `scripts/pilot/judge_validation_sample.py`.
+  - 50 per model, all scenarios and B0.
+  - All answers Luna judged correct, the rest split between partial and incorrect.
+  - At most 2–3 per question and model.
+  - It always includes 5.153.
+- **Blind**: the sample file contains only the question, the official answer (the latest
+  amendment marked as valid), the key facts and the system answer. The model, the scenario and
+  Luna's verdict are in `judge_validation_key.jsonl`, which the app never reads.
+- **Rating**: for every key fact, Pokrivena / Nedostaje / Proturječna; an overall Točno /
+  Djelomično / Netočno; the number of wrong claims (0–5+), optionally which ones; and a note.
+  Clicking the selected button again keeps the rating.
+- **Saving**: every change goes to `data/annotations/judge_validation_ratings.jsonl`; "Gotovo"
+  commits and pushes it.
+- **Agreement**: `scripts/pilot/judge_agreement.py` compares the ratings with judge v1 (`judged/`)
+  and judge v2 (`judged_v2/`). It reports accuracy, Cohen's κ (also linear weighted), the binary
+  criteria (≥ 0.5 and = 1), per-fact agreement, and agreement on wrong claims (v2).
