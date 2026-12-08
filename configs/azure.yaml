@@ -22,6 +22,24 @@ openai:
       # in Azure Cost Management. cached_input null = billed as input.
       price_per_1m_tokens: {input: 0.10, cached_input: null, output: 0.50}
       price_note: "provisional, OpenAI price list; check in Azure Cost Management"
+    # Stronger judge candidates (deployed 8 Dec 2026, same resource). Reasoning cannot be turned
+    # off (reasoning_effort low | medium | high) and temperature is fixed at the default (1), so
+    # outputs are not repeatable across calls: the cached answer is the result of record.
+    judge_astra:
+      deployment_env: AZURE_OPENAI_DEPLOYMENT_JUDGE_ASTRA
+      model: gpt-6.2-astra
+      model_version: "2026-11-17"
+      deployment_type: GlobalStandard
+      # PROVISIONAL: third-party list (models.litellm.ai, Dec 2026); check in Azure Cost Management
+      price_per_1m_tokens: {input: 8.0, cached_input: null, output: 40.0}
+      price_note: "provisional, third-party list; check in Azure Cost Management"
+    judge_sol:
+      deployment_env: AZURE_OPENAI_DEPLOYMENT_JUDGE_SOL
+      model: gpt-6.2-sol
+      model_version: "2026-11-17"
+      deployment_type: GlobalStandard
+      price_per_1m_tokens: {input: 2.0, cached_input: null, output: 10.0}
+      price_note: "provisional, third-party list; check in Azure Cost Management"
 
 document_intelligence:
   endpoint_env: AZURE_DI_ENDPOINT

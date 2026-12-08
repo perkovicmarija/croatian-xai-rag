@@ -47,12 +47,28 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--out", default="judged", help="output folder under the run (e.g. judged_v2)")
+    ap.add_argument("--judge", default="judge", choices=["judge", "judge_sol", "judge_astra"],
+                    help="deployment role in configs/azure.yaml (judge = gpt-6-luna)")
+    ap.add_argument("--reasoning", default=None, choices=["low", "medium", "high"],
+                    help="reasoning effort for judges that cannot turn it off (Sol, Astra)")
+    ap.add_argument("--only-sample", action="store_true",
+                    help="judge only the items of the judge-check sample")
     a = ap.parse_args()
     base = RESULTS_DIR / "pilot" / a.run
     qs = {json.loads(x)["question_id"]: json.loads(x)
           for x in EVAL_PATH.read_text(encoding="utf-8").splitlines()}
     facts, fact_src = key_facts()
-    chat = AzureChat()
+    chat = AzureChat(deployment=a.judge)
+    params = dict(J.PARAMS)
+    if a.judge != "judge":  # Sol/Astra: no temperature 0, reasoning always on
+        params.pop("temperature", None)
+        params["reasoning_effort"] = a.reasoning or "medium"
+        params["max_completion_tokens"] = 6000  # room for reasoning tokens
+    sample = None
+    if a.only_sample:
+        sample = {(k["model"], k["scenario_id"]) for k in map(json.loads, (
+            ANNOTATIONS_DIR / "judge_validation_key.jsonl").read_text(encoding="utf-8")
+            .splitlines()) if k["run"] == a.run}
     chat.policy = RetryPolicy(max_attempts=10, base_delay=5.0, max_delay=120.0)
     (base / a.out).mkdir(exist_ok=True)
     for path in sorted(base.glob("*.jsonl")):
@@ -62,12 +78,13 @@ def main() -> None:
         # pilot-v2 ("always answer"): every answer is judged, abstention is XES's decision;
         # pilot-v1: answers the generator abstained on are not judged
         todo = [r for r in recs if r.get("answer")
-                and (not r["abstain"] or r.get("prompt_version") == "pilot-v2")]
+                and (not r["abstain"] or r.get("prompt_version") == "pilot-v2")
+                and (sample is None or (path.stem, r["scenario_id"]) in sample)]
 
         def ask(r):
             q = qs[r["question_id"]]
             rec = chat.complete(J.judge_messages(q, facts.get(r["question_id"], []),
-                                                 r["answer"]), **J.PARAMS)
+                                                 r["answer"]), **params)
             return parse_json(message_text(rec)), rec["key"]
 
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
@@ -85,7 +102,7 @@ def main() -> None:
                           "numeric_fact_match": J.numeric_fact_match(f, r.get("answer", "")),
                           "key_facts_source": fact_src, "model": chat.dep_cfg["model"],
                           "model_version": chat.dep_cfg["model_version"],
-                          "prompt_version": J.PROMPT_VERSION, "params": J.PARAMS,
+                          "prompt_version": J.PROMPT_VERSION, "params": params,
                           "judged": r["scenario_id"] in res}
         (base / a.out / path.name).write_text(
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")

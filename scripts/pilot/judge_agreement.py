@@ -3,7 +3,7 @@
 to the run in judge_validation_key.jsonl).
 
 Reported per judge version found in the run (judged/ = answer-judge-v1, judged_v2/ = v2, when
-present):
+present; judged_sol/ = gpt-6.2-sol, judged_astra/ = gpt-6.2-astra, on the sample):
 * overall score (correct / partial / incorrect): accuracy, Cohen's kappa, linear weighted kappa,
   confusion matrix;
 * binary correct at >= 0.5 (pilot-v2 criterion) and = 1 (strict): accuracy, kappa;
@@ -76,7 +76,9 @@ def main() -> None:
     ratings = {r["item_id"]: r for r in load(ANNOTATIONS_DIR / "judge_validation_ratings.jsonl")
                if r.get("status") == "done"}
     out = {"items": len(items), "rated": len(ratings), "judges": {}}
-    for folder in ("judged", "judged_v2"):
+    run_dirs = {RESULTS_DIR / "pilot" / k["run"] for k in keys.values()}
+    folders = sorted({d.name for rd in run_dirs for d in rd.glob("judged*") if d.is_dir()})
+    for folder in folders:
         cache = {}
         pairs = []
         for iid, h in ratings.items():
