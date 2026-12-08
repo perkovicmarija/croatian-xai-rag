@@ -1,7 +1,7 @@
 # Project status
 
 Read this at the start of every session; update it at the end of every task (CLAUDE.md).
-Last updated: **19 Nov 2026**.
+Last updated: **8 Dec 2026**.
 
 ## Current state
 
@@ -75,6 +75,9 @@ Last updated: **19 Nov 2026**.
 - **Review app (19 Nov)**: `python -m croer.review <draft>` (Streamlit, 127.0.0.1 + token,
   venv `$WORK/venvs/review`); final annotations by `scripts/pilot/finalize_review.py`
   (`thesis/notes/2026-11-19-review-app.md`).
+- **GitHub access (8 Dec)**: after Srce's security notice, the passphrase-less account key
+  `id_ed25519` was removed from GitHub; pushes use a repository deploy key with a passphrase
+  (`id_ed25519_croer`), unlocked per session with `github-unlock` (`docs/supek.md`).
 - **Dependencies**: `uv.lock` maintained on Supek with uv 0.13.9 (`docs/supek.md`).
 
 ## Open decisions (and why they are open)

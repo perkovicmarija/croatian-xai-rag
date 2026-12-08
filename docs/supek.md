@@ -159,6 +159,23 @@ $WORK/venvs/dev/bin/uv pip install --python $WORK/venvs/review/bin/python stream
 PYTHONPATH=src $WORK/venvs/review/bin/python -m croer.review data/annotations/pilot_evidence_draft.jsonl
 ```
 
+## GitHub access from Supek
+
+Since 8 Dec 2026, Supek pushes to GitHub with a **repository deploy key with write access**:
+`~/.ssh/id_ed25519_croer`, protected by a passphrase. Srce reported that the earlier key
+`~/.ssh/id_ed25519` had no passphrase; it was account-wide, and it was removed from GitHub on
+8 Dec 2026.
+
+- `~/.ssh/config` (`Host github.com`) uses only this key, through an ssh-agent on the fixed socket
+  `~/.ssh/agent.sock`.
+- **Once per session**, in a Supek terminal, run `github-unlock` (`~/bin/github-unlock`). It
+  starts the agent if needed and asks for the passphrase. The key then stays unlocked for 12 h on
+  that login node.
+- While the key is unlocked, `git push` works from every terminal, from the review app and from
+  Claude Code. When the key is not unlocked, push fails with `Permission denied (publickey)`: run
+  `github-unlock` again.
+- Never keep a private key without a passphrase on Supek (Srce's rule for shared systems).
+
 ## Known pitfalls
 
 - **torchcodec crashes `import vllm` (fixed 17 Nov 2026 with a shim).** The image
