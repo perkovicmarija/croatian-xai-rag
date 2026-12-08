@@ -159,6 +159,16 @@ scenarios.
    which makes 80 % coverage unreachable. A "force answer" prompt would let XES alone decide.
 3. **Contexts larger than k = 5** (8 of 170, up to 9 passages): exclude them from the XAI
    analysis, or keep the 5 best-ranked gold passages.
+5. **Proposal for the meeting: pilot-v2.** Introduce at once, in one new pilot pass:
+   - a "force answer" prompt;
+   - longer answers;
+   - a milder correctness criterion;
+   - a larger model as the fourth generator (27–31B, 2 GPUs).
+
+   The goal is not to attribute the gain to each change, but to get enough correct answers to
+   measure XES at all. The judge check (point 4) runs in parallel on the existing pilot-v1-c2
+   answers, so that Luna is corrected before pilot-v2. The decisions on the criterion and the
+   prompt belong to Marija and the supervisor.
 4. **Judge validation first**: 5.153 shows `gpt-6-luna` marking correct answers as
    contradictions (an added time "11:00"). The 150-answer manual check comes before any accuracy
    claim.

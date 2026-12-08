@@ -203,6 +203,24 @@ What the pilot does show:
 Run `pilot-v1` (before the rebuild) gives the same picture; its numbers differ only slightly
 (`results/pilot/pilot-v1/report_tables.md`).
 
+### Where is the loss: retrieval or the answer?
+
+Mean share of the corpus-supported key facts covered per question; an abstention counts as 0.
+
+| Model | Perfect retrieval (S0, n = 28) | Real retrieval, a gold passage in the top 5 (E2E, n = 20) | Real retrieval, no gold passage in the top 5 (E2E, n = 9) |
+| --- | --- | --- | --- |
+| Qwen | 0.25 | 0.25 | 0.00 |
+| Gemma | 0.19 | 0.14 | 0.11 |
+| EuroLLM | 0.19 | 0.20 | 0.11 |
+
+- **Both stages lose**, but today **the larger loss is on the answer side**. Even with the gold
+  evidence, the models cover only about a fifth to a quarter of the supported facts.
+- **Retrieval remains a real limitation.** For about a third of the questions (9 of 29) it
+  brings no gold passage into the top 5, and those questions are almost lost. When a gold passage
+  is retrieved, the result matches perfect retrieval.
+- **HyDE brings little** on this pilot (≤ +0.037 R@5). That does not mean retrieval is solved.
+- **The answer-side loss is overstated in part by the judge** (5.153).
+
 ### HyDE (retrieval, optional experiment)
 
 `scripts/pilot/hyde.py` (prompt `hyde-v1`, results in `results/hyde/eval.json`). Each generator
