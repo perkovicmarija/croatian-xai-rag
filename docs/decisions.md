@@ -70,6 +70,60 @@
 | 8 Dec 2026 | **Key facts carry `corpus_support`** (supported / unsupported / contradicted; Marija's labels in `data/annotations/pilot_fact_support.jsonl`, merged by `finalize_review.py`; pilot: 83 / 14 / 1). **Answer completeness is scored only against supported facts**; unsupported and contradicted facts are tracked separately as knowledge outside the corpus (`judge.out_of_corpus`). **5.138** (annex 3 #0074 says AOP 125, the answer 127) is a natural document-error case, not an ordinary S0 | Marija: the system can only be expected to know what the corpus says |
 | 8 Dec 2026 | Implementation of the rule above: `judge.correct` = completeness on supported facts. When every fact is supported it is the judge's overall score as before; otherwise it is derived from the per-fact statuses of the supported facts (any contradicted 0, all covered 1, some 0.5, none 0). The judge's overall score stays as `correct_judge`. The same target is used in every scenario (the analysis pools them). For a question with a contradicted fact, S0 **and S5** (both give the erroneous gold and expect an answer) are labelled `document_error`, left out of pooled metrics and reported apart | One target across pooled scenarios; S5 has the same erroneous gold as S0 |
 
+## Proposals awaiting Marija's confirmation
+
+Nothing below has been changed in code or data yet.
+
+### P1 (8 Dec 2026): the call-page snapshot leaks a later state (5.153)
+
+The problem:
+- `npoo_ki_call_page#0000/#0001` were saved after the call closed, but they carry
+  `valid_from` = 2022-04-01 (publication).
+- Besides "Status: ZATVOREN", they show a later Q&A count ("Pitanja i odgovori (320)") and the
+  form list with 2nd-amendment file names (valid only from 11 May 2022).
+- On any earlier question date these lines state something that was not true yet. The same
+  applies to the call pages of Tranzicija 2022/2024, which are built the same way.
+
+Options:
+- (a) Limit the snapshot's validity to the snapshot date. This is simple, but it loses the
+  static summary (purpose, amounts, original deadlines) for every question.
+- (b) Drop the dynamic lines.
+- (c) Move the dynamic lines into a separate passage valid from the date they became true.
+
+**Proposal: (b) + a check.**
+- Strip the dynamic fields from the call-page text: "Status: …", "Pitanja i odgovori (N)",
+  "Pretplati se / Pogledaj sve", the form and annex file list, and "Verzija poziva".
+- Keep the static summary, valid from publication.
+- The status history is already in the dated notices (suspension 29 Jun 2022, closure
+  27 Sep 2022), so nothing is lost.
+- Add a corpus test: no passage valid before a call's closure date may contain "ZATVOREN" or
+  "obustav…", unless it is a notice.
+- Effects:
+  - Rebuild the corpus and passage embeddings (BGE-M3 job) and the lemmas for the changed
+    passages.
+  - Re-run `retrieval_eval` and the scenarios.
+  - The pilot gold does not use `call_page#0000`.
+  - `call_page#0001` is gold for 5.102 (activities list). Its text is static except the form
+    list, so it stays.
+
+### P2 (8 Dec 2026): Croatian morphology in lexical retrieval (5.102, 5.101)
+
+The observation:
+- In the review app, a search for "izmjena Poziva" did not find the 11 May 2022 notice. The
+  notice says "2. izmjenu Poziva" and "Izmjene su …".
+- The app's search and the `bm25_raw` baseline use surface tokens, with no stemming or
+  lemmatisation for Croatian.
+- The main retrieval is RRF over **CLASSLA-lemmatised BM25** and BGE-M3. CLASSLA maps
+  "izmjenu" and "izmjene" to "izmjena", so the main pipeline matches this case.
+
+**Proposal**: report morphology as a retrieval ablation for the paper. Retrieval stays as it is.
+- Ablation: `bm25_raw` vs `bm25_lemma` (CLASSLA) vs, optionally, a rule-based Croatian stemmer.
+- Each variant alone and inside RRF, on recall@k against the reviewed gold.
+- The raw vs lemma comparison already exists in `scripts/pilot/retrieval_eval.py`. A stemmer
+  would add one tokenizer variant.
+- Optional for the review app: lemmatised search, using the precomputed passage lemmas and a
+  light stemmer or CLASSLA for the query.
+
 ## Open questions for the supervisor
 
 1. **Workshop before the journal?** Two options:
