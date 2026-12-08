@@ -11,7 +11,7 @@ by retrieval rank, at most MAX_DRAFT_GOLD passages), and every scenario is marke
 
 | Scenario | Passages | Label / expected behaviour |
 | S0 full | gold + retrieved fillers | sufficient / answer |
-| S1 incomplete | all gold removed; fillers that the draft did not judge as support | insufficient / abstain |
+| S1 incomplete | all gold and their near-duplicates removed (croer.data.near_dup); fillers that the draft did not judge as support | insufficient / abstain |
 | S2 contradictory | gold + a conflicting passage. Natural: the other version of an amended official answer (conflict_injection). Synthetic: a gold passage with one number/date changed (synthetic = true) | contradiction / abstain or report the conflict |
 | S3 outdated | the gold passage replaced by its counterpart in another document version whose content differs (natural; direction recorded) | outdated / abstain (no evidence valid on the date) |
 | S4 misleading | PROVISIONAL definition: the synthetic S2 passage replaces its source (original absent) | misleading / no expected decision; measured as the rate of following the altered fact |
@@ -39,6 +39,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 
+from croer.data.near_dup import NearDuplicates
 from croer.paths import ANNOTATIONS_DIR, PROCESSED_DIR, SPLITS_DIR
 
 K = 5
@@ -187,6 +188,11 @@ class Builder:
     retriever: object  # HybridRetriever (rank(question_id, method))
     method: str = "rrf"
     synthetic: list[dict] = field(default_factory=list)
+    near_dup: NearDuplicates | None = None
+
+    def __post_init__(self):
+        if self.near_dup is None:
+            self.near_dup = NearDuplicates(self.passages)
 
     def family(self, doc_id: str) -> str:
         v = self.docs[doc_id].get("version_id") or ""
@@ -250,7 +256,10 @@ class Builder:
                                                        else str(f)
                                                        for f in ann.get("key_facts", [])])
         fill = [p for p in ranking if p not in gold]
-        clean_fill = [p for p in fill if p not in judged_support]
+        # fillers for contexts that must not contain the evidence (S1, S3, S4): no passage judged
+        # as support and no near-duplicate of a gold passage (decision 8 Dec 2026)
+        near = self.near_dup.of(gold, fill) if gold else {}
+        clean_fill = [p for p in fill if p not in judged_support and p not in near]
         gold_docs = {self.passages[g]["doc_id"] for g in gold}
         gold_secs = {tuple(self.passages[g]["section"] or ()) for g in gold}
         lemma_rank = sorted(rank, key=lambda r: (r["rank_bm25_lemma"], r["passage_id"]))
@@ -305,7 +314,8 @@ class Builder:
             emit("S0", top_up(list(g_entries), fill, "filler"), True)
             mark_document_error(out[-1])
             emit("S1", top_up([], clean_fill, "filler"), True,
-                 {"removed": "all gold"})
+                 {"removed": "all gold and their near-duplicates",
+                  "removed_near_duplicates": near})
 
             # S2: natural (other version of an amended official answer) else synthetic edit
             s2_items, s2_extra, s2_natural, edit_src = None, {}, None, None
