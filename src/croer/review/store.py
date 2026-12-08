@@ -153,6 +153,8 @@ def apply_fact_support(facts: list[dict], support: dict | None, qid: str) -> lis
         f["corpus_support"] = x.get("corpus_support", default)
         if x.get("note"):
             f["corpus_support_note"] = x["note"]
+        if x.get("tags"):
+            f["tags"] = list(x["tags"])  # e.g. "derived_from_omission" (3.77)
     return errors
 
 
