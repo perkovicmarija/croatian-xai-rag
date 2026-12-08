@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> None:
     elif a.judge:
         slug = "" if a.annotator == "M.P." else "_" + "".join(
             c for c in a.annotator.lower() if c.isalnum())
-        dec = ANNOTATIONS_DIR / f"judge_validation_ratings{slug}.jsonl"
+        dec = ANNOTATIONS_DIR / f"judge_check_ratings{slug}.jsonl"
     else:
         dec = default_decisions_path(inp, a.annotator, ANNOTATIONS_DIR)
     cfg = {"input": str(inp), "decisions": str(dec), "annotator": a.annotator,

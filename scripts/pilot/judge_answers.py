@@ -70,7 +70,7 @@ def main() -> None:
     sample = None
     if a.only_sample:
         sample = {(k["model"], k["scenario_id"]) for k in map(json.loads, (
-            ANNOTATIONS_DIR / "judge_validation_key.jsonl").read_text(encoding="utf-8")
+            ANNOTATIONS_DIR / "judge_check_key.jsonl").read_text(encoding="utf-8")
             .splitlines()) if k["run"] == a.run}
     chat.policy = RetryPolicy(max_attempts=10, base_delay=5.0, max_delay=120.0)
     (base / a.out).mkdir(exist_ok=True)

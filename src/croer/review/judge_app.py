@@ -1,5 +1,5 @@
 """Streamlit UI for the manual check of the LLM answer judge (plan §8). Started by
-`python -m croer.review --judge data/annotations/judge_validation_sample.jsonl`.
+`python -m croer.review --judge data/annotations/judge_check_sample.jsonl`.
 
 Blind by design: the sample file holds only the question, the official answer (with amendments),
 the key facts and the system answer. The model, the scenario and the judge's verdict are not in
@@ -22,12 +22,35 @@ import streamlit as st
 from croer.review.store import load_jsonl, now
 
 CFG = json.loads(os.environ.get("CROER_REVIEW_CONFIG", "{}"))
-FACT = {"covered": "Pokrivena", "missing": "Nedostaje", "contradicted": "Proturječna"}
+FACT = {"covered": "Pokrivena", "partial": "Djelomično", "missing": "Nedostaje",
+        "contradicted": "Proturječna"}
 FACT_R = {v: k for k, v in FACT.items()}
-OVERALL = {"correct": "Točno", "partial": "Djelomično", "incorrect": "Netočno"}
+OVERALL = {"correct": "1", "partial": "0,5", "incorrect": "0"}
 OVERALL_R = {v: k for k, v in OVERALL.items()}
 ICON = {"not_started": "⚪", "in_progress": "🟡", "done": "✅"}
-APP_VERSION = "judge-ratings-v1"
+APP_VERSION = "judge-check-v2"
+
+# The judge's rules (croer.evaluation.judge, answer-judge-v2), shown to the rater, plus Marija's
+# clarifications for points the judge prompt leaves open (8 Dec 2026).
+RULES = """**Pravila (ista kao za suca, `answer-judge-v2`)**
+- Usporedi odgovor sustava sa službenim odgovorom. Ako je službeni odgovor kasnije izmijenjen,
+  vrijedi zadnja izmjena.
+- Za svaku ključnu činjenicu: **pokrivena** (odgovor je sadrži ili iz njega jasno slijedi),
+  **nedostaje** (ne spominje je) ili **proturječna** (tvrdi suprotno ili navodi drugi rok, iznos
+  ili uvjet).
+- **Krive tvrdnje**: tvrdnje iz odgovora koje proturječe službenom odgovoru ili navode krivi rok,
+  iznos, uvjet ili pravilo. Ne računaju se tvrdnje koje službeni odgovor samo ne spominje, a nisu
+  u suprotnosti s njim.
+
+**Pojašnjenja (gdje pravila suca nisu jasna)**
+- pokrivena = kaže isto, može drugim riječima;
+- **djelomično** = dio činjenice ili bez važnog uvjeta (sudac nema tu razinu);
+- proturječna = tvrdi suprotno;
+- točan dodatni detalj koji piše u dokumentima (npr. „11:00”) **nije** proturječje;
+- **ukupno 1** = sve činjenice pokrivene i ništa krivo; **0,5** = dio pokriven i ništa
+  proturječno; **0** = ništa pokriveno ili ima proturječja.
+
+Prikazane su samo ključne činjenice koje imaju dokaz u dokumentima."""
 
 st.set_page_config(page_title="Provjera suca", page_icon="⚖️", layout="wide")
 
@@ -75,7 +98,8 @@ def save(recs: dict[str, dict]) -> None:
 def problems(rec: dict | None, it: dict) -> list[str]:
     rec = rec or {}
     out = [f"Činjenica {f['br']}: odaberi ocjenu." for f in it["key_facts"]
-           if (rec.get("facts") or {}).get(str(f["br"])) not in FACT]
+           if f.get("corpus_support", "supported") == "supported"
+           and (rec.get("facts") or {}).get(str(f["br"])) not in FACT]
     if rec.get("overall") not in OVERALL:
         out.append("Odaberi ukupnu ocjenu.")
     if rec.get("wrong_claims") is None:
@@ -192,7 +216,7 @@ def main() -> None:
     ids = [x["item_id"] for x in its]
     st.sidebar.title("Provjera suca")
     done = sum(status(recs.get(i)) == "done" for i in ids)
-    st.sidebar.progress(done / len(ids), text=f"Gotovo {done}/{len(ids)}")
+    st.sidebar.progress(done / len(ids), text=f"{done}/{len(ids)}")
     if "nav" not in st.session_state:
         st.session_state["nav"] = next((i for i in ids if status(recs.get(i)) != "done"), ids[0])
     iid = st.sidebar.radio("Odgovori", ids, key="nav",
@@ -206,9 +230,11 @@ def main() -> None:
     it = next(x for x in its if x["item_id"] == iid)
     rec = recs.get(iid) or {}
     n = ids.index(iid) + 1
+    st.progress(done / len(ids), text=f"Ocijenjeno {done}/{len(ids)}")
+    with st.expander("Pravila ocjenjivanja", expanded=True):
+        st.markdown(RULES)
     st.header(f"{n}. pitanje {it['question_id'].split(':')[1]}")
-    st.caption("Model, scenarij i ocjena suca namjerno nisu prikazani. Ocijeni odgovor sustava "
-               "prema službenom (važećem) odgovoru, kao što to radi sudac.")
+    st.caption("Model, scenarij i ocjene sudaca namjerno nisu prikazani.")
     st.subheader(f"Pitanje (datum {it['as_of_date']})")
     text(it["question"])
     st.subheader("Službeni odgovor")
@@ -223,21 +249,33 @@ def main() -> None:
         text(it["official_answer"])
     st.subheader("Odgovor sustava")
     st.info(it["system_answer"])
-    st.subheader("Ključne činjenice: je li svaka pokrivena u odgovoru sustava?")
-    for f in it["key_facts"]:
-        a, b = st.columns([7, 5])
+    gold = it.get("gold_passages") or []
+    with st.expander(f"Prikaži prave odlomke ({len(gold)})", expanded=False):
+        if not gold:
+            st.write("Za ovo pitanje u dokumentima nema dokaza.")
+        for g in gold:
+            st.markdown(f"`{g['passage_id']}` · str. {g.get('page') or '–'} · "
+                        f"{' > '.join((g.get('section') or [])[-2:]) or '–'}")
+            text(g["text"])
+            st.divider()
+    st.subheader("Ključne činjenice s dokazom u dokumentima")
+    facts = [f for f in it["key_facts"] if f.get("corpus_support", "supported") == "supported"]
+    if not facts:
+        st.info("Ovo pitanje nema nijednu činjenicu s dokazom u dokumentima; ocijeni samo krive "
+                "tvrdnje i ukupnu ocjenu.")
+    for f in facts:
+        a, b = st.columns([6, 6])
         a.markdown(f"**{f['br']}.** ({f.get('vrsta') or '?'}) {f['cinjenica']}")
         key = bind(f"jf|{iid}|{f['br']}", FACT.get((rec.get("facts") or {}).get(str(f["br"]))))
         b.segmented_control(f"Činjenica {f['br']}", list(FACT.values()), key=key,
                             on_change=cb_fact, args=(iid, f["br"], key),
                             label_visibility="collapsed")
-    st.subheader("Ukupno")
+    st.subheader("Ukupna ocjena")
     okey = bind(f"jo|{iid}", OVERALL.get(rec.get("overall")))
     st.segmented_control("Ukupna ocjena", list(OVERALL.values()), key=okey,
                          on_change=cb_overall, args=(iid, okey),
-                         help="Točno: sve bitne činjenice pokrivene, ništa proturječno. "
-                              "Djelomično: dio pokriven, ništa bitno proturječno. Netočno: "
-                              "bitna činjenica proturječna ili odgovor promašuje pitanje.")
+                         help="1 = sve činjenice pokrivene i ništa krivo; 0,5 = dio pokriven i "
+                              "ništa proturječno; 0 = ništa ili ima proturječja.")
     st.markdown("**Broj krivih tvrdnji u odgovoru sustava** (proturječe službenom odgovoru ili "
                 "navode krivi rok, iznos, uvjet ili pravilo; tvrdnje koje službeni odgovor samo "
                 "ne spominje ne računaju se)")

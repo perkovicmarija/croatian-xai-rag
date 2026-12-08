@@ -176,23 +176,31 @@ for the commits.
 The second mode of the app is the manual check of the LLM answer judge (plan §8). Start it with:
 
 ```
-PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.review --judge data/annotations/judge_validation_sample.jsonl
+PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.review --judge data/annotations/judge_check_sample.jsonl
 ```
 
-- **Sample**: `data/annotations/judge_validation_sample.jsonl`, 150 answers from run `pilot-v1-c2`,
-  frozen and built by `scripts/pilot/judge_validation_sample.py`.
-  - 50 per model, all scenarios and B0.
-  - All answers Luna judged correct, the rest split between partial and incorrect.
-  - At most 2–3 per question and model.
-  - It always includes 5.153.
-- **Blind**: the sample file contains only the question, the official answer (the latest
-  amendment marked as valid), the key facts and the system answer. The model, the scenario and
-  Luna's verdict are in `judge_validation_key.jsonl`, which the app never reads.
-- **Rating**: for every key fact, Pokrivena / Nedostaje / Proturječna; an overall Točno /
-  Djelomično / Netočno; the number of wrong claims (0–5+), optionally which ones; and a note.
-  Clicking the selected button again keeps the rating.
-- **Saving**: every change goes to `data/annotations/judge_validation_ratings.jsonl`; "Gotovo"
-  commits and pushes it.
-- **Agreement**: `scripts/pilot/judge_agreement.py` compares the ratings with judge v1 (`judged/`)
-  and judge v2 (`judged_v2/`). It reports accuracy, Cohen's κ (also linear weighted), the binary
-  criteria (≥ 0.5 and = 1), per-fact agreement, and agreement on wrong claims (v2).
+- **Sample**: `data/annotations/judge_check_sample.jsonl`, 150 answers, frozen (seed 42) and built
+  by `scripts/pilot/judge_check_sample.py`.
+  - Only answers gpt-6.2-astra actually scored, from pilot-v1-c2 and pilot-v2.
+  - 25 per model and run.
+  - Round-robin over scenarios, with Astra's verdicts mixed.
+  - At most 2 per question, model and run.
+  - The 5.153 S0 answers are always included.
+  - The order is random.
+
+  An earlier, unused sample is archived in `data/annotations/archive/`.
+- **Blind**: the sample file holds only what the rater sees. Model, run, scenario and every
+  judge's verdict are in `judge_check_key.jsonl`, which the app never reads.
+- **Shown**:
+  - the judge's rules plus Marija's clarifications, at the top;
+  - the question and the valid official answer;
+  - the key facts **with corpus support**;
+  - the system answer;
+  - the gold passages behind "Prikaži prave odlomke".
+- **Rating**: for every fact Pokrivena / Djelomično / Nedostaje / Proturječna; the number of wrong
+  claims (0–5+); an overall score of 1 / 0,5 / 0; and an optional note. Every click is saved at
+  once, with a progress bar (e.g. 37/150).
+- **Saving**: `data/annotations/judge_check_ratings.jsonl`; "Gotovo" commits and pushes it.
+- **Agreement**: `scripts/pilot/judge_agreement.py` gives Cohen's κ for Astra, Luna and Sol at
+  fact level and for "correct ≥ 0.5", plus wrong claims (`results/pilot/judge_agreement.json`).
+  The largest disagreements with Astra are written to `results/pilot/judge_disagreements.md`.
