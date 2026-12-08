@@ -126,6 +126,10 @@ def draft_of(qid: str) -> dict:
 
 def cb_fact(qid: str, i: int, key: str) -> None:
     label = st.session_state.get(key)
+    if label is None:
+        # a click on the already selected button deselects it in st.segmented_control; ignore
+        # it (the next run shows the saved decision again). Clearing is the separate button.
+        return
     f = (draft_of(qid).get("key_facts") or [])[i]
 
     def fn(r):
@@ -133,6 +137,13 @@ def cb_fact(qid: str, i: int, key: str) -> None:
         r["facts"][str(i)] = {"draft_text": f.get("cinjenica", ""),
                               "decision": LABEL_DECISION.get(label),
                               "text": cur.get("text") or f.get("cinjenica", "")}
+    store().update(qid, draft_of(qid), fn)
+
+
+def cb_fact_clear(qid: str, i: int) -> None:
+    def fn(r):
+        if str(i) in r["facts"]:
+            r["facts"][str(i)]["decision"] = None
     store().update(qid, draft_of(qid), fn)
 
 
@@ -334,12 +345,15 @@ def facts_section(qid: str, draft: dict, rec: dict) -> None:
         st.info("Model nije vratio činjenice; upiši ih u „Nedostaje činjenica“.")
     for i, f in enumerate(facts):
         d = (rec.get("facts") or {}).get(str(i), {})
-        a, b = st.columns([7, 4])
+        a, b, c = st.columns([7, 4, 1])
         a.markdown(f"**{i + 1}.** ({f.get('vrsta', '?')}) {f.get('cinjenica', '')}")
         key = bind(f"fact|{qid}|{i}", DECISION_LABEL.get(d.get("decision")))
         b.segmented_control(f"Odluka {i + 1}", list(DECISION_LABEL.values()), key=key,
                             on_change=cb_fact, args=(qid, i, key),
                             label_visibility="collapsed")
+        if d.get("decision"):
+            c.button("↺", key=f"factclear|{qid}|{i}", on_click=cb_fact_clear, args=(qid, i),
+                     help="Poništi odluku za ovu činjenicu")
         if d.get("decision") == "fix":
             tkey = bind(f"factfix|{qid}|{i}", d.get("text") or f.get("cinjenica", ""))
             st.text_input(f"Ispravak činjenice {i + 1}", key=tkey, on_change=cb_fact_text,

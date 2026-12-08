@@ -76,6 +76,8 @@ annotator: give another `--annotator` and the decisions go to a separate file.
 3. **Key facts**
    - Each fact has three buttons: Točno / Izbaci / Ispravi. "Ispravi" opens a field for the
      corrected text.
+   - Clicking the selected button again does nothing. The small ↺ button clears the decision
+     (fixed 8 Dec 2026: the second click used to clear it silently).
    - Facts from the superseded answer are shown in grey, for comparison only.
    - "Nedostaje činjenica" takes one fact per line. An optional kind prefix such as `rok: ...` sets
      the kind: rok, iznos, da_ne, uvjet, dokument or ostalo.

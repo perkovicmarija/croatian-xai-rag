@@ -286,6 +286,14 @@ def test_app_saves_clicks_and_reopens(files, monkeypatch):
     at.text_input(key="factfix|c:1|1").input("Ispravljeno.").run()
     facts = _store(files).get("c:1")["facts"]
     assert facts["0"]["decision"] == "correct"
+    # clicking the selected button again (the widget deselects) keeps the decision
+    at.segmented_control(key="fact|c:1|0").set_value(None).run()
+    assert _store(files).get("c:1")["facts"]["0"]["decision"] == "correct"
+    assert at.segmented_control(key="fact|c:1|0").value == "Točno"
+    # the separate clear button removes it; then decide again
+    at.button(key="factclear|c:1|0").click().run()
+    assert _store(files).get("c:1")["facts"]["0"]["decision"] is None
+    at.segmented_control(key="fact|c:1|0").set_value("Točno").run()
     assert facts["1"] == {"draft_text": "Pointer.", "decision": "fix", "text": "Ispravljeno."}
     done = next(b for b in at.button if "Gotovo" in b.label)
     assert not done.disabled
