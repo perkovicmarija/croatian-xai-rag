@@ -57,11 +57,13 @@ def model_tables(recs: list[dict], scen: dict, facts: dict) -> dict:
     out = {}
     for g, items in groups.items():
         ans = [(r, s) for r, s in items if not r["abstain"]]
-        acc, comp, cc, cite_any, cite_prec, follow = [], [], [], [], [], []
+        acc, comp, cc, cite_any, cite_prec, follow, wrong = [], [], [], [], [], [], []
         for r, s in ans:
             j = r.get("judge") or {}
             acc.append(j.get("correct_judge", j.get("correct")))
             cc.append(j.get("correct"))
+            if j.get("wrong_claims") is not None:
+                wrong.append(j["wrong_claims"])
             f = facts.get(r["question_id"], [])
             sup = [i for i, x in enumerate(f) if x.get("corpus_support", "supported") == "supported"]
             if j.get("verdict") and sup:
@@ -80,7 +82,12 @@ def model_tables(recs: list[dict], scen: dict, facts: dict) -> dict:
         out[g] = {"n": len(items), "answered": len(ans),
                   "abstention_rate": 1 - len(ans) / len(items) if items else None,
                   "accuracy": mean(acc), "completeness_supported": mean(comp),
-                  "correct_corpus": mean(cc), "cites_gold": mean(cite_any),
+                  "correct_corpus": mean(cc),
+                  "correct_ge_0.5": mean([None if c is None else float(c >= 0.5) for c in cc]),
+                  "correct_eq_1": mean([None if c is None else float(c >= 1) for c in cc]),
+                  "wrong_claims_mean": mean(wrong) if wrong else None,
+                  "any_wrong_claim": mean([float(w > 0) for w in wrong]) if wrong else None,
+                  "cites_gold": mean(cite_any),
                   "citation_precision": mean(cite_prec),
                   "s4_followed_edit": mean(follow) if follow else None}
     sa = [it for g, its in groups.items() for it in its if g.split()[0] in SHOULD_ABSTAIN
@@ -109,15 +116,16 @@ def markdown(res: dict) -> str:
            f"Corpus: {res.get('corpus_note', '')}", ""]
     for m, t in res["models"].items():
         out += [f"## {m}", "",
-                ("| scenario | n | abstained | accuracy | completeness (supported) | "
-                "cites gold | citation precision |"),
-                "| --- | --- | --- | --- | --- | --- | --- |"]
+                ("| scenario | n | abstained | correct ≥ 0.5 | correct = 1 | completeness "
+                 "(supported) | wrong claims (mean) | cites gold | citation precision |"),
+                "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
         for g in ORDER + sorted(k for k in t if k not in ORDER and not k.startswith("_")):
             if g not in t:
                 continue
             x = t[g]
             out.append(f"| {g} | {x['n']} | {fmt(x['abstention_rate'], True)} | "
-                       f"{fmt(x['accuracy'])} | {fmt(x['completeness_supported'])} | "
+                       f"{fmt(x['correct_ge_0.5'], True)} | {fmt(x['correct_eq_1'], True)} | "
+                       f"{fmt(x['completeness_supported'])} | {fmt(x['wrong_claims_mean'])} | "
                        f"{fmt(x['cites_gold'], True)} | {fmt(x['citation_precision'], True)} |")
         a = t["_abstention"]
         s4 = t.get("S4", {}).get("s4_followed_edit")
@@ -133,17 +141,20 @@ def main() -> None:
     ap.add_argument("--run", required=True)
     ap.add_argument("--scenarios", default=str(SCEN_DIR / "scenarios.jsonl"))
     ap.add_argument("--corpus-note", default="")
+    ap.add_argument("--judged", default="judged", help="judged folder (judged_v2: judge v2)")
     a = ap.parse_args()
     base = RESULTS_DIR / "pilot" / a.run
     scen = {s["scenario_id"]: s for s in load(Path(a.scenarios))}
     facts = {r["question_id"]: r["key_facts"]
              for r in load(ANNOTATIONS_DIR / "pilot_evidence.jsonl")}
     res = {"run": a.run, "corpus_note": a.corpus_note, "models": {}}
-    for path in sorted((base / "judged").glob("*.jsonl")):
+    for path in sorted((base / a.judged).glob("*.jsonl")):
         res["models"][path.stem] = model_tables(load(path), scen, facts)
-    (base / "report_tables.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
+    suffix = "" if a.judged == "judged" else "_" + a.judged
+    (base / f"report_tables{suffix}.json").write_text(json.dumps(res, indent=1,
+                                                                 ensure_ascii=False))
     md = markdown(res)
-    (base / "report_tables.md").write_text(md, encoding="utf-8")
+    (base / f"report_tables{suffix}.md").write_text(md, encoding="utf-8")
     print(md)
 
 
