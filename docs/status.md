@@ -72,6 +72,11 @@ Last updated: **8 Dec 2026**.
   `docs/literature/notes/` (CLAUDE.md rule 17). Missing PDFs: VERITAS (manual download), Hitl
   (paywall, ask supervisor), Eklund thesis (manual download)
   (`thesis/notes/2026-11-19-literature.md`).
+- **Pilot annotations reviewed (8 Dec)**: 30/30 by M.P.; `data/annotations/pilot_evidence.jsonl`
+  (87 gold passages, 98 key facts: 83 supported / 14 unsupported / 1 contradicted; 1.4 no
+  evidence); natural cases in `docs/natural_cases.md`; retrieval against reviewed gold: RRF
+  recall@5 0.429, hit@5 0.690 (reranker worse, stays off)
+  (`thesis/notes/2026-12-08-pilot-review-and-run.md`).
 - **Review app (19 Nov)**: `python -m croer.review <draft>` (Streamlit, 127.0.0.1 + token,
   venv `$WORK/venvs/review`); final annotations by `scripts/pilot/finalize_review.py`
   (`thesis/notes/2026-11-19-review-app.md`).
@@ -96,19 +101,21 @@ Last updated: **8 Dec 2026**.
 
 ## Next steps
 
-1. Marija reviews the 30 pilot questions in the review app (the only step that needs her).
-2. After the review: `scripts/pilot/finalize_review.py` → `data/annotations/pilot_evidence.jsonl`
-   (commit and push), rerun `scripts/pilot/retrieval_eval.py` (recheck the
-   reranker), then `scripts/pilot/run_pilot.sh pilot-v1` (about 1 h GPU for three models).
+1. Pilot run `pilot-v1` in progress (generation job 2248034, then judge and analysis); then the
+   analysis note and the workshop decision with the supervisor (SlavicNLP 9 Jan 2027).
+2. Marija: confirm proposals P1 (call-page snapshot), P2 (morphology ablation), P3 (Glossary
+   header) in `docs/decisions.md`; decide on facts the notes call unsupported but the list does
+   not (4.2, 4.17, 5.99, 3.77).
 3. Marija confirms the 4 answer quotes.
-4. Scenario builder S0–S5 for the pilot; pilot run with all three models by **6 Dec 2026**.
 5. Judge choice: 150 manually rated examples (`gpt-6-luna` vs `gpt-oss-120b`).
 6. Pending manual fix: KI Q&A 3.53 has "Invalid DateTime" as answer date in the source PDF.
 7. Legal acts into the corpus from HTML by article (later).
 
 ## Jobs in progress
 
-- None on PBS. Finished 19 Nov: 1883501 (CLASSLA lemmas), 1883502 (reranker scores), 1883510
+- 8 Dec: 2248034 (pilot generation `pilot-v1`, gpu); 2248033 (reranker scores for the new 5.28
+  candidates, done).
+- Finished 19 Nov: 1883501 (CLASSLA lemmas), 1883502 (reranker scores), 1883510
   (dry run, failed: token ids), 1883522 (dry run, OK); 1881542 (BGE-M3 embeddings).
 - The overnight chain (`scripts/pilot/run_after_embeddings.sh`) failed at the Luna judge step
   with HTTP 429 (request-rate limit, 4 parallel workers); rerun on 19 Nov with 2 workers and a
