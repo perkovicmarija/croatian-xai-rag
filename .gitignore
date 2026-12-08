@@ -48,3 +48,4 @@ thesis/**/*.fls
 
 # Literature PDFs (downloaded copies; the list with links is in docs/literature/pdfs.md)
 docs/literature/pdfs/
+logs/

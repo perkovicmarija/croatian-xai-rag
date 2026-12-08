@@ -125,6 +125,26 @@ The observation:
 - Optional for the review app: lemmatised search, using the precomputed passage lemmas and a
   light stemmer or CLASSLA for the query.
 
+### P3 (8 Dec 2026): Glossary entries carry the first Glossary row as a header
+
+Found while building the S1 near-duplicate check:
+- **326 passages** of the UzP Glossaries in all three calls (KI amend2: 73) start with
+  "Administrativna provjera: <term>; Postupak provjere sukladnosti projektnog prijedloga s
+  administrativnim kriterijima utvrđenima u Uputama Poziva.: <definition>". The first row of the
+  Glossary table was taken as the column header and is prefixed to every entry.
+- This breaks the rule that glossary-like tables have no header (status, "Things Marija said").
+- Effects:
+  - All Glossary passages look alike to BGE-M3 (cosine 0.92–0.97).
+  - The term "Administrativna provjera" and its definition appear in every entry, which adds
+    noise to BM25.
+
+**Proposal**: fix the table assembly so that Glossary tables (two columns: term, definition) get
+no header. Each entry becomes "<term>: <definition>", and "Administrativna provjera" stays one
+entry of its own. Then rebuild the corpus, embeddings and lemmas, and re-run retrieval and
+scenarios.
+- The pilot gold passage ids stay the same (same segmentation), so the review is not affected.
+- This should be done together with P1, so that there is only one rebuild.
+
 ## Open questions for the supervisor
 
 1. **Workshop before the journal?** Two options:
