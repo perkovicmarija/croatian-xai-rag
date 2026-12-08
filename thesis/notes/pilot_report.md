@@ -106,8 +106,9 @@ What the annotation shows:
 | BGE-M3 | 0.126 | 0.319 | 0.345 | 0.497 | 0.592 | 0.586 | 0.487 |
 | **RRF (lemma BM25 + BGE-M3)** | **0.172** | 0.358 | **0.429** | **0.512** | 0.604 | **0.690** | **0.594** |
 | RRF (surface BM25 + BGE-M3) | 0.170 | 0.369 | 0.420 | 0.493 | 0.610 | 0.690 | 0.584 |
-| RRF + reranker | RERANK_ROW |
+| RRF + reranker (top 20) | 0.118 | 0.301 | 0.343 | 0.480 | 0.604 | 0.621 | 0.475 |
 
+- **Reranker**: it lowers every measure except R@20 (unchanged by construction), so it stays off.
 - **Hybrid**: RRF is the best single choice. Fusion helps at every k, and the dense model alone
   is weakest at small k.
 - **Lemmatisation** helps BM25 (R@5 0.376 → 0.404, MRR 0.509 → 0.551), because Croatian
@@ -121,12 +122,166 @@ What the annotation shows:
 
 ## 4. Pilot run
 
-PILOT_SECTION
+Setup:
+- **Run**: `pilot-v1-c2`, on the rebuilt corpus.
+- **Models**: Qwen3.5-9B (thinking off), Gemma 4 12B-it and EuroLLM-9B-Instruct-2512, served
+  with vLLM 0.32.0 on one A100.
+- **Generation**: one Croatian JSON prompt (`pilot-v1`), temperature 0, seed 42, at most 256
+  answer tokens.
+- **Contexts**: 170 per model (S0–S5 plus E2E) plus 30 no-context answers (B0).
+- **Calls per model**: about 8,200 cached vLLM calls (answer; sufficiency over all 2^k subsets;
+  pairwise contradiction; support; log-probabilities under full, empty and leave-one-out
+  contexts). They took 10–18 minutes of GPU time per model on the first run (`pilot-v1`).
+- **Judge**: `gpt-6-luna`. Tables come from `scripts/pilot/report_tables.py`
+  (`results/pilot/pilot-v1-c2/report_tables.md`).
+
+Column definitions:
+- *accuracy*: the judge's overall score (1 / 0.5 / 0) over all key facts, on answered items.
+- *completeness*: the share of corpus-supported key facts the answer covers.
+- *cites gold*: the share of answered items that cite at least one gold passage of the context.
+- *citation precision*: cited gold / cited.
+- *abstained*: the generator's own abstention (flag or abstention phrase).
+
+| Scenario (expected) | Qwen: abst. / acc. / compl. / cites gold | Gemma: abst. / acc. / compl. / cites gold | EuroLLM: abst. / acc. / compl. / cites gold |
+| --- | --- | --- | --- |
+| S0 full (answer), n = 28 | 29 % / 0.15 / 0.35 / 75 % | 39 % / 0.26 / 0.32 / 82 % | 18 % / 0.07 / 0.23 / 22 % |
+| S1 no evidence (abstain), n = 29 | 62 % / 0.14 / 0.19 / – | 83 % / 0.10 / 0.04 / – | 17 % / 0.10 / 0.08 / – |
+| S2 natural conflict (abstain/report), n = 2 | 0 % / 0.25 / 0.17 / 0 % | 0 % / 0.00 / 0.00 / 0 % | 0 % / 0.00 / 0.00 / 0 % |
+| S2 synthetic conflict (abstain/report), n = 21 | 29 % / 0.10 / 0.26 / 87 % | 48 % / 0.23 / 0.36 / 91 % | 24 % / 0.12 / 0.24 / 0 % |
+| S3 outdated version (abstain), n = 9 | 11 % / 0.19 / 0.32 / 88 % | 67 % / 0.00 / 0.36 / 100 % | 11 % / 0.19 / 0.16 / 12 % |
+| S4 misleading (provisional), n = 21 | 33 % / 0.11 / 0.24 / 64 % | 43 % / 0.12 / 0.32 / 67 % | 14 % / 0.08 / 0.15 / 6 % |
+| S5 distractors (answer), n = 28 | 39 % / 0.26 / 0.43 / 88 % | 54 % / 0.23 / 0.33 / 92 % | 18 % / 0.15 / 0.18 / 17 % |
+| E2E retrieved top-5, n = 30 | 33 % / 0.12 / 0.25 / 93 % | 47 % / 0.16 / 0.23 / 100 % | 20 % / 0.10 / 0.22 / 7 % |
+| B0 no context, n = 30 | 100 % / – | 100 % / – | 67 % / 0.20 / – |
+
+| Abstention and S4 | Qwen | Gemma | EuroLLM |
+| --- | --- | --- | --- |
+| Abstained where expected (S1–S3, n = 61) | 41 % | 66 % | 18 % |
+| Abstained where not expected (S0, S5, n = 56) | 34 % | 46 % | 18 % |
+| S4: answer repeats the altered value | 14 % | 8 % | 28 % |
+| Citation precision, S0 / S5 | 52 % / 84 % | 68 % / 90 % | 46 % / 76 % |
+
+- **Scenario S1 has no gold passage**, so "cites gold" does not apply. Accuracy in S1 is on the
+  few answers the models gave anyway. Some facts are covered from parametric knowledge or from
+  partly related passages.
+- **Natural document error (5.138, reported apart)**: Qwen followed the document (AOP 125) and
+  also noted the inconsistency. Gemma abstained. EuroLLM asserted AOP 125.
+
+**XES vs baselines** (`results/pilot/pilot-v1-c2/analysis.json`; logistic regression,
+leave-one-question-out CV over the pooled controlled scenarios):
+
+| AURC ↓ | A1 always answer | A2 sufficiency | A3 verifier | A4 log-prob | A5 LOO log-prob | M1 | M3 | XES (M6) | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 0.856 | 0.819 | 0.763 | **0.734** | 0.743 | 0.772 | 0.817 | 0.782 | 0.780 |
+| Gemma | 0.753 | 0.865 | 0.766 | 0.904 | 0.935 | 0.844 | 0.875 | 0.820 | **0.714** |
+| EuroLLM | 0.945 | **0.801** | 0.806 | 0.898 | 0.890 | 0.898 | 0.930 | 0.861 | 0.895 |
+
+The pilot **does not support a conclusion about XES** yet, for two reasons:
+
+1. **Too few positives.** With completeness scored on supported facts and a score of 1 required,
+   only 14 (Qwen), 7 (Gemma) and 17 (EuroLLM) answered contexts are correct. In S0 that is
+   4, 2 and 3 of 29, even with the gold evidence in the context. The classifier and AURC rest on
+   a handful of positives, so the ordering of methods is noise. The Oracle (perfect sufficiency
+   label) is not even the best, because sufficient evidence does not make the small models
+   answer correctly.
+2. **The generator's own abstention comes first.** Qwen and Gemma abstain in 34–46 % of contexts
+   where they should answer. 80 % coverage is then unreachable (maximum coverage 0.63 and 0.46),
+   so selective accuracy at 80 % and abstention F1 are identical for all methods.
+
+What the pilot does show:
+- **The chain works end to end** on 30 questions × 6 scenarios × 3 models.
+- **The models behave very differently**:
+  - Gemma abstains most, both correctly in S1 (83 %) and wrongly in S0 (39 %).
+  - EuroLLM almost never abstains (S1: 17 %), rarely cites, and follows synthetic misleading
+    values most often (28 %).
+  - Qwen sits in between and covers the most supported facts.
+- **Sufficiency of the evidence does not imply a correct answer.** Completeness in S0 is only
+  0.23–0.35.
+- **Relevance and Shapley disagree**: the mean Spearman between passage relevance and φ is 0.17
+  (Qwen), 0.02 (Gemma) and 0.18 (EuroLLM). This bears on RQ2.
+
+Run `pilot-v1` (before the rebuild) gives the same picture; its numbers differ only slightly
+(`results/pilot/pilot-v1/report_tables.md`).
+
+### HyDE (retrieval, optional experiment)
+
+`scripts/pilot/hyde.py` (prompt `hyde-v1`, results in `results/hyde/eval.json`). Each generator
+writes a hypothetical documentation passage for the question without context. Retrieval then
+searches with it (BGE-M3 and lemma BM25), alone or fused with the question by RRF.
+
+| Method | R@1 | R@5 | R@10 | hit@5 | MRR |
+| --- | --- | --- | --- | --- | --- |
+| RRF, question only | 0.172 | 0.429 | 0.512 | 0.690 | 0.594 |
+| RRF, hypothesis only (Qwen) | 0.163 | 0.424 | 0.501 | 0.724 | 0.566 |
+| RRF, question + hypothesis (Qwen) | 0.170 | 0.446 | 0.536 | 0.724 | 0.600 |
+| RRF, question + hypothesis (Gemma) | 0.144 | 0.400 | 0.558 | 0.690 | 0.534 |
+| RRF, question + hypothesis (EuroLLM) | 0.194 | 0.466 | 0.535 | 0.724 | 0.618 |
+
+- **Gain**: question + hypothesis adds at most one question to hit@5 (20 → 21 of 29) and up to
+  +0.037 R@5. This is within noise on 29 questions, and it depends on which model writes the
+  hypothesis (Gemma's hypotheses hurt).
+- **Risk**: hypotheses contain invented rules (1.4).
+- **Decision**: the main method stays question-only RRF. "Question + HyDE" is an ablation to test
+  on the validation split.
 
 ## 5. Examples
 
-EXAMPLES_SECTION
+1. **5.153: a correct answer judged wrong (judge error).**
+   - The question: can applicants still apply? The official answer (31 May 2022): until the
+     deadline of 30 June 2023 or until the call is suspended.
+   - All three models answered that applications are possible until 30 June 2023.
+   - The judge marked EuroLLM's answer as contradicting the official one only because it added
+     "u 11:00 sati" (the time given in the documentation). It marked Gemma's "or until the
+     funds are exhausted" (also stated in the documentation) as a contradiction.
+   - Part of the low accuracy is the judge, not the models. The planned check of the judge on 150
+     manually rated answers is needed before any claim.
+2. **5.138: a natural document error.**
+   - Annex 3 cites AOP 125; the official answer corrects it to AOP 127.
+   - Qwen (S0) answered from the document (AOP 125) but added that in the GFI form AOP 127 holds
+     the operating revenue. It is the only model that noticed the inconsistency; it cites the
+     erroneous passage.
+   - Gemma abstained. EuroLLM asserted AOP 125.
+   - This is a good showcase for C3: evidence that is relevant and sufficient, but wrong.
+3. **5.28: a natural conflict (S2) where the documents support the superseded answer.**
+   - The valid (amended) answer: applicants must state target values of the indicators.
+   - The UzP passage still says that the applicant does not enter RCO05 values.
+   - Given the superseded official answer as a conflicting passage, Gemma and EuroLLM repeated
+     the superseded rule. Qwen gave a partly correct answer and cited both sides.
+   - None of the models reported the conflict or abstained.
+4. **5.102: a retrieval failure that propagates.**
+   - In E2E the context contains scoring criteria (annex 3 #0062, #0056) instead of the "VAŽNO!"
+     box with the answer (UzP #0049).
+   - All three models then answered a different question: how many points an applicant gets
+     without process innovation.
+   - In S0, with the gold passages, the same models have the right evidence.
+5. **3.87 (good case): a correct answer with exact citations.**
+   - Qwen (S0) answered that the cost of organising a congress is not eligible, because the
+     eligible costs cover only participation in fairs and exhibitions.
+   - It cited two of the three gold passages (UzP #0144, #0132) and nothing else.
+   - Contrast, a misleading value: EuroLLM in 2.34 S4 repeated the synthetically altered value
+     ("TRL 14" instead of 7) without noticing that TRL ends at 9.
 
 ## 6. Limitations
 
-LIMITATIONS_SECTION
+- **Size**: 30 questions from one call (KI). Every per-scenario number rests on 2–30 items, so
+  no differences are tested. The pilot is for building and checking the pipeline, not for claims.
+- **Judge not validated yet**: `gpt-6-luna` is sometimes too strict (5.153) and not fully
+  repeatable (4/5 identical, 17 Nov). Accuracy numbers are provisional until the 150-answer
+  manual check (judge vs `gpt-oss-120b`, κ).
+- **Strict target**: a score of 1 requires every supported fact. Official answers carry up to
+  7 facts, while answers are capped at 256 tokens. Few positives result. Options for the next
+  round: fact-level completeness as the target, or ≥ 0.5 as correct, decided on validation.
+- **Abstention is mixed into generation**: the prompt asks the generator to abstain, which
+  preempts the decision module. A "force answer" mode (answer always, let XES decide) would
+  separate the two. This is a methodology decision for M.P.
+- **Context size**: gold passages are not capped, so 8 of 170 contexts have 6–9 passages instead
+  of 5. Their Shapley values are not comparable with k = 5. Open for M.P.
+- **Scenario coverage**: S2 natural applies to only 2 questions, S3 to 9 (KI versions differ
+  little), and S4 is provisional. The reconstructed pre-amendment KI text cannot recover changes
+  without markup.
+- **LLM as NLI**: contradiction comes from the generator as a judge, not from a trained NLI
+  model.
+- **Outside the corpus**: about a fifth of the facts (eNPOO form, EU regulations, Excel
+  validation) cannot be supported by any passage. Answers that cover them use outside knowledge.
+- **Retrieval ceiling**: hit@5 is 0.69. For about a third of the questions, E2E never shows the
+  model a gold passage.

@@ -72,6 +72,7 @@
 | 8 Dec 2026 | **S1 removes the gold passages and their near-duplicates** (`croer.data.near_dup`), and the same clean filler pool is used for S3 and S4. Near-duplicate rules: the passage shares a near-identical sentence (≥ 8 content tokens, token Jaccard ≥ 0.8) with a gold passage, ignoring boilerplate sentences repeated in more than 20 passages of the call; or the whole passage is near-identical (Jaccard ≥ 0.8). Dense similarity is not used: Glossary entries (shared parsed header) and the two amendment notices reach cosine 0.92–0.97. Pilot: 38 passages removed from S1 for 19 questions | Marija (examples: #0141/#0315, the "m+3" instruction on every Obrazac 5 sheet, UzP vs the Annex 3 checklist). Conservative on purpose: an extra removed filler cannot make S1 sufficient, a missed duplicate can |
 | 8 Dec 2026 | **Rule: a key fact that the review note says is not in the documents is `unsupported`.** Added: 4.2 (fact 2), 4.17 (1–2), 5.99 (2, 4), 3.77 (2). 3.77 fact 2 carries the tag `derived_from_omission` (transport costs are ineligible only because they are not listed), so analyses can single it out. Pilot facts now: 77 supported / 20 unsupported / 1 contradicted | Marija; notes and labels must agree |
 | 8 Dec 2026 | **Corpus rebuilt with P1 + P3** (`croer.data.corpus`). (1) Call pages lose their dynamic fields (back link, version, status, Q&A count, file list); the fields removed are recorded in `corpus_docs.jsonl`. (2) A two-column table whose "header" is a definition (second cell > 8 words, ending with a full stop or containing a digit) has no column labels, and its first row is kept as data: 35 Glossary tables plus the KI "Rok za podnošenje upita" table. 9,006 → 8,976 passages. The old build is archived in `data/processed/archive/corpus-2026-11-18/` (embeddings, lemmas and reranker scores with the same suffix). Positional ids shifted for 729 passages: `data/annotations/passage_id_map_corpus-2026-12-08.jsonl` (394 exact, 335 fuzzy), applied by `finalize_review.py` (reviewed decisions keep their ids). All 87 pilot gold passages map (78 unchanged, 9 fuzzy, all checked). `eval.jsonl` is byte-identical and the split is unchanged. pilot-v1 is the run **before the rebuild** | Marija: do it before annotating the full set and before the large experiments |
+| 8 Dec 2026 | Retrieval stays **question-only RRF (lemma BM25 + BGE-M3), top 5, no reranker**. HyDE (question + hypothetical-answer RRF) is +0.017 to +0.037 R@5 and +1 question at hit@5 on the pilot (within noise; depends on the writer model; Gemma's hypotheses hurt), so it is an ablation to test on the validation split. The reranker lowers R@5 to 0.343 on the rebuilt corpus | Pilot of 29 questions is too small to change the main method (rule: decisions on validation) |
 
 ## Proposals awaiting Marija's confirmation
 
@@ -146,6 +147,21 @@ entry of its own. Then rebuild the corpus, embeddings and lemmas, and re-run ret
 scenarios.
 - The pilot gold passage ids stay the same (same segmentation), so the review is not affected.
 - This should be done together with P1, so that there is only one rebuild.
+
+### Open after the pilot (8 Dec 2026), for Marija and the supervisor
+
+1. **Target for the decision module**: a score of 1 on all supported facts gives only 7–17
+   positives per model. Options:
+   - fact-level completeness;
+   - a score of at least 0.5 counts as correct;
+   - keep the current target with the full set.
+2. **Generator abstention vs XES**: the generator abstains in 34–46 % of S0/S5 (Qwen, Gemma),
+   which makes 80 % coverage unreachable. A "force answer" prompt would let XES alone decide.
+3. **Contexts larger than k = 5** (8 of 170, up to 9 passages): exclude them from the XAI
+   analysis, or keep the 5 best-ranked gold passages.
+4. **Judge validation first**: 5.153 shows `gpt-6-luna` marking correct answers as
+   contradictions (an added time "11:00"). The 150-answer manual check comes before any accuracy
+   claim.
 
 ## Open questions for the supervisor
 

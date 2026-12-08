@@ -14,7 +14,7 @@
 | kept as correct / fixed / dropped | 93 / 2 / 7 |
 | added by the annotator | 3 (one multi-line field split into 2 facts, 2.36) |
 | Final key facts | 98 |
-| by corpus support: supported / unsupported / contradicted | 83 / 14 / 1 |
+| by corpus support: supported / unsupported / contradicted | 77 / 20 / 1 (after the note rule, 8 Dec; first list: 83 / 14 / 1) |
 | Gold passages | 87 (median 2.5 per question; max 8, 2.36) |
 | Questions without any evidence | 1 (1.4: the answer states a rule that is not in the documents) |
 | Gold passages that the draft rated full / partial support | 2 / 60 |
@@ -51,6 +51,11 @@ These are open for M.P.
 
 ## 2. Retrieval against the reviewed gold
 
+> **Superseded numbers.** This table is from the corpus **before** the 8 Dec rebuild (P1 + P3).
+> The numbers of record (rebuilt corpus, plus the reranker and HyDE) are in
+> `thesis/notes/pilot_report.md` §3. Changes: R@5 for BM25 lemma 0.387 → 0.404 and BM25 surface
+> 0.369 → 0.376; RRF R@5 is unchanged at 0.429.
+
 `scripts/pilot/retrieval_eval.py` gives `results/retrieval/pilot_recall.json`.
 - 29 questions; 1.4 has no gold.
 - Search is restricted to `valid_doc_ids`.
@@ -75,5 +80,8 @@ These are open for M.P.
   is a real failure mode.
 
 ## 3. Pilot run
+
+See `thesis/notes/pilot_report.md` (run `pilot-v1-c2`). `pilot-v1` (before the rebuild) was the
+chain check: `results/pilot/pilot-v1/RUN_NOTE.md`.
 
 (Added after the run.)

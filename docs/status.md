@@ -77,6 +77,12 @@ Last updated: **8 Dec 2026**.
   evidence); natural cases in `docs/natural_cases.md`; retrieval against reviewed gold: RRF
   recall@5 0.429, hit@5 0.690 (reranker worse, stays off)
   (`thesis/notes/2026-12-08-pilot-review-and-run.md`).
+- **Corpus rebuilt (8 Dec, P1 + P3)**: 8,976 passages; old build archived
+  (`data/processed/archive/corpus-2026-11-18/`); passage id map in `data/annotations/`; pilot gold
+  mapped (87/87); eval and split unchanged.
+- **Pilot results (8 Dec)**: XES not yet distinguishable from baselines (too few correct answers:
+  7–17 per model; generator abstention preempts coverage); judge errors found (5.153). Retrieval:
+  RRF R@5 0.429, hit@5 0.690; HyDE +≤0.037 R@5 (ablation for validation).
 - **Review app (19 Nov)**: `python -m croer.review <draft>` (Streamlit, 127.0.0.1 + token,
   venv `$WORK/venvs/review`); final annotations by `scripts/pilot/finalize_review.py`
   (`thesis/notes/2026-11-19-review-app.md`).
@@ -101,11 +107,11 @@ Last updated: **8 Dec 2026**.
 
 ## Next steps
 
-1. Pilot run `pilot-v1` in progress (generation job 2248034, then judge and analysis); then the
-   analysis note and the workshop decision with the supervisor (SlavicNLP 9 Jan 2027).
-2. Marija: confirm proposals P1 (call-page snapshot), P2 (morphology ablation), P3 (Glossary
-   header) in `docs/decisions.md`; decide on facts the notes call unsupported but the list does
-   not (4.2, 4.17, 5.99, 3.77).
+1. **Pilot done (8 Dec)**: report `thesis/notes/pilot_report.md` (run `pilot-v1-c2` on the
+   rebuilt corpus). Meeting with the supervisor around 15 Dec: workshop decision (SlavicNLP 9 Jan
+   2027) and the four open points in `docs/decisions.md` ("Open after the pilot").
+2. Next technical steps after the meeting: judge validation (150 answers), the target and
+   force-answer decisions, then annotation of the full KI set.
 3. Marija confirms the 4 answer quotes.
 5. Judge choice: 150 manually rated examples (`gpt-6-luna` vs `gpt-oss-120b`).
 6. Pending manual fix: KI Q&A 3.53 has "Invalid DateTime" as answer date in the source PDF.
@@ -113,8 +119,9 @@ Last updated: **8 Dec 2026**.
 
 ## Jobs in progress
 
-- 8 Dec: 2248034 (pilot generation `pilot-v1`, gpu); 2248033 (reranker scores for the new 5.28
-  candidates, done).
+- None running. 8 Dec: 2248034 (pilot-v1 generation), 2248118 (lemmas), 2248119 (embeddings,
+  killed at walltime), 2248280 (embeddings on GPU), 2248281 (reranker), 2248282 (pilot-v1-c2
+  generation), 2248283 (HyDE).
 - Finished 19 Nov: 1883501 (CLASSLA lemmas), 1883502 (reranker scores), 1883510
   (dry run, failed: token ids), 1883522 (dry run, OK); 1881542 (BGE-M3 embeddings).
 - The overnight chain (`scripts/pilot/run_after_embeddings.sh`) failed at the Luna judge step
