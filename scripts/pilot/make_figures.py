@@ -54,24 +54,24 @@ VARIANTS = [("judged_astra_v3", "", "Astra v3", "correct"),
 
 T = {  # figure text: English (paper) and Croatian (presentation)
     "en": {"k": "k (passages retrieved)", "recall": "Recall@k", "coverage": "Coverage",
-           "risk": "Risk (share of answers with score < 0.5)",
+           "risk": "Risk\n(share of answers with score < 0.5)",
            "random": "random order (= answer all)", "kappa": "Cohen's κ (95 % CI)",
            "facts": "Key facts", "correct": "Correct ≥ 0.5", "overall3": "Overall, 3 levels",
            "wrong": "Wrong claims 0/1/2+", "anywrong": "Any wrong claim",
            "notsup": "Share of claims not supported by the passages", "scenario": "Scenario",
-           "share_correct": "Correct ≥ 0.5 (share of answered)",
-           "completeness": "Completeness (supported facts)",
-           "wrong_mean": "Wrong claims per answer", "all": "all"},
+           "share_correct": "Correct ≥ 0.5\n(share of answered)",
+           "completeness": "Completeness\n(supported facts)",
+           "wrong_mean": "Wrong claims\nper answer", "all": "all"},
     "hr": {"k": "k (dohvaćenih odlomaka)", "recall": "Odziv@k", "coverage": "Pokrivenost",
-           "risk": "Rizik (udio odgovora s ocjenom < 0,5)",
+           "risk": "Rizik\n(udio odgovora s ocjenom < 0,5)",
            "random": "nasumični poredak (= odgovori sve)", "kappa": "Cohenov κ (95 % CI)",
            "facts": "Ključne činjenice", "correct": "Točno ≥ 0,5",
            "overall3": "Ukupno, 3 razine", "wrong": "Krive tvrdnje 0/1/2+",
            "anywrong": "Bilo koja kriva tvrdnja",
            "notsup": "Udio tvrdnji koje odlomci ne podržavaju", "scenario": "Scenarij",
-           "share_correct": "Točno ≥ 0,5 (udio odgovorenih)",
-           "completeness": "Pokrivenost činjenica (s potporom)",
-           "wrong_mean": "Krive tvrdnje po odgovoru", "all": "sve"},
+           "share_correct": "Točno ≥ 0,5\n(udio odgovorenih)",
+           "completeness": "Pokrivenost činjenica\n(s potporom)",
+           "wrong_mean": "Krive tvrdnje\npo odgovoru", "all": "sve"},
 }
 
 
@@ -313,7 +313,8 @@ def fig_risk(plt, lang) -> list[Path]:
         ax.set_ylim(0, 1)
     axes[0].set_ylabel(t["risk"])
     h, lab = axes[0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="lower center", ncol=5, frameon=False, bbox_to_anchor=(0.5, -0.08))
+    fig.tight_layout()
+    fig.legend(h, lab, loc="upper center", ncol=5, frameon=False, bbox_to_anchor=(0.5, 0.0))
     return save(fig, lang, "risk_coverage_astra_v3")
 
 
@@ -378,7 +379,7 @@ def fig_v1_v2(plt, lang) -> list[Path]:
     scen = ["S0", "S5", "E2E", "S1"]
     metrics = [("correct_ge_0.5", "share_correct"), ("completeness_supported", "completeness"),
                ("wrong_claims_mean", "wrong_mean")]
-    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6))
+    fig, axes = plt.subplots(1, 3, figsize=(7.6, 2.8))
     w = 0.13
     for ax, (key, lab) in zip(axes, metrics):
         for i, m in enumerate(MODELS):
@@ -392,7 +393,8 @@ def fig_v1_v2(plt, lang) -> list[Path]:
         ax.set_xticklabels(scen)
         ax.set_title(t[lab])
     h, lab = axes[0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="lower center", ncol=3, frameon=False, bbox_to_anchor=(0.5, -0.16))
+    fig.tight_layout()
+    fig.legend(h, lab, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 0.0))
     return save(fig, lang, "pilot_v1c2_vs_v2")
 
 

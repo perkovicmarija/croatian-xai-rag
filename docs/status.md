@@ -121,6 +121,8 @@ Last updated: **9 Dec 2026**.
    pilot-v2 run (job 2249808) is held with `depend=afterok:2248307`. Marija chose to wait for
    bf16 (no FP8). After generation: judge with v3 (Astra, Sol) and the groundedness check, then
    add to the pilot report.
+2b. **Pilot figures and tables** (9 Dec): `scripts/pilot/make_figures.py` generates them from
+   result files only into `thesis/figures/pilot/{en,hr}/` and `thesis/tables/pilot/`.
 3. **Meeting with the supervisor around 15 Dec**: workshop decision (SlavicNLP 9 Jan 2027),
    open points in `docs/decisions.md` ("Open after the pilot": 3 and 7 still open). Update the
    pilot PDF and presentation from `pilot_report.md` (not yet done for the 9 Dec changes).

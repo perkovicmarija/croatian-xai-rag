@@ -201,3 +201,12 @@ Since 8 Dec 2026, Supek pushes to GitHub with a **repository deploy key with wri
   models on the login node first: `apptainer exec -B /lustre $SIF hf download <hf_id>`.
 - The login node is shared: VS Code and Claude Code may edit files and run short commands, but
   models run only through `qsub`.
+
+## Figures (matplotlib in the dev venv)
+
+matplotlib 3.11.2 (with pillow 13.0.0, kiwisolver 1.5.1, pyparsing 3.3.3) was installed into the
+dev venv on 9 Dec 2026, with Marija's approval, for `scripts/pilot/make_figures.py`:
+`$WORK/venvs/dev/bin/uv pip install --python $WORK/venvs/dev/bin/python matplotlib`.
+Run: `PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/make_figures.py` (login node, CPU,
+seconds). Output is byte-identical across runs.
+
