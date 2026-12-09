@@ -26,6 +26,7 @@ from croer.decision.features import FEATURE_SETS, SINGLE, features
 from croer.evaluation.selective import (
     abstention_prf,
     aurc,
+    risk_coverage,
     selective_accuracy,
     threshold_at_coverage,
 )
@@ -34,6 +35,7 @@ from croer.provenance import git_hash
 
 COVERAGE = 0.8
 LABEL = "correct"  # label of record; "correct_facts_only" only as a sensitivity analysis
+CURVE_METHODS: set[str] = set()  # --export-curves: methods whose risk-coverage points are kept
 EMB_DEFAULT = RESULTS_DIR / "embeddings" / "bge-m3"
 
 
@@ -119,6 +121,9 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel, threshold: float
     for name, sc in scores.items():
         s_eff = np.where(answered, sc, -np.inf)
         idx = np.array(ctrl)
+        if name in CURVE_METHODS:  # the exact points behind the AURC below
+            cov, risk = risk_coverage(s_eff[idx], corr_val[idx])
+            res.setdefault("_curves", {})[name] = list(zip(cov.tolist(), risk.tolist()))
         m = {"aurc": aurc(s_eff[idx], corr_val[idx]),
              "selective@80": selective_accuracy(s_eff[idx], corr_val[idx], COVERAGE)}
         tau = threshold_at_coverage(s_eff[idx], COVERAGE)
@@ -216,9 +221,14 @@ def main() -> None:
                     help="target: judge.correct >= this (pilot-v2: 0.5, decision 8 Dec 2026)")
     ap.add_argument("--embeddings", help="BGE-M3 directory matching the corpus the scenarios "
                     "were built from (default: results/embeddings/bge-m3)")
+    ap.add_argument("--export-curves", help="write the risk-coverage points (model,method,"
+                    "coverage,risk) to this CSV instead of the analysis files")
+    ap.add_argument("--curve-methods", default="A1,A2,A3,XES,Oracle")
     a = ap.parse_args()
     global LABEL
     LABEL = a.label
+    if a.export_curves:
+        CURVE_METHODS.update(a.curve_methods.split(","))
     base = RESULTS_DIR / "pilot" / a.run
     from pathlib import Path
 
@@ -231,6 +241,14 @@ def main() -> None:
     for path in sorted((base / a.judged).glob("*.jsonl")):
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         all_res["models"][path.stem] = analyze_model(recs, scen, rel, a.correct_threshold)
+    if a.export_curves:
+        lines = ["model,method,coverage,risk"]
+        for model, r in all_res["models"].items():
+            for meth in a.curve_methods.split(","):
+                lines += [f"{model},{meth},{c:.6f},{k:.6f}" for c, k in r["_curves"][meth]]
+        Path(a.export_curves).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"{len(lines) - 1} points -> {a.export_curves}")
+        return
     suffix = ("" if a.label == "correct" else "_" + a.label) + (
         "" if a.judged == "judged" else "_" + a.judged) + (
         "" if a.correct_threshold in (1.0,) else f"_thr{a.correct_threshold:g}")
