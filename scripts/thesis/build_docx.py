@@ -20,22 +20,25 @@ Markdown subset:
   in English it equals "{ref:...}";
 - HTML comments (<!-- ... -->, used for sources and status notes) are left out.
 
-Caption numbers are Word fields (STYLEREF + SEQ, numbered by chapter) with the computed number
-as their current value, so the numbers are right on opening and Word keeps them updated.
-Cross-references are plain text computed by this script.
+Caption numbers and cross-references are plain text computed by this script (numbered by
+chapter). The table of contents is a Word field; Word fills it on opening, and the PDF preview
+(--pdf) fills it through LibreOffice (scripts/thesis/docx_to_pdf.py).
 
-    python scripts/thesis/build_docx.py --lang en
-(dev venv: python-docx) Output: thesis/build/thesis_<lang>.docx (not in git)
+    python scripts/thesis/build_docx.py [--lang en|hr|both] [--pdf]
+(dev venv: python-docx) Output: thesis/build/thesis_<lang>.docx and, with --pdf, .pdf (not in
+git; the PDF needs the LibreOffice container $WORK/containers/libreoffice.sif)
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import subprocess
 from pathlib import Path
 
 from docx import Document
-from docx.enum.text import WD_BREAK
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
@@ -239,12 +242,11 @@ def field(par, instr: str, value: str) -> None:
 
 
 def caption(doc, word: str, chap_no: int, n: int, text: str) -> None:
+    """Plain-text number (computed here, like the cross-references): LibreOffice, used for the
+    PDF preview, renders Word's chapter-number field (STYLEREF \\s) as the heading text. In the
+    final Word version the captions can be turned into Insert Caption fields."""
     p = doc.add_paragraph(style="Caption")
-    p.add_run(word + " ")
-    field(p, "STYLEREF 1 \\s", str(chap_no))
-    p.add_run(".")
-    field(p, f"SEQ {word.rstrip('.')} \\* ARABIC \\s 1", str(n))
-    p.add_run(". ")
+    p.add_run(f"{word} {chap_no}.{n}. ")
     add_runs(p, text)
 
 
@@ -277,6 +279,7 @@ def table(doc, rows: list[list[str]], refs) -> None:
                     run.bold = True
             p.paragraph_format.space_after = Pt(0)
             p.paragraph_format.line_spacing = 1.0
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
     doc.add_paragraph()
 
 
@@ -371,9 +374,17 @@ def build(lang: str) -> Path:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", choices=["en", "hr", "both"], default="both")
+    ap.add_argument("--pdf", action="store_true", help="also make a PDF preview (LibreOffice)")
     a = ap.parse_args()
-    for lang in (["en", "hr"] if a.lang == "both" else [a.lang]):
-        print(build(lang).relative_to(ROOT))
+    outs = [build(lang) for lang in (["en", "hr"] if a.lang == "both" else [a.lang])]
+    for o in outs:
+        print(o.relative_to(ROOT))
+    if a.pdf:
+        sif = Path(os.environ.get("WORK", "/lustre/scratch/mperkovi2")) / "containers" / \
+            "libreoffice.sif"
+        subprocess.run(["apptainer", "exec", "-B", "/lustre", str(sif), "python3",
+                        str(ROOT / "scripts" / "thesis" / "docx_to_pdf.py"),
+                        *map(str, outs)], check=True)
 
 
 if __name__ == "__main__":
