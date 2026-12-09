@@ -7,16 +7,29 @@ import numpy as np
 
 
 def risk_coverage(scores, correct) -> tuple[np.ndarray, np.ndarray]:
-    """Answer the items with the highest scores first. `correct` in [0, 1]; items that cannot be
-    answered (generator abstained) have score -inf and are never covered."""
+    """Answer the items with the highest scores first. `correct` in [0, 1] (binary label for the
+    main AURC, the graded score as an extra analysis); items that cannot be answered (generator
+    abstained) have score -inf and are never covered.
+
+    Ties (decision 9 Dec 2026): within every group of equal scores the order is random, and the
+    curve is its exact expectation. With k items covered, the first groups are covered in full
+    and j items of the current group of size n_g are covered; the expected number correct among
+    them is j * (sum of correct in the group) / n_g. The coverage k is fixed, so the expected
+    risk is 1 - E[correct covered] / k exactly. The result does not depend on the row order."""
     s = np.asarray(scores, float)
     c = np.asarray(correct, float)
     ok = np.isfinite(s)
-    order = np.argsort(-s[ok], kind="stable")
-    cs = c[ok][order]
+    s_ok, c_ok = s[ok], c[ok]
     n = len(s)
-    cov = np.arange(1, len(cs) + 1) / n
-    risk = 1 - np.cumsum(cs) / np.arange(1, len(cs) + 1)
+    if len(s_ok) == 0:
+        return np.array([]), np.array([])
+    uniq, inv = np.unique(-s_ok, return_inverse=True)  # groups by descending score
+    sizes = np.bincount(inv, minlength=len(uniq)).astype(float)
+    sums = np.bincount(inv, weights=c_ok, minlength=len(uniq))
+    exp_correct = np.concatenate([np.full(int(sz), sm / sz) for sz, sm in zip(sizes, sums)])
+    k = np.arange(1, len(s_ok) + 1)
+    cov = k / n
+    risk = 1 - np.cumsum(exp_correct) / k
     return cov, risk
 
 

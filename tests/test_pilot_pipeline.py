@@ -128,3 +128,43 @@ def test_correct_from_facts_single_rule():
     assert correct_from_facts(["covered", "contradicted"], 0) == 0.0
     assert correct_from_facts([], 0) is None
 
+
+
+def test_aurc_ties_constant_score_equals_full_coverage_risk():
+    import numpy as np
+
+    from croer.evaluation.selective import aurc, risk_coverage
+    correct = np.array([1, 0, 0, 1, 0, 0, 0, 1, 0, 0], float)
+    _cov, risk = risk_coverage(np.ones(10), correct)
+    full = 1 - correct.mean()
+    assert np.allclose(risk, full)
+    assert abs(aurc(np.ones(10), correct) - full) < 1e-12
+
+
+def test_aurc_ties_row_order_does_not_matter():
+    import numpy as np
+
+    from croer.evaluation.selective import aurc, risk_coverage
+    rng = np.random.default_rng(42)
+    correct = (rng.random(60) < 0.3).astype(float)
+    graded = rng.choice([0.0, 0.5, 1.0], 60)
+    methods = {"constant": np.ones(60), "binary": (rng.random(60) < 0.5).astype(float),
+               "few levels": rng.integers(0, 4, 60).astype(float),
+               "continuous": rng.random(60),
+               "with abstentions": np.where(rng.random(60) < 0.2, -np.inf, rng.integers(0, 3, 60))}
+    for name, sc in methods.items():
+        for y in (correct, graded):
+            for perm in (np.arange(60)[::-1], rng.permutation(60)):
+                assert abs(aurc(sc, y) - aurc(sc[perm], y[perm])) < 1e-12, name
+                c1, r1 = risk_coverage(sc, y)
+                c2, r2 = risk_coverage(sc[perm], y[perm])
+                assert np.allclose(c1, c2) and np.allclose(r1, r2), name
+
+
+def test_aurc_ties_two_groups_exact():
+    from croer.evaluation.selective import risk_coverage
+    # group A (score 2): correct 1, 0; group B (score 1): correct 1, 1
+    cov, risk = risk_coverage([2, 2, 1, 1], [1, 0, 1, 1])
+    assert list(cov) == [0.25, 0.5, 0.75, 1.0]
+    # k=1: expected correct 0.5 -> risk 0.5; k=2: 1 -> 0.5; k=3: 2 -> 1/3; k=4: 3 -> 0.25
+    assert [round(x, 6) for x in risk] == [0.5, 0.5, round(1 / 3, 6), 0.25]

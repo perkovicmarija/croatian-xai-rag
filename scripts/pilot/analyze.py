@@ -36,6 +36,7 @@ from croer.provenance import git_hash
 COVERAGE = 0.8
 LABEL = "correct"  # label of record; "correct_facts_only" only as a sensitivity analysis
 CURVE_METHODS: set[str] = set()  # --export-curves: methods whose risk-coverage points are kept
+CURVE_RISK = "binary"  # risk used for the exported curves
 EMB_DEFAULT = RESULTS_DIR / "embeddings" / "bge-m3"
 
 
@@ -95,6 +96,8 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel, threshold: float
     answered = np.array([True if force else not x["r"]["abstain"] for x in rows])
     y = np.array([1.0 if (x["correct"] or 0) >= threshold else 0.0 for x in rows])
     corr_val = np.array([x["correct"] if x["correct"] is not None else 0.0 for x in rows])
+    # main AURC: binary risk (score < threshold), decision 9 Dec 2026; graded risk as an extra
+    corr_bin = (corr_val >= threshold).astype(float)
 
     def zcol(name):
         return np.array([np.nan if x["z"].get(name) is None else x["z"][name] for x in rows],
@@ -112,6 +115,7 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel, threshold: float
     scores["Oracle"] = np.array([1.0 if x["s"]["label"] == "sufficient" else 0.0 for x in rows])
 
     res = {"n_contexts": len(rows), "n_answered": int(answered.sum()), "force_answer": force,
+           "risk": "binary (score < threshold); graded = 1 - mean score as aurc_graded",
            "correct_threshold": threshold, "n_positive": int(y.sum()), "methods": {}}
     # pooled metrics: controlled scenarios only, without natural document-error cases (reported
     # apart) and without answered items that have no corpus-supported fact to score
@@ -122,10 +126,13 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel, threshold: float
         s_eff = np.where(answered, sc, -np.inf)
         idx = np.array(ctrl)
         if name in CURVE_METHODS:  # the exact points behind the AURC below
-            cov, risk = risk_coverage(s_eff[idx], corr_val[idx])
+            cov, risk = risk_coverage(s_eff[idx], (corr_val if CURVE_RISK == "graded"
+                                                   else corr_bin)[idx])
             res.setdefault("_curves", {})[name] = list(zip(cov.tolist(), risk.tolist()))
-        m = {"aurc": aurc(s_eff[idx], corr_val[idx]),
-             "selective@80": selective_accuracy(s_eff[idx], corr_val[idx], COVERAGE)}
+        m = {"aurc": aurc(s_eff[idx], corr_bin[idx]),
+             "selective@80": selective_accuracy(s_eff[idx], corr_bin[idx], COVERAGE),
+             "aurc_graded": aurc(s_eff[idx], corr_val[idx]),
+             "selective@80_graded": selective_accuracy(s_eff[idx], corr_val[idx], COVERAGE)}
         tau = threshold_at_coverage(s_eff[idx], COVERAGE)
         per = {}
         for scn in ("S0", "S1", "S2", "S3", "S5"):
@@ -194,13 +201,15 @@ def markdown(all_res: dict, run: str) -> str:
     for model, r in all_res["models"].items():
         out += [f"## {model}", "", (f"contexts {r['n_contexts']}, answered {r['n_answered']}; "
                                     f"B0 answered accuracy {r['B0']['accuracy_answered']}"), "",
-                "| method | AURC ↓ | sel. acc @80% | coverage | abstention F1 (S0–S5) |",
-                "| --- | --- | --- | --- | --- |"]
+                ("| method | AURC ↓ (binary) | sel. acc @80% | coverage | AURC ↓ (graded) | "
+                 "abstention F1 (S0–S5) |"),
+                "| --- | --- | --- | --- | --- | --- |"]
         for name, m in r["methods"].items():
             sa = m["selective@80"]
             f = lambda v: "–" if v is None else f"{v:.3f}"
             out.append(f"| {name} | {f(m['aurc'])} | {f(sa.get('accuracy'))} | "
-                       f"{f(sa.get('coverage'))} | {f(m['abstention_all']['f1'])} |")
+                       f"{f(sa.get('coverage'))} | {f(m.get('aurc_graded'))} | "
+                       f"{f(m['abstention_all']['f1'])} |")
         out += ["", "| scenario | n | generator abstained | judged | accuracy (answered) |",
                 "| --- | --- | --- | --- | --- |"]
         for s, d in r["by_scenario"].items():
@@ -224,9 +233,11 @@ def main() -> None:
     ap.add_argument("--export-curves", help="write the risk-coverage points (model,method,"
                     "coverage,risk) to this CSV instead of the analysis files")
     ap.add_argument("--curve-methods", default="A1,A2,A3,XES,Oracle")
+    ap.add_argument("--curve-risk", default="binary", choices=["binary", "graded"])
     a = ap.parse_args()
-    global LABEL
+    global LABEL, CURVE_RISK
     LABEL = a.label
+    CURVE_RISK = a.curve_risk
     if a.export_curves:
         CURVE_METHODS.update(a.curve_methods.split(","))
     base = RESULTS_DIR / "pilot" / a.run

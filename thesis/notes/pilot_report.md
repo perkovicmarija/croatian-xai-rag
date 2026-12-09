@@ -330,42 +330,85 @@ Full per-scenario tables: `results/pilot/pilot-v2/report_tables.md` and
 
 ### Decision module (AURC ↓, leave-one-question-out over the controlled scenarios)
 
-pilot-v2, correct = score ≥ 0.5. Best method per row in bold (Oracle excluded). Sources:
-`results/pilot/pilot-v2/analysis[_correct_facts_only]_judged_{astra,sol}_v3_thr0.5.json`.
+**How the risk is computed** (decision 9 Dec 2026, made before the binary numbers were
+computed; `croer.evaluation.selective`):
+- **Main: binary risk.** Risk at a coverage level = share of the covered answers with a score
+  below 0.5 (single `correct` rule, judge v3). The graded risk (1 − mean score of the covered
+  answers, scores 0 / 0.5 / 1) is kept as an extra analysis.
+- **Ties.** Within every group of equal scores the order is taken as random, and the curve is its
+  exact expectation (not a simulation): with k answers covered, the expected number correct in a
+  partly covered group is j × (correct in the group) / (group size). The result does not depend
+  on the row order. This matters for A1 (one constant score), A0 and the Oracle (two values) and
+  for any other ties. For A1 the AURC equals the risk at full coverage, shown as its own column.
+- AURC = mean risk over the coverage levels 1/n … 1 (n = items in the controlled scenarios,
+  E2E and document-error cases excluded; leave-one-question-out for the learned methods).
+- **The first computation** (tag `pilot-final` before 9 Dec, evening) used the graded risk and the
+  row order for ties, although the tables were labelled "correct ≥ 0.5". Its numbers for methods
+  without ties equal the graded tables below; A1, A0, the Oracle and other tied methods changed.
 
-| Astra v3, correct (label of record) | positives / 170 | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Qwen | 28 | 0.935 | 0.925 | 0.908 | **0.819** | 0.868 | 0.863 | 0.977 | 0.918 | 0.921 | 0.861 | 0.902 |
-| Gemma | 56 | 0.794 | 0.790 | 0.721 | **0.705** | 0.773 | 0.794 | 0.852 | 0.786 | 0.779 | 0.763 | 0.770 |
-| EuroLLM | 27 | 0.939 | 0.939 | **0.826** | 0.850 | 0.868 | 0.916 | 0.932 | 0.957 | 0.962 | 0.942 | 0.916 |
+Best method per row in bold (Oracle excluded). Sources:
+`results/pilot/pilot-v2/analysis[_correct_facts_only]_judged_{astra,sol}_v3_thr0.5.json`
+(`aurc` = binary, `aurc_graded` = graded); curve points for Astra v3:
+`risk_coverage_astra_v3_binary.csv`.
 
-| Astra v3, correct_facts_only (sensitivity) | positives / 170 | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Qwen | 56 | 0.826 | 0.819 | 0.804 | **0.685** | 0.732 | 0.753 | 0.789 | 0.753 | 0.762 | 0.715 | 0.794 |
-| Gemma | 78 | 0.713 | 0.701 | 0.610 | **0.585** | 0.689 | 0.708 | 0.773 | 0.681 | 0.709 | 0.636 | 0.642 |
-| EuroLLM | 49 | 0.896 | 0.894 | **0.719** | 0.773 | 0.786 | 0.793 | 0.807 | 0.843 | 0.853 | 0.842 | 0.844 |
+| Astra v3, correct (label of record), binary risk (main) | positives / 170 | risk at full coverage | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 28 | 0.826 | 0.826 | 0.812 | 0.873 | **0.752** | 0.802 | 0.807 | 0.968 | 0.871 | 0.877 | 0.781 | 0.801 |
+| Gemma | 56 | 0.635 | 0.635 | 0.602 | 0.575 | **0.557** | 0.615 | 0.655 | 0.746 | 0.631 | 0.627 | 0.598 | 0.618 |
+| EuroLLM | 27 | 0.841 | 0.841 | 0.846 | 0.786 | **0.769** | 0.800 | 0.887 | 0.892 | 0.930 | 0.937 | 0.914 | 0.829 |
 
-| Sol v3, correct (label of record) | positives / 170 | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Qwen | 42 | 0.853 | 0.843 | 0.874 | **0.765** | 0.828 | 0.829 | 0.940 | 0.865 | 0.856 | 0.821 | 0.841 |
-| Gemma | 68 | 0.725 | 0.722 | 0.696 | **0.686** | 0.712 | 0.737 | 0.828 | 0.746 | 0.743 | 0.748 | 0.716 |
-| EuroLLM | 29 | 0.925 | 0.925 | **0.815** | 0.836 | 0.860 | 0.905 | 0.972 | 0.973 | 0.977 | 0.947 | 0.902 |
+| Astra v3, correct (label of record), graded risk (extra) | positives / 170 | risk at full coverage | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 28 | 0.884 | 0.884 | 0.873 | 0.908 | **0.819** | 0.868 | 0.863 | 0.977 | 0.918 | 0.921 | 0.861 | 0.862 |
+| Gemma | 56 | 0.781 | 0.781 | 0.773 | 0.721 | **0.705** | 0.773 | 0.794 | 0.852 | 0.786 | 0.779 | 0.765 | 0.778 |
+| EuroLLM | 27 | 0.895 | 0.895 | 0.901 | **0.826** | 0.850 | 0.868 | 0.916 | 0.932 | 0.957 | 0.962 | 0.942 | 0.888 |
 
-| Sol v3, correct_facts_only (sensitivity) | positives / 170 | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Qwen | 63 | 0.815 | 0.798 | 0.779 | **0.684** | 0.749 | 0.783 | 0.761 | 0.779 | 0.781 | 0.730 | 0.770 |
-| Gemma | 83 | 0.671 | 0.662 | 0.644 | **0.603** | 0.663 | 0.732 | 0.744 | 0.660 | 0.669 | 0.635 | 0.624 |
-| EuroLLM | 54 | 0.870 | 0.868 | **0.698** | 0.762 | 0.783 | 0.777 | 0.827 | 0.863 | 0.877 | 0.858 | 0.811 |
+| Astra v3, correct_facts_only (sensitivity), binary risk (main) | positives / 170 | risk at full coverage | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 56 | 0.667 | 0.667 | 0.658 | 0.733 | **0.562** | 0.603 | 0.641 | 0.700 | 0.646 | 0.659 | 0.587 | 0.641 |
+| Gemma | 78 | 0.518 | 0.518 | 0.470 | 0.431 | **0.418** | 0.521 | 0.574 | 0.652 | 0.502 | 0.525 | 0.444 | 0.463 |
+| EuroLLM | 49 | 0.717 | 0.717 | 0.721 | **0.666** | 0.678 | 0.706 | 0.750 | 0.752 | 0.795 | 0.806 | 0.800 | 0.715 |
 
-What this shows:
-- **Label of record (Astra v3)**: the verifier A3 is best for Qwen (0.819) and Gemma (0.705),
-  sufficiency alone A2 for EuroLLM (0.826). **XES is not best for any model** (0.861 / 0.763 /
-  0.942).
-- **Robust to the judge**: with Sol the best method is the same for every model, under both
-  labels. Sol is more lenient (positives 42 / 68 / 29 against Astra's 28 / 56 / 27) and finds fewer
+| Astra v3, correct_facts_only (sensitivity), graded risk (extra) | positives / 170 | risk at full coverage | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 56 | 0.761 | 0.761 | 0.762 | 0.804 | **0.685** | 0.732 | 0.753 | 0.789 | 0.753 | 0.762 | 0.715 | 0.743 |
+| Gemma | 78 | 0.679 | 0.679 | 0.659 | 0.610 | **0.585** | 0.689 | 0.708 | 0.773 | 0.681 | 0.709 | 0.636 | 0.640 |
+| EuroLLM | 49 | 0.783 | 0.783 | 0.787 | **0.719** | 0.773 | 0.786 | 0.793 | 0.807 | 0.843 | 0.853 | 0.842 | 0.779 |
+
+| Sol v3, correct (label of record), binary risk (main) | positives / 170 | risk at full coverage | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 42 | 0.732 | 0.732 | 0.700 | 0.784 | **0.617** | 0.708 | 0.715 | 0.888 | 0.758 | 0.742 | 0.687 | 0.710 |
+| Gemma | 68 | 0.577 | 0.577 | 0.540 | **0.472** | 0.475 | 0.489 | 0.535 | 0.700 | 0.522 | 0.517 | 0.520 | 0.551 |
+| EuroLLM | 29 | 0.812 | 0.812 | 0.816 | 0.763 | **0.741** | 0.784 | 0.851 | 0.954 | 0.957 | 0.959 | 0.916 | 0.807 |
+
+| Sol v3, correct (label of record), graded risk (extra) | positives / 170 | risk at full coverage | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 42 | 0.844 | 0.844 | 0.827 | 0.874 | **0.765** | 0.828 | 0.829 | 0.940 | 0.865 | 0.856 | 0.821 | 0.825 |
+| Gemma | 68 | 0.752 | 0.752 | 0.746 | 0.696 | **0.686** | 0.712 | 0.737 | 0.828 | 0.746 | 0.743 | 0.748 | 0.745 |
+| EuroLLM | 29 | 0.880 | 0.880 | 0.886 | **0.815** | 0.836 | 0.860 | 0.905 | 0.972 | 0.973 | 0.977 | 0.947 | 0.877 |
+
+| Sol v3, correct_facts_only (sensitivity), binary risk (main) | positives / 170 | risk at full coverage | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 63 | 0.623 | 0.623 | 0.595 | 0.660 | **0.530** | 0.618 | 0.654 | 0.635 | 0.652 | 0.642 | 0.567 | 0.581 |
+| Gemma | 83 | 0.496 | 0.496 | 0.443 | 0.408 | **0.387** | 0.435 | 0.565 | 0.585 | 0.421 | 0.432 | 0.406 | 0.444 |
+| EuroLLM | 54 | 0.674 | 0.674 | 0.676 | **0.628** | 0.657 | 0.702 | 0.701 | 0.763 | 0.813 | 0.830 | 0.811 | 0.666 |
+
+| Sol v3, correct_facts_only (sensitivity), graded risk (extra) | positives / 170 | risk at full coverage | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 63 | 0.750 | 0.750 | 0.740 | 0.779 | **0.684** | 0.749 | 0.783 | 0.761 | 0.779 | 0.781 | 0.730 | 0.723 |
+| Gemma | 83 | 0.679 | 0.679 | 0.659 | 0.644 | **0.603** | 0.663 | 0.732 | 0.744 | 0.660 | 0.669 | 0.635 | 0.640 |
+| EuroLLM | 54 | 0.757 | 0.757 | 0.761 | **0.698** | 0.762 | 0.783 | 0.777 | 0.827 | 0.863 | 0.877 | 0.858 | 0.753 |
+
+What this shows (binary risk, the main analysis):
+- **Label of record (Astra v3)**: the verifier **A3 is best for all three models** (Qwen 0.752,
+  Gemma 0.557, EuroLLM 0.769). With the graded risk, sufficiency A2 was best for EuroLLM.
+- **XES is not best for any model.** It beats answering everything (risk at full coverage) for
+  Qwen (0.781 vs 0.826) and Gemma (0.598 vs 0.635), but not for EuroLLM (0.914 vs 0.841).
+- **Robust to the judge, nearly**: with Sol, A3 is best for Qwen and EuroLLM; for Gemma A2
+  (0.472) and A3 (0.475) are practically tied.
+- **Facts-only sensitivity label**: A3 best for Qwen and Gemma, A2 for EuroLLM, under both judges.
+- Sol is more lenient (positives 42 / 68 / 29 against Astra's 28 / 56 / 27) and finds fewer
   answers with a wrong claim (90 / 48 / 100 against 117 / 70 / 126 for Qwen / Gemma / EuroLLM).
-- **Robust to the label**: the facts-only sensitivity label roughly doubles the positives and
-  gives the same ranking.
 - With v3 the positives rise against v2 under the same rule (EuroLLM 20 → 27, Gemma 39 → 56,
   Qwen 17 → 28): correct extra details no longer count as wrong claims.
 - On 29 questions a few hundredths of AURC are within noise, and 16 features over 29 groups invite
