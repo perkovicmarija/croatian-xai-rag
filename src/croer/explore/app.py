@@ -10,7 +10,8 @@ from croer.explore import views as V
 st.set_page_config(page_title="Pregled pilota", layout="wide")
 
 V.PAGES.update({
-    "uvod": st.Page(V.page_intro, title="Uvod", url_path="uvod", default=True),
+    "tok": st.Page(V.page_flow, title="Kako sve radi", url_path="kako", default=True),
+    "uvod": st.Page(V.page_intro, title="Uvod i rezultati", url_path="uvod"),
     "pregled": st.Page(V.page_overview, title="Pregled", url_path="pregled"),
     "konteksti": st.Page(V.page_contexts, title="Svi konteksti", url_path="konteksti"),
     "pitanje": st.Page(V.page_question, title="Pitanje", url_path="pitanje"),

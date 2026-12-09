@@ -357,6 +357,30 @@ def contexts_for_question(run: str, qid: str) -> dict:
     return {"cells": cells, "notes": sorted(notes)}
 
 
+# ---------------------------------------------------------------- what was run
+ALL_RUNS = ["dryrun", "pilot-v1", "pilot-v1-c2", "pilot-v2"]
+
+
+def run_inventory() -> dict[str, dict]:
+    """Per generation run: models, questions, contexts and B0 records, counted from the raw
+    generation files results/pilot/<run>/<model>.jsonl (runs without files are left out)."""
+    out: dict[str, dict] = {}
+    for run in ALL_RUNS:
+        models, qs, ctx, b0 = [], set(), 0, 0
+        for m in MODELS:
+            p = PILOT / run / f"{m}.jsonl"
+            if not p.exists():
+                continue
+            models.append(m)
+            for r in read_jsonl(p):
+                qs.add(r["question_id"])
+                ctx += r["record"] == "context"
+                b0 += r["record"] == "B0"
+        if models:
+            out[run] = {"models": models, "questions": len(qs), "contexts": ctx, "b0": b0}
+    return out
+
+
 # ---------------------------------------------------------------- curves
 def curves(run: str, judge: str) -> dict[tuple[str, str], list[tuple[float, float]]]:
     out: dict[tuple[str, str], list[tuple[float, float]]] = {}

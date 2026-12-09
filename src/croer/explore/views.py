@@ -207,6 +207,276 @@ def aurc_table(run: str, key: str) -> None:
 
 
 
+
+# ---------------------------------------------------------------- flow (one page, one example)
+def _short(t: str | None, n: int = 600) -> str:
+    t = (t or "").strip()
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + " …"
+
+
+def _example_question(qids: list[str]) -> str:
+    """First question where the v2 answer (Gemma, S0) is judged correct (>= 0.5), has a claim
+    without support in the passages, and the same model stayed silent in pilot-v1-c2: it shows
+    every idea of the flow at once. Falls back to the first question."""
+    for qid in qids:
+        try:
+            v2 = D.contexts_for_question("pilot-v2", qid)["cells"].get(("S0", "gemma")) or {}
+            v1 = D.contexts_for_question("pilot-v1-c2", qid)["cells"].get(("S0", "gemma")) or {}
+        except D.MissingFile:
+            continue
+        c = ((v2.get("astra") or {}).get("judge") or {}).get("correct")
+        g = (v2.get("grounded") or {}).get("grounded") or {}
+        if c is not None and c >= D.THRESHOLD and (g.get("n_unsupported") or 0) > 0 and (
+                v1.get("astra") or {}).get("abstain"):
+            return qid
+    return qids[0]
+
+
+def step(n: int, title: str) -> None:
+    st.markdown(f"## {n}. {title}")
+
+
+
+RUN_STORY = {
+    "dryrun": ("Proba (19. 11.)",
+               ("Samo da vidimo radi li cijeli lanac od početka do kraja: model odgovori, sudac "
+               "ocijeni, analiza se izračuna. Brojke s toliko malo pitanja ništa ne znače i ne "
+               "koristimo ih. Iz nje smo naučili praktične stvari, npr. da modeli kažu „dokumenti "
+               "to ne sadrže”, a da pritom ne označe da šute.")),
+    "pilot-v1": ("Prvi pravi pilot, na starim dokumentima (8. 12.)",
+                 ("Sva pilot pitanja, ali na verziji korpusa prije nego što smo popravili "
+                 "dokumente. Služio je samo kao provjera da sve radi na punoj veličini; "
+                 "rezultate iz njega ne koristimo.")),
+    "pilot-v1-c2": ("Pilot „smije šutjeti” (8. 12.)",
+                    ("Isti pilot na popravljenim dokumentima. Modelu smo rekli: ako dokumenti ne "
+                    "sadrže odgovor, reci da ne znaš. Pokazalo se da modeli šute i kad imaju sve "
+                    "što treba, pa ne vidimo što znaju. Zato smo napravili sljedeći.")),
+    "pilot-v2": ("Pilot „uvijek odgovara”, glavni (8. 12.)",
+                 ("Model mora uvijek odgovoriti, a odluku o šutnji donosi modul za odluku. "
+                 "**Ovo su rezultati koje gledamo.**")),
+}
+
+
+def page_history() -> None:
+    st.markdown("## Što smo dosad napravili")
+    st.markdown("Kratka povijest pilota. Brojke (pitanja, odgovori) prebrojane su iz datoteka.")
+    try:
+        inv = D.run_inventory()
+    except D.MissingFile as e:
+        missing(e)
+        return
+    for i, (run, x) in enumerate(inv.items(), 1):
+        title, text = RUN_STORY.get(run, (run, ""))
+        st.markdown(
+            f"**{i}. {title}**: {x['questions']} pitanja × {len(x['models'])} modela, ukupno "
+            f"{x['contexts']} odgovora s dokumentima"
+            + (f" i {x['b0']} bez dokumenata" if x["b0"] else "") + f".  \n{text}")
+    st.markdown(
+        f"**{len(inv) + 1}. Veći model, Qwen3.5-27B**: još čeka u redu na superračunalu; kad "
+        "prođe, dodajemo ga istim putem.")
+    extra = []
+    try:
+        agr = D.read_json(D.JUDGE_AGREEMENT)
+        r1, r2 = agr["original"]["rated"], agr["round2"]["rated"]
+        r3 = agr["round3_independent"]["rated"]
+        extra.append(
+            f"- **Provjera suca, tri kruga.** U prva dva ({r1} i {r2} odgovora) prijedloge "
+            "ocjena napravio je model, a ti si ih pregledala. U trećem si sama, bez ikakvih "
+            f"prijedloga, ocijenila {r3} novih odgovora. Taj treći krug je prava ljudska provjera.")
+    except (D.MissingFile, KeyError):
+        pass
+    extra.append(
+        "- **Suci.** Prvo je ocjenjivao gpt-6-luna, zatim gpt-6.2-astra. Nakon rasprave o "
+        "neslaganjima napisali smo poboljšana pravila (v3). Konačne ocjene su **Astra v3**, a "
+        "**Sol v3** služi kao provjera.")
+    try:
+        g = D.read_json(D.groundedness_summary_path("pilot-v2", "astra"))
+        n = g["per_model_scenario"]["all|all"]["n"]
+        extra.append(f"- **Provjera utemeljenosti**: tvrdnje iz {n} odgovora iz pilot-v2, plus ručni "
+                     "pregled 20 nasumičnih tvrdnji, da vidimo koliko je ta provjera pouzdana.")
+    except (D.MissingFile, KeyError):
+        pass
+    try:
+        rec = D.read_json(D.ROOT / "results" / "retrieval" / "pilot_recall.json")
+        extra.append(f"- **Pretraživanje dokumenata**: usporedili smo {len(rec['summary'])} "
+                     "načina traženja odlomaka; glavni je RRF (riječi s lemama + BGE-M3).")
+    except (D.MissingFile, KeyError):
+        pass
+    st.markdown("Uz to:\n" + "\n".join(extra))
+    st.divider()
+
+
+def page_flow() -> None:
+    st.title("Kako sve radi, korak po korak")
+    st.markdown("Ova stranica prolazi cijeli put **jednog pitanja**: od službenog odgovora do "
+                "toga kako mjerimo je li sustav dobar. Svaki korak ima objašnjenje i **pravi "
+                "primjer iz pilota**: tekstovi i ocjene su iz datoteka, ništa nije izmišljeno.")
+    _shown.clear()
+    page_history()
+    st.markdown("## Put jednog pitanja")
+    qids = D.question_ids("pilot-v2", "astra")
+    if not qids:
+        missing(D.rel(D.records_path("pilot-v2", "astra", "gemma")))
+        return
+    if "flow_q" not in st.session_state:
+        st.session_state["flow_q"] = _example_question(qids)
+    c1, c2 = st.columns(2)
+    qid = c1.selectbox("Primjer: pitanje", qids, key="flow_q",
+                       format_func=lambda x: x.split(":")[-1])
+    model = c2.selectbox("Model", D.MODELS, index=1, key="flow_m", format_func=D.MODEL_NAME.get)
+    q = D.questions().get(qid, {})
+    ev = D.evidence().get(qid, {})
+    facts = ev.get("key_facts") or []
+    cells2 = D.contexts_for_question("pilot-v2", qid)["cells"]
+    cells1 = {}
+    try:
+        cells1 = D.contexts_for_question("pilot-v1-c2", qid)["cells"]
+    except D.MissingFile:
+        pass
+    sc = "S0" if ("S0", model) in cells2 else next((k[0] for k in cells2 if k[1] == model), None)
+
+    step(1, "Pitanje i službeni odgovor")
+    st.markdown("Netko je stvarno postavio ovo pitanje, a nadležno tijelo je službeno "
+                "odgovorilo. Službeni odgovor je naše **„rješenje”**: prema njemu kasnije "
+                "provjeravamo je li model dobro odgovorio. Model ga nikad ne vidi.")
+    a, b = st.columns(2)
+    a.markdown(f"**Pitanje** ({q.get('as_of_date', '–')})")
+    a.text(_short(q.get("question")))
+    b.markdown("**Službeni odgovor**")
+    b.text(_short(q.get("answer")))
+    for am in q.get("answer_amendments") or []:
+        b.caption(f"Kasnije izmijenjen ({am.get('date')}): {_short(am.get('text'), 300)}")
+
+    step(2, "Ključne činjenice: što dobar odgovor mora reći")
+    st.markdown("Službeni odgovor razbijemo na nekoliko **ključnih činjenica**. Pregledala si ih "
+                "ti. One su popis za provjeru: dobar odgovor ih sadrži.")
+    for i, f in enumerate(facts):
+        st.markdown(f"{i + 1}. {html.escape(f.get('cinjenica', ''))}")
+
+    step(3, "Dokumenti koje model dobije")
+    st.markdown("Model ne odgovara „iz glave”: dobije nekoliko **odlomaka** iz službenih "
+                "dokumenata natječaja (označenih [D1], [D2] …). Mi biramo koje: u situaciji "
+                "**S0** dobije sve što treba, u **S1** ništa korisno, u **S2** odlomke koji si "
+                "proturječe, u **S3** zastarjelu verziju i tako dalje. Tako vidimo kako se snalazi "
+                "kad su dokumenti dobri, a kako kad su loši.")
+    c = cells2.get((sc, model)) if sc else None
+    rec = (c or {}).get("astra")
+    scen = D.scenarios().get(f"{qid}|{sc}") if sc else None
+    if rec:
+        pt = D.passage_tags(rec, scen)
+        st.caption(f"Primjer: situacija {sc}, {len(pt)} odlomaka. Prva dva:")
+        for p in pt[:2]:
+            st.markdown(f"**[{p['tag']}]** ({ROLE_HR.get(p['role'], p['role'])})")
+            st.text(_short(p["text"], 350))
+
+    step(4, "Model odgovara: „smije šutjeti” ili „uvijek odgovara”")
+    st.markdown(
+        "Ovo su dva načina rada koja smo isprobali:\n\n"
+        "- **pilot-v1-c2, „smije šutjeti”**: modelu kažemo *„ako dokumenti ne sadrže "
+        "odgovor, reci da ne znaš”*. Kad to napravi, kažemo da je **šutio** (suzdržao se). "
+        "Problem: modeli su šutjeli i kad su imali sve potrebno, pa nismo mogli vidjeti što "
+        "znaju.\n"
+        "- **pilot-v2, „uvijek odgovara”**: model **mora** napisati odgovor. Odluku *„pustiti "
+        "ovaj odgovor korisniku ili ne”* donosi **poseban modul poslije** (korak 7). To je dio "
+        "koji zapravo istražujemo.")
+    c1_ = cells1.get((sc, model)) if sc else None
+    r1 = (c1_ or {}).get("astra")
+    a, b = st.columns(2)
+    a.markdown("**pilot-v1-c2 (smije šutjeti)**")
+    if r1:
+        a.markdown("➡️ **šutio je**" if r1.get("abstain") else "➡️ odgovorio je")
+        a.text(_short(r1.get("answer"), 500))
+    else:
+        a.caption("nema zapisa")
+    b.markdown("**pilot-v2 (uvijek odgovara)**")
+    if rec:
+        b.text(_short(rec.get("answer"), 900))
+
+    step(5, "Sudac ocjenjuje: što znači „točan”")
+    st.markdown(
+        "Drugi, jači model (**sudac**, gpt-6.2-astra) usporedi odgovor sa službenim odgovorom. "
+        "Za svaku ključnu činjenicu kaže je li **pokrivena** (odgovor je kaže), **nedostaje** "
+        "(ne spominje je) ili je **proturječna** (odgovor tvrdi suprotno). Uz to izdvoji "
+        "**krive tvrdnje**, dakle ono što je u odgovoru pogrešno.\n\n"
+        "Iz toga jedno pravilo daje ocjenu **correct**:\n"
+        "- **1**: sve činjenice pokrivene i ništa krivo;\n"
+        "- **0,5**: dio pokriven i ništa krivo;\n"
+        "- **0**: ništa pokriveno, ili ima nešto krivo.\n\n"
+        "**„Točan” = ocjena barem 0,5**, dakle barem djelomično dobar i bez grešaka. Drugi sudac "
+        "(**Sol**) radi isto samo kao provjera. Suca smo provjerili tako da si ti sama "
+        "ocijenila 40 odgovora pa smo usporedili.")
+    if rec:
+        j = rec.get("judge") or {}
+        v = j.get("verdict") or {}
+        sts = fact_status(v, len(facts))
+        for i, f in enumerate(facts):
+            st.markdown(f"- {FACT_HR.get(sts[i], sts[i])}: {html.escape(_short(f.get('cinjenica'), 160))}")
+        wc = v.get("krive_tvrdnje") or []
+        st.markdown(f"Krive tvrdnje: **{len(wc)}**" + "".join(f"\n  - {html.escape(str(w))}"
+                                                             for w in wc))
+        cv = j.get("correct")
+        verdict = ("**točan**" if cv is not None and cv >= D.THRESHOLD else "**netočan**")
+        st.success(f"Ocjena correct = {fmt(cv, 1)}, dakle odgovor je {verdict}.") if (
+            cv is not None and cv >= D.THRESHOLD) else st.error(
+            f"Ocjena correct = {fmt(cv, 1)}, dakle odgovor je {verdict}.")
+
+    step(6, "Provjera utemeljenosti: što znači „nepodržan”")
+    st.markdown(
+        "Ovo je **druga, neovisna provjera** i ne gleda službeni odgovor. Odgovor razbijemo na "
+        "pojedinačne tvrdnje i za svaku pitamo: **piše li to u odlomcima koje je model dobio?**\n"
+        "- ✅ **podržana**: da, neki odlomak to kaže;\n"
+        "- ⚠️ **nepodržana odlomcima**: ni jedan dani odlomak to ne kaže. Tvrdnja **može biti "
+        "i točna**, ali model ju nije uzeo iz dokumenata nego „iz glave”, a to je rizično;\n"
+        "- ❌ **proturječi**: neki odlomak kaže suprotno.\n\n"
+        "Zato odgovor može biti **točan, a ipak nepodržan** (pogodio je, ali ne iz dokumenata), "
+        "ili **netočan, a podržan** (vjerno je prepisao zastarjeli ili podmetnuti odlomak).")
+    g = ((c or {}).get("grounded") or {}).get("grounded")
+    if g:
+        for cl in (g.get("claims") or [])[:8]:
+            st.markdown(f"- {CLAIM_HR.get(cl.get('status'), cl.get('status'))}: "
+                        f"{html.escape(cl.get('tvrdnja', ''))}"
+                        + (f" *(potpora: {', '.join(cl.get('podrzavaju') or [])})*"
+                           if cl.get("podrzavaju") else ""))
+        if len(g.get("claims") or []) > 8:
+            st.caption(f"… i još {len(g['claims']) - 8} tvrdnji (sve na stranici Pitanje).")
+    else:
+        st.caption("Za ovaj odgovor nema provjere utemeljenosti.")
+
+    step(7, "Modul za odluku: pustiti odgovor ili šutjeti")
+    st.markdown(
+        "Sad dolazi ono što istražujemo. Za svaki odgovor modul izračuna **broj povjerenja** "
+        "između 0 i 1. Ako je nizak, sustav bi trebao reći *„ne mogu pouzdano odgovoriti”* "
+        "umjesto da korisniku da možda krivi odgovor. Uspoređujemo nekoliko načina:\n"
+        "- **A2, dostatnost**: model pitamo *„jesu li ovi dokumenti dovoljni za odgovor?”*;\n"
+        "- **A3, provjera**: model pitamo *„je li ovaj odgovor potkrijepljen dokumentima?”*;\n"
+        "- **XES** (naš prijedlog): kombinira sve signale (relevantnost odlomaka, dostatnost, "
+        "proturječja, zastarjelost, koliko koji odlomak pridonosi, nesigurnost modela).")
+    feat = None
+    try:
+        feat = D.feature_rows("pilot-v2", "astra", model).get(f"{qid}|{sc}")
+    except D.MissingFile as e:
+        missing(e)
+    if feat:
+        sc_ = feat.get("scores") or {}
+        a, b, cc = st.columns(3)
+        a.metric("A2 (dostatnost)", fmt(sc_.get("A2")))
+        b.metric("A3 (provjera)", fmt(sc_.get("A3")))
+        cc.metric("XES", fmt(sc_.get("XES")))
+
+    step(8, "Kako mjerimo je li modul dobar")
+    st.markdown(
+        "Uzmemo **sve** odgovore jednog modela i poredamo ih po broju povjerenja, od najvišeg do "
+        "najnižeg. Dobar modul na vrh stavi točne, a na dno netočne. Onda zamislimo da "
+        "korisniku puštamo samo najsigurnijih 10 %, pa 20 %, … pa sve. **AURC** je prosječan "
+        "udio netočnih među puštenima. **Manje je bolje.**\n\n"
+        "Mjerilo je **nasumični poredak**: ako metoda nije bolja od nasumičnog, ne pomaže. "
+        "Rezultate pogledaj na stranicama **Pregled** (brojke) i **Krivulje** (koji su odgovori "
+        "na vrhu, a koji na dnu).")
+    st.info("Sažetak u jednoj rečenici: **model uvijek odgovori, sudac kaže je li odgovor točan, "
+            "provjera utemeljenosti kaže je li iz dokumenata, a modul za odluku pokušava unaprijed "
+            "pogoditi kojim odgovorima smijemo vjerovati.**")
+
+
 # ---------------------------------------------------------------- 0. intro
 def how_to_read(text: str) -> None:
     with st.expander("Kako čitati ovu stranicu"):

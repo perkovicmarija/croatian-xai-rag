@@ -71,7 +71,14 @@ In VS Code Remote-SSH the port can also be forwarded from the "Ports" tab.
 Top: run (pilot-v2 by default, or pilot-v1-c2) and judge (Astra v3 by default, or Sol v3).
 Every page has a short "Kako čitati ovu stranicu" note.
 
-0. **Uvod** (start page): the idea of the pilot in plain Croatian (the question, the scenarios,
+- **Kako sve radi** (start page): a short plain-Croatian history of what was run (dry run,
+   pilot-v1, pilot-v1-c2, pilot-v2, 27B pending; judges, judge-check rounds, groundedness,
+   retrieval; counts read from the files), then the path of one real pilot question step by step
+   (question and official answer, key facts, passages, "may stay silent" vs "always answers",
+   the judge and what "correct" means, groundedness and what "not supported" means, the decision
+   module, AURC). The example question is picked from the data (default: first where the v2
+   answer is correct but has an unsupported claim and v1-c2 stayed silent); any can be chosen.
+0. **Uvod i rezultati**: the idea of the pilot in plain Croatian (the question, the scenarios,
    how answers and the decision module are judged, what A2/A3/XES are), where to find what, and
    "Što smo zasad naučili": sentences assembled from the result files at every load (best method
    per model, XES against random order, the Sol check, round-3 κ, groundedness shares), with no
