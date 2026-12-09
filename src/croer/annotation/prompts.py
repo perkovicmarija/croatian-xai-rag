@@ -55,3 +55,29 @@ koje je izmjena promijenila ili ispravila. Svaka činjenica je kratka, samostaln
 Vrsta je jedna od: "rok", "iznos", "da_ne", "uvjet", "dokument", "ostalo". Ne dodaj ništa što ne
 piše u važećem odgovoru.
 Vrati JSON: {{"kljucne_cinjenice": [{{"vrsta": "...", "cinjenica": "..."}}]}}"""
+
+# Added 9 Dec 2026 for the draft comparison (Luna vs Astra, scripts/pilot/draft_compare.py): maps
+# a draft's key facts onto the reviewed (gold) facts. Own version; the prompts above are unchanged.
+FACT_MATCH_VERSION = "fact-match-v1"
+
+FACT_MATCH = """Pitanje prijavitelja:
+{question}
+
+Prvotni službeni odgovor:
+{answer}
+
+Izmjene službenog odgovora (vrijedi zadnja izmjena; prazno ako ih nema):
+{amendments}
+
+Zlatne ključne činjenice (pregledao čovjek), numerirane:
+{gold}
+
+Predložene ključne činjenice (nacrt), numerirane:
+{pred}
+
+Zadatak: za svaku predloženu činjenicu odredi:
+- "zlatna": broj zlatne činjenice koja izriče isto (isti sadržaj, ne nužno iste riječi), ili null
+  ako takve nema. Ako predložena obuhvaća više zlatnih, navedi onu s kojom se najviše poklapa.
+- "stari_odgovor": true ako predložena činjenica dolazi iz dijela prvotnog odgovora koji je
+  izmjena promijenila ili ispravila (pa više ne vrijedi), inače false. Bez izmjena uvijek false.
+Vrati JSON: {{"usporedba": [{{"predlozena": 1, "zlatna": 2 | null, "stari_odgovor": false}}]}}"""
