@@ -94,7 +94,7 @@ def test_loaders_never_write(monkeypatch):
 
 
 # ---------------------------------------------------------------- UI (review venv only)
-PAGES = ["page_overview", "page_contexts", "page_question", "page_curves", "page_judge",
+PAGES = ["page_intro", "page_overview", "page_contexts", "page_question", "page_curves", "page_judge",
          "page_grounded"]
 
 

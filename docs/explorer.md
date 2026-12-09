@@ -69,6 +69,13 @@ In VS Code Remote-SSH the port can also be forwarded from the "Ports" tab.
 ## Pages
 
 Top: run (pilot-v2 by default, or pilot-v1-c2) and judge (Astra v3 by default, or Sol v3).
+Every page has a short "Kako čitati ovu stranicu" note.
+
+0. **Uvod** (start page): the idea of the pilot in plain Croatian (the question, the scenarios,
+   how answers and the decision module are judged, what A2/A3/XES are), where to find what, and
+   "Što smo zasad naučili": sentences assembled from the result files at every load (best method
+   per model, XES against random order, the Sol check, round-3 κ, groundedness shares), with no
+   number typed in by hand.
 
 1. **Pregled**: AURC (binary, main) for the four variants (Astra/Sol × `correct` /
    `correct_facts_only`) with the random column (A1) and methods worse than random in red;

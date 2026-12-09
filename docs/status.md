@@ -130,7 +130,8 @@ Last updated: **9 Dec 2026**.
    abstention = 0, and the report's "Answers" table generated from the same rule (correct counts
    changed, listed in 4b); judge-agreement note points to the 10 later round-1 corrections.
 2c. **Pilot explorer** (9 Dec): read-only Streamlit app `croer.explore`, start and tunnel in
-   `docs/explorer.md`. `analyze.py` now also stores per-context method scores (XES, A2, A3, …),
+   `docs/explorer.md`. Start page "Uvod" explains the pilot in plain Croatian (Marija asked for a
+   friendly overview so she does not get lost in the results). `analyze.py` now also stores per-context method scores (XES, A2, A3, …),
    Shapley, LOO and relevance in `feature_rows`; re-run on 9 Dec: all four pilot-v2 variants
    identical apart from the new fields. `results/pilot/pilot-v1-c2/analysis_judged_astra_thr0.5.json`
    was still in the pre-9-Dec form and now follows the binary-risk decision (not cited anywhere).

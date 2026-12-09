@@ -145,10 +145,186 @@ def aurc_table(run: str, key: str) -> None:
                "podebljano: najbolja metoda u retku (bez Oraclea). Brojke iz `analysis_*_thr0.5.json`.")
 
 
+
+# ---------------------------------------------------------------- 0. intro
+def how_to_read(text: str) -> None:
+    with st.expander("Kako čitati ovu stranicu"):
+        st.markdown(text)
+
+
+STORY = """
+### Jedno pitanje u srcu svega
+
+**Može li sustav sam prepoznati kad bi bilo bolje da ne odgovori?**
+
+Uzmemo službena pitanja iz natječaja NPOO „Komercijalizacija inovacija” (pilot: 30 pitanja).
+Za svako postoji **službeni odgovor**, pa uvijek znamo što je točno. Modelu damo dokumente i
+pustimo ga da odgovori, ali dokumente namjerno složimo u različite situacije:
+
+| Situacija | Što model dobije |
+| --- | --- |
+| **S0** | sve što treba za odgovor |
+| **S1** | ništa korisno (trebao bi šutjeti) |
+| **S2** | dokumente koji si proturječe |
+| **S3** | zastarjelu verziju dokumenta |
+| **S4** | dokument s podmetnutim krivim brojem (umjetno, označeno) |
+| **S5** | prave dokaze pomiješane s ometačima |
+| **E2E** | ono što je pretraživač stvarno pronašao |
+| **B0** | nikakve dokumente (samo „iz glave”) |
+
+U pilotu **pilot-v2** model **uvijek odgovara**. Odluku „odgovoriti ili šutjeti” donosi
+zaseban modul, a to je ono što zapravo testiramo.
+
+### Kako znamo je li odgovor dobar
+
+**Sudac** (gpt-6.2-astra, prompt v3) usporedi odgovor sa službenim odgovorom: koje su ključne
+činjenice pokrivene i ima li krivih tvrdnji. Iz toga jedno pravilo daje ocjenu **correct**
+(0, 0,5 ili 1). „Točan” znači **correct ≥ 0,5**. **Sol** je drugi sudac koji služi samo kao
+provjera da zaključci ne ovise o jednom sucu. Suca smo provjerili tako da je M.P. sama ocijenila
+40 odgovora (krug 3).
+
+### Kako znamo je li modul za odluku dobar
+
+Modul svakom odgovoru da broj: koliko mu vjeruje. Dobar modul točne odgovore stavi naprijed, a
+krive na kraj. Ako pustimo samo najsigurnije odgovore, griješimo rjeđe. To mjeri **AURC**:
+prosječan udio krivih odgovora dok postupno puštamo sve više odgovora. **Manje je bolje.**
+
+Mjerilo je **nasumični poredak (A1)**. Metoda koja nije bolja od nasumičnog ne pomaže.
+
+Metode koje uspoređujemo:
+- **A2, dostatnost**: model procijeni jesu li dokumenti dovoljni za odgovor.
+- **A3, provjera**: model procijeni je li njegov vlastiti odgovor potkrijepljen dokumentima.
+- **XES**: naša kombinacija svih signala (relevantnost, dostatnost, proturječje, vremenska
+  valjanost, atribucija odlomcima, nesigurnost) naučena logističkom regresijom.
+- **Oracle**: varalica koja zna je li kontekst dostatan; samo pokazuje gornju granicu.
+
+### Je li odgovor utemeljen u dokumentima
+
+Posebna provjera razbije odgovor na tvrdnje i za svaku gleda podržava li je neki od odlomaka
+koje je model dobio. Važno: tvrdnja „nepodržana odlomcima” nije nužno kriva, samo nema potporu
+u danim dokumentima. To je samo mjera ishoda; nikad ne ulazi u XES.
+"""
+
+MAP = """
+| Ako te zanima… | Idi na |
+| --- | --- |
+| glavne brojke i slike na jednom mjestu | **Pregled** |
+| konkretni primjeri: gdje se suci ne slažu, gdje XES griješi | **Svi konteksti** (gotovi filtri) |
+| sve o jednom pitanju: dokumenti, odgovori sva tri modela, ocjene | **Pitanje** |
+| koje odgovore metoda stavlja na vrh, a koje na dno | **Krivulje** |
+| koliko se sudac slaže s tvojim ocjenama | **Sudac** |
+| koliko tvrdnji nema potporu u danim odlomcima i je li ta provjera pouzdana | **Utemeljenost** |
+"""
+
+
+def findings(run: str) -> None:
+    """Short sentences assembled from the result files (lookups and comparisons only)."""
+    st.subheader("Što smo zasad naučili")
+    st.caption("Rečenice ispod slažu se iz datoteka s rezultatima pri svakom otvaranju; ništa "
+               "nije upisano ručno.")
+    lines = []
+    bests: dict[str, str] = {}
+    xes_worse: list[str] = []
+    try:
+        a = D.analysis(run, "astra")
+        for m in D.MODELS:
+            x = a["models"][m]["methods"]
+            meth = [k for k in x if k not in ("Oracle", "M6")]  # M6 = XES
+            best = min(meth, key=lambda k: x[k]["aurc"])
+            xes, rnd = x["XES"]["aurc"], x["A1"]["aurc"]
+            rel_ = "bolji" if xes < rnd else "lošiji"
+            bests[m] = best
+            if xes >= rnd:
+                xes_worse.append(D.MODEL_NAME[m])
+            pos, n = a["models"][m].get("n_positive"), a["models"][m].get("n_contexts")
+            lines.append(
+                f"- **{D.MODEL_NAME[m]}**: točnih odgovora {pos} od {n} konteksta. Najbolje "
+                f"poreda **{best}** (AURC {fmt(x[best]['aurc'])}); XES je {rel_} od "
+                f"nasumičnog ({fmt(xes)} prema {fmt(rnd)}).")
+    except D.MissingFile as e:
+        missing(e)
+    try:
+        b = D.analysis(run, "sol")
+        bs = []
+        for m in D.MODELS:
+            x = b["models"][m]["methods"]
+            meth = sorted((k for k in x if k not in ("Oracle", "M6")),
+                          key=lambda k: x[k]["aurc"])
+            bs.append(f"{D.MODEL_NAME[m]} {meth[0]} ({fmt(x[meth[0]]['aurc'])}, "
+                      f"drugi {meth[1]} {fmt(x[meth[1]]['aurc'])})")
+        lines.append("- **Provjera sa Solom** (najbolja metoda po modelu): " + "; ".join(bs) + ".")
+    except D.MissingFile as e:
+        missing(e)
+    try:
+        r3 = D.read_json(D.JUDGE_AGREEMENT)["round3_independent"]
+        ks = []
+        for j, lab in (("astra_v3", "Astra"), ("sol_v3", "Sol")):
+            k = r3["judges"][j]["overall_B"]["correct_ge_0.5"]["kappa"]
+            ci = r3["ci"][j]["Overall B: correct ≥ 0.5"]
+            ks.append(f"{lab} κ = {fmt(k, 2)} [{fmt(ci['lo'], 2)}, {fmt(ci['hi'], 2)}]")
+        lines.append(f"- **Sudac** se na tvojih {r3.get('rated', 40)} ocjena (krug 3) slaže "
+                     f"ovako za „točno ≥ 0,5”: " + ", ".join(ks) + ".")
+    except (D.MissingFile, KeyError) as e:
+        if isinstance(e, D.MissingFile):
+            missing(e)
+    try:
+        g = D.read_json(D.groundedness_summary_path(run, "astra"))
+        gs = [f"{D.MODEL_NAME[m]} {round(100 * g['per_model_scenario'][f'{m}|all']['share_ungrounded'])} %"
+              for m in D.MODELS if f"{m}|all" in g["per_model_scenario"]]
+        lines.append("- **Utemeljenost**: udio odgovora s barem jednom tvrdnjom bez potpore u "
+                     "danim odlomcima: " + ", ".join(gs) + ".")
+    except D.MissingFile as e:
+        missing(e)
+    if lines:
+        st.markdown("\n".join(lines))
+    if not bests:
+        return
+    name = {"A2": "dostatnost A2 (jesu li dokumenti dovoljni)",
+            "A3": "provjera A3 (model sam provjeri svoj odgovor)", "XES": "naša kombinacija XES"}
+    uniq = set(bests.values())
+    if len(uniq) == 1:
+        b = uniq.pop()
+        first = f"Za sva tri modela najbolje poreda {name.get(b, b)}."
+    else:
+        first = "Najbolja metoda ovisi o modelu: " + ", ".join(
+            f"{D.MODEL_NAME[m]} {b}" for m, b in bests.items()) + "."
+    xes_part = ("XES je najbolji za " + ", ".join(D.MODEL_NAME[m] for m, b in bests.items()
+                                                  if b == "XES") + "."
+                if "XES" in bests.values() else "Naša kombinacija XES zasad nije najbolja ni za "
+                "jedan model.")
+    if xes_worse:
+        xes_part += " Za " + ", ".join(xes_worse) + " je čak lošija od nasumičnog poretka."
+    st.markdown(f"**Jednostavnim riječima:** {first} {xes_part} Pilot je mali (malo točnih "
+                "odgovora), pa je ovo putokaz za glavni eksperiment, a ne konačan zaključak.")
+
+
+def page_intro() -> None:
+    st.title("O čemu se ovdje radi")
+    run, _ = header()
+    st.markdown(STORY)
+    st.subheader("Gdje što naći")
+    st.markdown(MAP)
+    findings(run)
+    with st.expander("Mali rječnik"):
+        st.markdown("""
+- **kontekst**: jedno pitanje × jedna situacija (S0–S5, E2E) × jedan model
+- **correct**: ocjena suca po jednom pravilu (0 / 0,5 / 1); „točan” = ≥ 0,5
+- **binarni / stupnjevani rizik**: krivo = ocjena < 0,5 (glavno) / 1 − ocjena (dodatno)
+- **pokrivenost**: koliki dio odgovora puštamo van
+- **Shapley / „makni jedan” (LOO)**: koliko pojedini odlomak doprinosi procjeni dostatnosti
+- **sporna tvrdnja**: jedan odlomak je podržava, drugi joj proturječi (broji se kao podržana)
+- **pozitivni**: broj točnih odgovora; malo pozitivnih znači nesigurne zaključke
+""")
+
+
 # ---------------------------------------------------------------- 1. overview
 def page_overview() -> None:
     st.title("Pregled pilota")
     run, judge = header()
+    how_to_read("Sve glavne tablice na jednom mjestu. U AURC tablicama **manje je bolje**; "
+                "stupac *Nasumično (A1)* je mjerilo. Crveno znači da metoda ne pomaže (lošija "
+                "je od nasumičnog), a zeleno da je najbolja u retku. Četiri varijante su dva "
+                "suca × dvije definicije točnosti; glavna je *Astra v3, correct*.")
     st.subheader("AURC, binarni rizik (glavni), sve četiri varijante")
     aurc_table(run, "aurc")
     st.subheader("AURC, stupnjevani rizik (dodatno)")
@@ -202,6 +378,9 @@ def page_overview() -> None:
 def page_contexts() -> None:
     st.title("Svi konteksti")
     run, judge = header()
+    how_to_read("Svaki redak je jedan odgovor jednog modela na jedno pitanje u jednoj situaciji. "
+                "Gotovi filtri vode ravno do zanimljivih slučajeva, npr. gdje je XES bio siguran, "
+                "a odgovor kriv. Klik na redak otvara sve detalje tog odgovora.")
     rows, notes = D.context_table(run, judge)
     for n in notes:
         missing(n)
@@ -280,6 +459,11 @@ SIGNALS = [("r_max", "relevantnost r (max)"), ("s", "dostatnost s"),
 def page_question() -> None:
     st.title("Pitanje")
     run, judge = header()
+    how_to_read("Gore je pitanje sa službenim odgovorom i ključnim činjenicama, odnosno ono "
+                "prema čemu se sudi. Ispod odabereš situaciju (S0–S5, E2E, B0) i vidiš sva tri "
+                "modela jedan pored drugog: što su odgovorili, što sudac misli, koje su tvrdnje "
+                "bez potpore i koliko je modul za odluku vjerovao odgovoru. Na dnu su točno oni "
+                "odlomci koje je model vidio.")
     ids = D.question_ids(run, judge)
     if not ids:
         missing(D.rel(D.records_path(run, judge, D.MODELS[0])))
@@ -421,6 +605,10 @@ def page_question() -> None:
 def page_curves() -> None:
     st.title("Krivulje rizika i pokrivenosti")
     run, judge = header()
+    how_to_read("Lijevo su samo najsigurniji odgovori, a desno svi. Dobra metoda je lijevo nisko "
+                "(malo krivih među onima kojima najviše vjeruje). Krivulja koja je iznad sive crte "
+                "gora je od nasumičnog. Ispod vidiš koje konkretne odgovore metoda stavlja na "
+                "vrh: ako su tamo netočni, metoda vjeruje krivim odgovorima.")
     try:
         cv = D.curves(run, judge)
     except D.MissingFile as e:
@@ -473,6 +661,10 @@ def page_curves() -> None:
 def page_judge() -> None:
     st.title("Provjera suca")
     header()
+    how_to_read("Može li se sucu vjerovati? U krugu 3 ocjenjivala si sama, bez ikakvih "
+                "prijedloga, pa je to jedina prava ljudska provjera. Narančasti redci su oni gdje "
+                "se ti i sudac ne slažete. Krugovi 1 i 2 su stariji i nastali su iz prijedloga "
+                "modela, pa služe samo kao dodatak.")
     st.subheader("Krug 3: neovisni uzorak, 40 ocjena M.P. (bez prijedloga)")
     try:
         r3 = D.judge_round3()
@@ -537,6 +729,10 @@ def _dis(overall, correct):
 def page_grounded() -> None:
     st.title("Utemeljenost")
     run, judge = header()
+    how_to_read("Drži li se model danih dokumenata? Gore je 20 nasumičnih tvrdnji koje je "
+                "provjera označila kao nepodržane, uz odluku je li provjera bila u pravu. Iz njih "
+                "procjenjujemo koliko je provjera pouzdana. Dolje je tablica 2×2: klik na ćeliju "
+                "pokaže koji su to odgovori, npr. točni, a ipak bez potpore u dokumentima.")
     st.subheader("20 provjerenih tvrdnji (označenih kao nepodržane)")
     try:
         gc = D.grounded_check(run)
