@@ -6,8 +6,9 @@ Inputs (all produced by other scripts):
 - results/pilot/pilot-v2/risk_coverage_astra_v3_binary.csv (risk-coverage points, Astra v3)
 - results/pilot/judge_agreement.json                       (judge check, rounds 1-3)
 - results/pilot/pilot-v2/groundedness.json, groundedness_judged_sol_v3.json
-- results/pilot/pilot-v1-c2/report_tables_judged_astra.json, pilot-v2/report_tables.json
-  (pilot-v1-c2 vs pilot-v2, both Astra with answer-judge-v2 and the single correct rule)
+- results/pilot/pilot-v1-c2/judged_astra/*.jsonl, pilot-v2/judged/*.jsonl, the scenarios and
+  data/annotations/pilot_evidence.jsonl (pilot-v1-c2 vs pilot-v2, both Astra with
+  answer-judge-v2 and the single correct rule; per context, an abstention counts as 0)
 
 Outputs:
 - thesis/figures/pilot/{en,hr}/<name>.{pdf,png}  (PDF vector, PNG 300 dpi; English labels for the
@@ -29,7 +30,9 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from croer.paths import PROJECT_ROOT, RESULTS_DIR
+from croer.data.scenarios import OUT_DIR as SCEN_DIR
+from croer.evaluation.judge import fact_status
+from croer.paths import ANNOTATIONS_DIR, PROJECT_ROOT, RESULTS_DIR
 
 PILOT = RESULTS_DIR / "pilot"
 FIG = PROJECT_ROOT / "thesis" / "figures" / "pilot"
@@ -47,6 +50,14 @@ RETRIEVAL = ["bm25_raw", "bm25_lemma", "dense", "rrf_raw", "rrf", "rrf_rerank"]
 RETRIEVAL_NAME = {"bm25_raw": "BM25 (raw)", "bm25_lemma": "BM25 (lemma)", "dense": "BGE-M3",
                   "rrf_raw": "RRF (raw BM25 + BGE-M3)", "rrf": "RRF (lemma BM25 + BGE-M3)",
                   "rrf_rerank": "RRF + reranker"}
+RETRIEVAL_MAIN = "rrf"
+RETRIEVAL_LABEL = {
+    "en": {**RETRIEVAL_NAME, "rrf": "RRF (lemma BM25 + BGE-M3) (main)"},
+    "hr": {"bm25_raw": "BM25, površinski oblici", "bm25_lemma": "BM25, leme",
+           "dense": "BGE-M3", "rrf_raw": "RRF, površinski BM25 + BGE-M3",
+           "rrf": "RRF, BM25 s lemama + BGE-M3 (glavni)", "rrf_rerank": "RRF + reranker"}}
+V1V2_SCEN = ["S0", "S5", "E2E", "S1"]
+V1V2_RUNS = [("pilot-v1-c2", "judged_astra"), ("pilot-v2", "judged")]
 VARIANTS = [("judged_astra_v3", "", "Astra v3", "correct"),
             ("judged_astra_v3", "correct_facts_only_", "Astra v3", "correct_facts_only"),
             ("judged_sol_v3", "", "Sol v3", "correct"),
@@ -59,9 +70,9 @@ T = {  # figure text: English (paper) and Croatian (presentation)
            "facts": "Key facts", "correct": "Correct ≥ 0.5", "overall3": "Overall, 3 levels",
            "wrong": "Wrong claims 0/1/2+", "anywrong": "Any wrong claim",
            "notsup": "Share of claims not supported by the passages", "scenario": "Scenario",
-           "share_correct": "Correct ≥ 0.5\n(share of answered)",
+           "share_correct": "Correct ≥ 0.5\n(share of contexts)",
            "completeness": "Completeness\n(supported facts)",
-           "wrong_mean": "Wrong claims\nper answer", "all": "all"},
+           "wrong_mean": "Wrong claims\nper context", "all": "all"},
     "hr": {"k": "k (dohvaćenih odlomaka)", "recall": "Odziv@k", "coverage": "Pokrivenost",
            "risk": "Rizik\n(udio odgovora s ocjenom < 0,5)",
            "random": "nasumični poredak (= odgovori sve)", "kappa": "Cohenov κ (95 % CI)",
@@ -69,9 +80,9 @@ T = {  # figure text: English (paper) and Croatian (presentation)
            "overall3": "Ukupno, 3 razine", "wrong": "Krive tvrdnje 0/1/2+",
            "anywrong": "Bilo koja kriva tvrdnja",
            "notsup": "Udio tvrdnji koje odlomci ne podržavaju", "scenario": "Scenarij",
-           "share_correct": "Točno ≥ 0,5\n(udio odgovorenih)",
+           "share_correct": "Točno ≥ 0,5\n(udio konteksta)",
            "completeness": "Pokrivenost činjenica\n(s potporom)",
-           "wrong_mean": "Krive tvrdnje\npo odgovoru", "all": "sve"},
+           "wrong_mean": "Krive tvrdnje\npo kontekstu", "all": "sve"},
 }
 
 
@@ -85,6 +96,62 @@ def f3(v) -> str:
 
 def f2(v) -> str:
     return "–" if v is None else f"{v:.2f}"
+
+
+def per_context() -> dict:
+    """pilot-v1-c2 vs pilot-v2 per context (Astra, answer-judge-v2, single correct rule).
+
+    Every context counts; an abstention (pilot-v1-c2 only; pilot-v2 always answers) counts as
+    0 correct, 0 completeness and 0 wrong claims, because the point of the comparison is that
+    v1 stays silent. Correct and completeness are over contexts with at least one corpus-
+    supported key fact; wrong claims over all contexts. Groups as in report_tables.py
+    (document-error contexts apart, so S0/S5 n = 28).
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "report_tables", Path(__file__).with_name("report_tables.py"))
+    rt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rt)
+    scen = {s["scenario_id"]: s for s in rt.load(SCEN_DIR / "scenarios.jsonl")}
+    facts = {r["question_id"]: r["key_facts"]
+             for r in rt.load(ANNOTATIONS_DIR / "pilot_evidence.jsonl")}
+    out: dict = {}
+    for run, fold in V1V2_RUNS:
+        for m in MODELS:
+            acc = {g: {"n": 0, "abstained": 0, "correct": 0, "comp": [], "wrong": []}
+                   for g in V1V2_SCEN}
+            for r in rt.load(PILOT / run / fold / f"{m}.jsonl"):
+                if r["record"] != "context":
+                    continue
+                g = rt.group_key(r, scen.get(r["scenario_id"]))
+                if g not in acc:
+                    continue
+                j = r.get("judge") or {}
+                silent = bool(r["abstain"]) and r.get("prompt_version") != "pilot-v2"
+                f = facts.get(r["question_id"], [])
+                sup = [i for i, x in enumerate(f)
+                       if x.get("corpus_support", "supported") == "supported"]
+                a = acc[g]
+                a["n"] += 1
+                a["abstained"] += silent
+                a["wrong"].append(0 if silent else (j.get("wrong_claims") or 0))
+                if not sup:
+                    continue
+                c = j.get("correct")
+                a["correct"] += int(not silent and c is not None and c >= 0.5)
+                comp = 0.0
+                if not silent and j.get("verdict"):
+                    st = fact_status(j["verdict"], len(f))
+                    comp = sum(st[i] == "pokrivena" for i in sup) / len(sup)
+                a["comp"].append(comp)
+            for g, a in acc.items():
+                nl = len(a["comp"])
+                out[(run, m, g)] = {
+                    "n": a["n"], "n_labelled": nl, "abstained": a["abstained"],
+                    "correct": a["correct"], "share_correct": a["correct"] / nl,
+                    "completeness": sum(a["comp"]) / nl,
+                    "wrong_mean": sum(a["wrong"]) / len(a["wrong"])}
+    return out
 
 
 # ---------------------------------------------------------------- tables
@@ -169,9 +236,36 @@ def table_judge(agr) -> list[Path]:
             "R1 and R2 the rating proposals were made by Claude (R1 blind; R2 after seeing the "
             "judges' ratings for the discussed items) and reviewed by M.P., so R1-R2 are "
             "agreement with another model, not human validation. Items without a supported fact "
-            "are excluded.")
+            f"are excluded. R1 is shown with the original ratings; {agr['corrected']['corrections']}"
+            " ratings were corrected later, after the 20 largest disagreements with Astra were "
+            "discussed (data/annotations/judge_check_corrections.jsonl; κ with the corrections "
+            "in results/pilot/judge_agreement.json, key 'corrected', and "
+            "thesis/notes/judge_check_report.md).")
     return write_table("judge_agreement", "Judge agreement with the rater (Cohen's κ)",
                        header, rows, note)
+
+
+def table_answers(pc) -> list[Path]:
+    v1, v2 = (r for r, _ in V1V2_RUNS)
+    label = {"S0": "S0 gold", "S5": "S5 gold + distractors", "E2E": "E2E retrieved top 5",
+             "S1": "S1 no gold (should abstain)"}
+    rows = []
+    for g in V1V2_SCEN:
+        for i, m in enumerate(MODELS):
+            a, b = pc[(v1, m, g)], pc[(v2, m, g)]
+            rows.append([f"{label[g]} (n = {a['n_labelled']})" if i == 0 else "",
+                         MODEL_NAME[m], str(a["abstained"]),
+                         f"{a['correct']} → {b['correct']}",
+                         f"{a['completeness']:.2f} → {b['completeness']:.2f}",
+                         f"{a['wrong_mean']:.2f} → {b['wrong_mean']:.2f}"])
+    return write_table(
+        "answers_v1c2_vs_v2", "Answers per context, pilot-v1-c2 → pilot-v2 (Astra, "
+        "answer-judge-v2, single correct rule; an abstention counts as 0)",
+        ["Scenario", "Model", "Abstained v1-c2", "Correct ≥ 0.5", "Completeness",
+         "Wrong claims"], rows,
+        "n = contexts with at least one corpus-supported key fact (denominator of correct and "
+        "completeness); abstentions and wrong claims are counted over all contexts (E2E: 30). "
+        "pilot-v2 always answers. Same numbers as figure pilot_v1c2_vs_v2.")
 
 
 def table_aurc() -> list[Path]:
@@ -264,7 +358,19 @@ def setup_mpl():
     return plt
 
 
+def decimal_comma(fig) -> None:
+    """Croatian figures: decimal comma on every numeric axis (0,8 instead of 0.8)."""
+    from matplotlib.ticker import FuncFormatter, ScalarFormatter
+    fmt = FuncFormatter(lambda v, _: f"{v:.10g}".replace(".", ",").replace("-", "−"))
+    for ax in fig.axes:
+        for axis in (ax.xaxis, ax.yaxis):
+            if isinstance(axis.get_major_formatter(), ScalarFormatter):
+                axis.set_major_formatter(fmt)
+
+
 def save(fig, lang: str, name: str) -> list[Path]:
+    if lang == "hr":
+        decimal_comma(fig)
     d = FIG / lang
     d.mkdir(parents=True, exist_ok=True)
     pdf, png = d / f"{name}.pdf", d / f"{name}.png"
@@ -280,9 +386,13 @@ def fig_recall(plt, rec, lang) -> list[Path]:
     fig, ax = plt.subplots(figsize=(4.2, 3.0))
     marks = ["o", "s", "^", "D", "v", "x"]
     styles = ["-", "--", ":", "-.", "-", "--"]
+    greys = ["0.45", "0.6", "0.3", "0.7", "0.5", "0.4"]
     for i, m in enumerate([m for m in RETRIEVAL if m in rec["summary"]]):
+        main = m == RETRIEVAL_MAIN
         ax.plot(rec["ks"], [rec["summary"][m][f"recall@{k}"] for k in rec["ks"]],
-                marker=marks[i], linestyle=styles[i], label=RETRIEVAL_NAME[m])
+                marker=marks[i], linestyle="-" if main else styles[i],
+                color="black" if main else greys[i], linewidth=2.4 if main else 1.0,
+                zorder=3 if main else 2, label=RETRIEVAL_LABEL[lang][m])
     ax.set_xticks(rec["ks"])
     ax.set_xlabel(t["k"])
     ax.set_ylabel(t["recall"])
@@ -372,20 +482,18 @@ def fig_grounded(plt, g, lang) -> list[Path]:
     return save(fig, lang, "groundedness_by_scenario")
 
 
-def fig_v1_v2(plt, lang) -> list[Path]:
+def fig_v1_v2(plt, pc, lang) -> list[Path]:
     t = T[lang]
-    v1 = load(PILOT / "pilot-v1-c2" / "report_tables_judged_astra.json")["models"]
-    v2 = load(PILOT / "pilot-v2" / "report_tables.json")["models"]
-    scen = ["S0", "S5", "E2E", "S1"]
-    metrics = [("correct_ge_0.5", "share_correct"), ("completeness_supported", "completeness"),
-               ("wrong_claims_mean", "wrong_mean")]
+    scen = V1V2_SCEN
+    metrics = [("share_correct", "share_correct"), ("completeness", "completeness"),
+               ("wrong_mean", "wrong_mean")]
     fig, axes = plt.subplots(1, 3, figsize=(7.6, 2.8))
     w = 0.13
     for ax, (key, lab) in zip(axes, metrics):
         for i, m in enumerate(MODELS):
-            for j, (run, src) in enumerate((("pilot-v1-c2", v1), ("pilot-v2", v2))):
+            for j, (run, _) in enumerate(V1V2_RUNS):
                 off = (i * 2 + j - 2.5) * w
-                ys = [src[m][s][key] or 0.0 for s in scen]
+                ys = [pc[(run, m, s)][key] for s in scen]
                 ax.bar([k + off for k in range(len(scen))], ys, w, edgecolor="black",
                        linewidth=0.5, hatch=HATCH[m], color="white" if j == 0 else "0.6",
                        label=f"{MODEL_NAME[m]}, {run}")
@@ -406,7 +514,9 @@ def main() -> None:
     agr = load(PILOT / "judge_agreement.json")
     g = load(PILOT / "pilot-v2" / "groundedness.json")
     gsol = load(PILOT / "pilot-v2" / "groundedness_judged_sol_v3.json")
-    files = table_retrieval(rec) + table_judge(agr) + table_aurc() + table_grounded(g, gsol)
+    pc = per_context()
+    files = (table_retrieval(rec) + table_judge(agr) + table_aurc() + table_grounded(g, gsol)
+             + table_answers(pc))
     if not a.tables_only:
         plt = setup_mpl()
         for lang in ("en", "hr"):
@@ -414,7 +524,7 @@ def main() -> None:
             files += fig_risk(plt, lang)
             files += fig_kappa(plt, agr, lang)
             files += fig_grounded(plt, g, lang)
-            files += fig_v1_v2(plt, lang)
+            files += fig_v1_v2(plt, pc, lang)
             plt.close("all")
     for p in sorted(files):
         print(p.relative_to(PROJECT_ROOT))

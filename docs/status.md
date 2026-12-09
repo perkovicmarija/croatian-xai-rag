@@ -110,8 +110,10 @@ Last updated: **9 Dec 2026**.
 
 1. **Pilot final (9 Dec, git tag `pilot-final`)**: `thesis/notes/pilot_report.md`. Label of
    record = single `correct` rule on Astra v3 verdicts, ≥ 0.5 (fixed in advance); Sol v3 as the
-   robustness check. XES not best for any model (A3 best for Qwen/Gemma, A2 for EuroLLM), same
-   with Sol and with the facts-only label. Judge validation round 3 (40 answers rated by M.P.
+   robustness check. Binary AURC (9 Dec fix): with Astra, A3 is best for all three models; Sol
+   gives the same except for Gemma, where A2 and A3 are tied (0.472 vs 0.475). XES is not best
+   for any model (also with the facts-only label) and for EuroLLM is worse than random order
+   (Astra 0.914 vs 0.841; Sol 0.916 vs 0.812). Judge validation round 3 (40 answers rated by M.P.
    alone): Astra κ 0.78 [0.49, 1.00], Sol 0.86 [0.62, 1.00] on correct ≥ 0.5. Groundedness
    (`groundedness-v1`): Gemma 48 % of answers with a claim not supported by the passages,
    EuroLLM 94 %, Qwen 89 %; disputed claims concentrate in S2; precision of the check 0.85–0.94
@@ -123,6 +125,10 @@ Last updated: **9 Dec 2026**.
    add to the pilot report.
 2b. **Pilot figures and tables** (9 Dec): `scripts/pilot/make_figures.py` generates them from
    result files only into `thesis/figures/pilot/{en,hr}/` and `thesis/tables/pilot/`.
+   Marija's corrections (9 Dec): decimal comma in HR figures; recall figure with HR labels and the
+   main method (RRF, lemma BM25 + BGE-M3) in thick solid black; v1-c2 vs v2 per context with
+   abstention = 0, and the report's "Answers" table generated from the same rule (correct counts
+   changed, listed in 4b); judge-agreement note points to the 10 later round-1 corrections.
 3. **Meeting with the supervisor around 15 Dec**: workshop decision (SlavicNLP 9 Jan 2027),
    open points in `docs/decisions.md` ("Open after the pilot": 3 and 7 still open). Update the
    pilot PDF and presentation from `pilot_report.md` (not yet done for the 9 Dec changes).

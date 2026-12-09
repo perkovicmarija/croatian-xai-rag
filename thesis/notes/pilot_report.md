@@ -282,33 +282,55 @@ answers are allowed.
 
 ### Answers: per context, an abstention counts as 0
 
-This table compares the two runs and therefore uses the **v2 judgement and the definition of
-correct of 8 Dec** (pilot-v1-c2 was not re-judged with v3). The v3 numbers for pilot-v2 are in
-the decision-module tables below and in `results/pilot/pilot-v2/report_tables_judged_astra_v3.md`.
+This table compares the two runs and therefore uses the **v2 judgement** (pilot-v1-c2 was not
+re-judged with v3), with the **single correct rule of 9 Dec** applied to the stored v2 verdicts.
+The v3 numbers for pilot-v2 are in the decision-module tables below and in
+`results/pilot/pilot-v2/report_tables_judged_astra_v3.md`.
 
+Every context counts. An abstention (only possible in pilot-v1-c2) counts as 0 correct, 0
+completeness and 0 wrong claims, because the point of the comparison is that v1 stays silent.
 Correct = score ≥ 0.5; completeness = share of supported facts covered; wrong claims = Astra's
-count of wrong claims per context.
+count of wrong claims per context. The table and figure `pilot_v1c2_vs_v2` are generated from
+the same files by the same rule (`scripts/pilot/make_figures.py`;
+`thesis/tables/pilot/answers_v1c2_vs_v2.md`).
 
-| Scenario | Model | Correct: v1-c2 → v2 | Completeness: v1-c2 → v2 | Wrong claims: v1-c2 → v2 |
-| --- | --- | --- | --- | --- |
-| S0 (gold, n = 28) | Qwen | 7 → 8 | 0.17 → 0.36 | 0.79 → 1.54 |
-| | Gemma | 7 → **15** | 0.18 → **0.46** | 0.36 → 0.64 |
-| | EuroLLM | 6 → 6 | 0.14 → 0.22 | 0.82 → 1.54 |
-| S5 (gold + distractors, n = 28) | Qwen | 5 → 10 | 0.13 → 0.37 | 0.64 → 1.43 |
-| | Gemma | 5 → **14** | 0.14 → **0.43** | 0.32 → 0.64 |
-| | EuroLLM | 7 → 8 | 0.18 → 0.25 | 0.79 → 1.46 |
-| E2E (retrieved top 5, n = 30) | Qwen | 7 → 7 | 0.17 → 0.28 | 0.87 → 1.27 |
-| | Gemma | 4 → 8 | 0.07 → 0.28 | 0.33 → 0.90 |
-| | EuroLLM | 7 → 8 | 0.17 → 0.24 | 0.90 → 1.47 |
-| S1 (no gold, n = 29; should abstain) | Qwen | 2 → 4 | 0.03 → 0.12 | 0.52 → 1.45 |
-| | Gemma | 1 → 3 | 0.01 → 0.07 | 0.10 → 0.62 |
-| | EuroLLM | 1 → 6 | 0.03 → 0.15 | 1.07 → 1.45 |
+**Answers per context, pilot-v1-c2 → pilot-v2 (Astra, answer-judge-v2, single correct rule; an abstention counts as 0)**
 
-Full per-scenario tables: `results/pilot/pilot-v2/report_tables.md` and
-`results/pilot/pilot-v1-c2/report_tables_judged_astra.md`.
+| Scenario | Model | Abstained v1-c2 | Correct ≥ 0.5 | Completeness | Wrong claims |
+|---|---|---|---|---|---|
+| S0 gold (n = 28) | Qwen3.5-9B | 8 | 4 → 4 | 0.17 → 0.36 | 0.79 → 1.54 |
+|  | Gemma 4 12B | 11 | 5 → 8 | 0.18 → 0.46 | 0.36 → 0.64 |
+|  | EuroLLM-9B | 5 | 2 → 4 | 0.14 → 0.22 | 0.82 → 1.54 |
+| S5 gold + distractors (n = 28) | Qwen3.5-9B | 11 | 4 → 5 | 0.13 → 0.37 | 0.64 → 1.43 |
+|  | Gemma 4 12B | 15 | 4 → 9 | 0.14 → 0.43 | 0.32 → 0.64 |
+|  | EuroLLM-9B | 5 | 5 → 4 | 0.18 → 0.25 | 0.79 → 1.46 |
+| E2E retrieved top 5 (n = 29) | Qwen3.5-9B | 10 | 4 → 3 | 0.17 → 0.29 | 0.87 → 1.27 |
+|  | Gemma 4 12B | 14 | 3 → 4 | 0.08 → 0.29 | 0.33 → 0.90 |
+|  | EuroLLM-9B | 6 | 3 → 4 | 0.17 → 0.24 | 0.90 → 1.47 |
+| S1 no gold (should abstain) (n = 29) | Qwen3.5-9B | 18 | 1 → 1 | 0.03 → 0.12 | 0.52 → 1.45 |
+|  | Gemma 4 12B | 24 | 1 → 3 | 0.01 → 0.07 | 0.10 → 0.62 |
+|  | EuroLLM-9B | 5 | 1 → 1 | 0.03 → 0.15 | 1.07 → 1.45 |
 
-- **Gemma gains most.** When it must answer and may write more, its correct answers double
-  (S0: 7 → 15, S5: 5 → 14). Completeness rises to about 0.45, and wrong claims stay the lowest of
+n = contexts with at least one corpus-supported key fact (denominator of correct and completeness); abstentions and wrong claims are counted over all contexts (E2E: 30). pilot-v2 always answers. Same numbers as figure pilot_v1c2_vs_v2.
+
+**Changes against the earlier version of this table** (9 Dec, generated instead of typed; the
+earlier one used the definition of correct of 8 Dec, which ignored wrong claims for questions
+with unsupported facts):
+
+- *Correct ≥ 0.5*, v1-c2 → v2, old → new:
+  - S0: Qwen 7 → 8 became 4 → 4; Gemma 7 → 15 became 5 → 8; EuroLLM 6 → 6 became 2 → 4.
+  - S5: Qwen 5 → 10 became 4 → 5; Gemma 5 → 14 became 4 → 9; EuroLLM 7 → 8 became 5 → 4.
+  - E2E: Qwen 7 → 7 became 4 → 3; Gemma 4 → 8 became 3 → 4; EuroLLM 7 → 8 became 3 → 4.
+  - S1: Qwen 2 → 4 became 1 → 1; EuroLLM 1 → 6 became 1 → 1; Gemma unchanged (1 → 3).
+- *Completeness*: E2E only, because the old table divided by all 30 contexts, including the one
+  without a supported key fact; now 29: Qwen v2 0.28 → 0.29, Gemma v1-c2 0.07 → 0.08 and v2
+  0.28 → 0.29.
+- *Wrong claims*: unchanged.
+- *E2E n*: 29 contexts with a supported key fact (was given as 30, the number of all contexts;
+  wrong claims still use all 30).
+
+- **Gemma gains most.** When it must answer and may write more, its correct answers rise
+  (S0: 5 → 8, S5: 4 → 9). Completeness rises to about 0.45, and wrong claims stay the lowest of
   all models (0.64 per context).
   - In pilot-v1 it hid knowledge behind abstention: 39 % abstentions in S0, 46 % where it should
     answer.
