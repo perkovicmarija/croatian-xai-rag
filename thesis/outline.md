@@ -1,7 +1,7 @@
 # Thesis outline
 
 Working structure, written in parallel with the experiments. Each chapter lists what it needs and
-where that comes from. Format: Word, FER template (`thesis/word_format.md`); language to be confirmed with the supervisor.
+where that comes from. Format: Word, FER template (`thesis/word_format.md`); English official, Croatian version in parallel (supervisor to confirm).
 
 | # | Chapter | Content | Needs (source) | Status |
 | --- | --- | --- | --- | --- |

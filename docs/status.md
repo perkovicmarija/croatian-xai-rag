@@ -149,6 +149,8 @@ Last updated: **9 Dec 2026**.
 - 9 Dec: the thesis will be a **Word document** (not LaTeX); figures and tables must work in Word.
   FER template in `thesis/template/`, rules in `thesis/word_format.md`. She wants the thesis written in
   parallel with the work the whole time, aiming for the best possible thesis.
+  Thesis in **English** (official), with a parallel **Croatian** version (9 Dec). To do: supervisor's
+  OK, e-mail to stuslu@fer.hr, task in both languages.
 
 - 9 Dec: "not supported by the passages" in reports, never "hallucinated" (general knowledge
   outside the passages can be true). Wait for the bf16 27B run rather than FP8.

@@ -4,7 +4,8 @@ The thesis is written in **Word** (Marija, 9 Dec 2026) using the official FER te
 `thesis/template/FER_diplomski_predlozak_2026-06.docx` (version "lipanj 2026"). This file
 summarises what the template and the FER course instructions (pasted by Marija, 9 Dec 2026)
 require, and what that means for the figures and tables generated in this repository.
-Thesis language (English or Croatian) is still open (`docs/decisions.md`, question 8).
+The official thesis is in **English** (page order: "English thesis" below); a Croatian version
+is kept in parallel (Marija, 9 Dec 2026; supervisor's agreement pending, `docs/decisions.md`, question 8).
 
 ## Page and text (from the template's styles)
 

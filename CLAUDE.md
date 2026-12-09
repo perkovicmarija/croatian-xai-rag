@@ -123,7 +123,8 @@ paper text later becomes the skeleton of the thesis chapters.
 - `paper/`: drafts of the workshop and journal papers.
 - When an experiment changes a number already used in `thesis/` or `paper/`, flag it.
 - The thesis is a **Word** document in the official FER template (`thesis/template/`; rules in
-  `thesis/word_format.md`). Thesis language is still to be confirmed (`docs/decisions.md`).
+  `thesis/word_format.md`). Official language **English**, with a parallel Croatian version (Marija, 9 Dec 2026;
+  supervisor's agreement pending, `docs/decisions.md`).
 
 ## Code conventions
 
