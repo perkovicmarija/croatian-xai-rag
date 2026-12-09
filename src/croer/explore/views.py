@@ -378,6 +378,69 @@ def silence_example() -> None:
             open_context("pilot-v2", sid)
 
 
+
+FLOW_DOT = r"""
+digraph flow {
+  graph [rankdir=TB, bgcolor="transparent", fontname="Helvetica", nodesep=0.35, ranksep=0.45,
+         pad=0.2];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, penwidth=1.2,
+         margin="0.18,0.08"];
+  edge  [fontname="Helvetica", fontsize=9, color="#555555", arrowsize=0.7];
+
+  subgraph cluster_truth {
+    label="Što je točno (model to ne vidi)"; fontsize=10; fontcolor="#7a5c00";
+    style="rounded,dashed"; color="#d4b106";
+    off   [label="1  Službeno pitanje\n+ službeni odgovor", fillcolor="#fff7d6", color="#d4b106"];
+    facts [label="2  Ključne činjenice\n(popis za provjeru)", fillcolor="#fff7d6", color="#d4b106"];
+  }
+
+  docs   [label="3  Složimo dokumente\nS0 sve · S1 ništa · S2 sukob · S3 zastarjelo\nS4 podmetnuto · S5 ometači · E2E pretraživač · B0 bez",
+          fillcolor="#e6f0ff", color="#3d6fd9"];
+  gen    [label="4  Model odgovara\n(u pilot-v2 uvijek)", fillcolor="#e6f0ff", color="#3d6fd9"];
+  ans    [label="Odgovor", shape=note, fillcolor="#ffffff", color="#3d6fd9"];
+
+  judge  [label="5  Sudac (Astra v3; Sol provjera)\nčinjenice: pokrivena / nedostaje / proturječna\n+ krive tvrdnje",
+          fillcolor="#e8f7ec", color="#2e8b57"];
+  corr   [label="correct  1 / 0,5 / 0\ntočan = barem 0,5", shape=ellipse, fillcolor="#c9efd5",
+          color="#2e8b57"];
+
+  ground [label="6  Provjera utemeljenosti\nza svaku tvrdnju: piše li u danim odlomcima?",
+          fillcolor="#fdeaea", color="#c0392b"];
+  gres   [label="podržana / nepodržana / proturječi", shape=ellipse, fillcolor="#f8d0cc",
+          color="#c0392b"];
+
+  dec    [label="7  Modul za odluku\nA2 dostatnost · A3 provjera · XES",
+          fillcolor="#f1e8fb", color="#7d3cc8"];
+  trust  [label="broj povjerenja 0–1\nnisko → šuti", shape=ellipse, fillcolor="#e2d2f6",
+          color="#7d3cc8"];
+
+  meas   [label="8  Mjerenje: AURC (manje je bolje)\nusporedba s nasumičnim poretkom",
+          fillcolor="#eeeeee", color="#555555"];
+
+  off -> facts;
+  off -> docs [label=" pitanje"];
+  docs -> gen -> ans;
+  ans -> judge; facts -> judge [style=dashed, color="#d4b106"];
+  judge -> corr;
+  ans -> ground; docs -> ground [style=dotted, label=" odlomci"];
+  ground -> gres;
+  ans -> dec; docs -> dec [style=dotted];
+  dec -> trust;
+  trust -> meas; corr -> meas [label=" je li bio točan"];
+  gres -> meas [style=invis];
+}
+"""
+
+
+def flow_diagram() -> None:
+    st.markdown("## Cijeli tok na jednoj slici")
+    st.graphviz_chart(FLOW_DOT, width="stretch")
+    st.caption("Žuto: službeni odgovor, „rješenje” koje model nikad ne vidi. Plavo: što model "
+               "dobije i što napiše. Zeleno: sudac (je li odgovor točan). Crveno: provjera je li "
+               "odgovor iz dokumenata (samo za izvještaj, ne ulazi u odluku). Ljubičasto: modul "
+               "za odluku. Sivo: kako mjerimo. Brojevi su koraci opisani niže.")
+
+
 def page_history() -> None:
     st.markdown("## Što smo dosad napravili")
     st.markdown("Kratka povijest pilota. Brojke (pitanja, odgovori) prebrojane su iz datoteka. "
@@ -445,6 +508,7 @@ def page_flow() -> None:
                 "toga kako mjerimo je li sustav dobar. Svaki korak ima objašnjenje i **pravi "
                 "primjer iz pilota**: tekstovi i ocjene su iz datoteka, ništa nije izmišljeno.")
     _shown.clear()
+    flow_diagram()
     page_history()
     st.markdown("## Put jednog pitanja")
     qids = D.question_ids("pilot-v2", "astra")
