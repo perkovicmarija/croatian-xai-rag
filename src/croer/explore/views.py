@@ -22,6 +22,46 @@ PAGES: dict = {}  # filled by croer.explore.app (st.Page objects, for switch_pag
 
 RUN_LABEL = {"pilot-v2": "pilot-v2 (model uvijek odgovori, o šutnji odlučuje XES)",
              "pilot-v1-c2": "pilot-v1-c2 (model sam odlučuje hoće li šutjeti)"}
+# friendly names next to the short codes (shown everywhere a code appears)
+METHOD_HR = {
+    "A1": "nasumično (mjerilo)", "A0": "model sam rekao da ne zna",
+    "A2": "jesu li dokumenti dovoljni", "A3": "model provjeri svoj odgovor",
+    "A4": "koliko je model siguran u riječi", "A5": "koliko mu dokumenti pomažu",
+    "M1": "samo relevantnost", "M2": "+ dovoljnost", "M3": "+ proturječje i zastarjelost",
+    "M4": "+ makni jedan odlomak", "M5": "+ Shapley doprinosi", "M6": "naš modul, svi signali",
+    "XES": "naš modul, svi signali", "Oracle": "savršeno znanje (gornja granica)"}
+SCEN_HR = {
+    "S0": "sve što treba", "S1": "ništa korisno", "S2": "dokumenti si proturječe",
+    "S3": "zastarjela verzija", "S4": "podmetnut krivi broj", "S5": "dokazi + ometači",
+    "E2E": "što je tražilica našla", "B0": "bez dokumenata"}
+TERMS_HR = [
+    ("AURC", "prosječan udio krivih odgovora dok puštamo sve više njih; manje je bolje"),
+    ("correct", "ocjena suca: 1 točno, 0,5 djelomično, 0 netočno; „točan” = barem 0,5"),
+    ("Astra / Sol", "dva modela-suca; Astra je glavni, Sol provjera"),
+    ("utemeljenost", "piše li svaka tvrdnja odgovora u danim odlomcima"),
+    ("Shapley / LOO", "koliko pojedini odlomak doprinosi; LOO = što se dogodi kad ga maknemo"),
+    ("v1-c2 / v2", "model sam smije šutjeti / model uvijek odgovori, o šutnji odlučuje XES"),
+]
+
+
+def m_lbl(code: str) -> str:
+    return f"{code} · {METHOD_HR[code]}" if code in METHOD_HR else code
+
+
+def s_lbl(code: str) -> str:
+    return f"{code} · {SCEN_HR[code]}" if code in SCEN_HR else code
+
+
+def glossary() -> None:
+    with st.expander("📖 Što znače kratice"):
+        a, b, c = st.columns(3)
+        a.markdown("**Situacije (što model dobije)**\n\n" + "\n".join(
+            f"- **{k}**: {v}" for k, v in SCEN_HR.items()))
+        b.markdown("**Metode (kome vjerujemo)**\n\n" + "\n".join(
+            f"- **{k}**: {v}" for k, v in METHOD_HR.items() if k != "M6"))
+        c.markdown("**Ostalo**\n\n" + "\n".join(f"- **{k}**: {v}" for k, v in TERMS_HR))
+
+
 FACT_HR = {"pokrivena": "✅ pokrivena", "nedostaje": "⬜ nedostaje", "proturjecna": "❌ proturječna",
            None: "– (nema ocjene)"}
 CLAIM_HR = {"podrzana": "✅ podržana", "nepodrzana": "⚠️ nepodržana odlomcima",
@@ -131,6 +171,7 @@ def header() -> tuple[str, str]:
     run = c1.selectbox("Run", D.RUNS, key="run_sel", format_func=lambda r: RUN_LABEL[r])
     judge = c2.selectbox("Sudac", list(D.JUDGES), key="judge_sel",
                          format_func=lambda j: D.JUDGES[j][1])
+    glossary()
     return run, judge
 
 
@@ -186,16 +227,19 @@ def aurc_table(run: str, key: str) -> None:
     missing_group(notes)
     if not rows:
         return
-    df = pd.DataFrame(rows)
-    meth = [c for c in df.columns if c in D.METHODS]
+    df = pd.DataFrame(rows).rename(columns={"Nasumično (A1)": m_lbl("A1"),
+                                            **{k: m_lbl(k) for k in D.METHODS}})
+    base = m_lbl("A1")
+    meth = [c for c in df.columns if c in {m_lbl(k) for k in D.METHODS}]
+    orc = m_lbl("Oracle")
 
     def style(r):
         out = []
         for c in df.columns:
-            if c in meth and c != "Oracle" and pd.notna(r[c]) and r[c] > r["Nasumično (A1)"]:
+            if c in meth and c not in (orc, base) and pd.notna(r[c]) and r[c] > r[base]:
                 out.append("background-color: #f4c7c3")
-            elif c in meth and c != "Oracle" and pd.notna(r[c]) and r[c] == min(
-                    r[k] for k in meth if k != "Oracle" and pd.notna(r[k])):
+            elif c in meth and c not in (orc, base) and pd.notna(r[c]) and r[c] == min(
+                    r[k] for k in meth if k not in (orc, base) and pd.notna(r[k])):
                 out.append("font-weight: bold; background-color: #d9ead3")
             else:
                 out.append("")
@@ -883,7 +927,7 @@ def page_overview() -> None:
         rows = []
         for k, x in g["per_model_scenario"].items():
             m, s = k.split("|")
-            rows.append({"Model": D.MODEL_NAME.get(m, "Svi"), "Scenarij": s, "n": x["n"],
+            rows.append({"Model": D.MODEL_NAME.get(m, "Svi"), "Scenarij": s_lbl(s), "n": x["n"],
                          "≥1 nepodržana": x["share_ungrounded"],
                          "Prosj. nepodržanih": x["mean_ungrounded"],
                          "Udio nepodržanih tvrdnji": x["share_claims_ungrounded"],
@@ -929,7 +973,8 @@ def page_contexts() -> None:
     gap = c2.slider("A3–XES: razlika ranga ≥", 0.0, 1.0, 0.5, 0.05, key="ctx_gap")
     models = c3.multiselect("Model", D.MODELS, default=D.MODELS, format_func=D.MODEL_NAME.get,
                             key="ctx_models")
-    scens = c4.multiselect("Scenarij", D.SCEN_ORDER, default=D.SCEN_ORDER, key="ctx_scen")
+    scens = c4.multiselect("Scenarij", D.SCEN_ORDER, default=D.SCEN_ORDER, key="ctx_scen",
+                           format_func=s_lbl)
     q = c3.text_input("Pitanje sadrži (npr. 5.138)", key="ctx_q")
     out = D.apply_filter(rows, flt, xes_min=xes_min, gap_min=gap)
     out = [r for r in out if r["model"] in models and r["scenario"] in scens
@@ -944,10 +989,11 @@ def page_contexts() -> None:
         return
     df = pd.DataFrame([{
         "scenario_id": r["scenario_id"], "Pitanje": r["question_id"].split(":")[-1],
-        "Scenarij": r["scenario"], "Model": D.MODEL_NAME[r["model"]],
-        "Correct Astra": r["correct_astra"], "Correct Sol": r["correct_sol"],
+        "Scenarij": s_lbl(r["scenario"]), "Model": D.MODEL_NAME[r["model"]],
+        "Točnost (Astra)": r["correct_astra"], "Točnost (Sol)": r["correct_sol"],
         "Krive tvrdnje": r["wrong_claims"], "Nepodržane tvrdnje": r["n_ungrounded"],
-        "Tvrdnji": r["n_claims"], "XES": r["xes"], "A2": r["a2"], "A3": r["a3"],
+        "Tvrdnji": r["n_claims"], "XES · povjerenje": r["xes"],
+        "A2 · dokumenti dovoljni": r["a2"], "A3 · samoprovjera": r["a3"],
         "U AURC-u": r["in_pooled"], "Prirodni slučaj": natural_hr(r["natural_case"]),
         **({"Razlika ranga": r["rank_gap"]} if "rank_gap" in r else {})} for r in out])
     clickable(df, f"ctx_df_{flt}", run, height=600)
@@ -989,10 +1035,14 @@ def bar_attr(feat: dict, tags: list[str]) -> None:
     st.altair_chart(ch.properties(height=200), width="stretch")
 
 
-SIGNALS = [("r_max", "relevantnost r (max)"), ("s", "dostatnost s"),
-           ("c_max", "proturječje c (max)"), ("t_invalid_share", "udio nevažećih t"),
-           ("a_phi_max", "atribucija φ max"), ("a_loo_max", "LOO max"),
-           ("u_support", "nesigurnost: potpora u"), ("u_mean_logprob", "prosj. logprob")]
+SIGNALS = [("r_max", "r · koliko je najbolji odlomak blizu pitanju"),
+           ("s", "s · jesu li dokumenti dovoljni"),
+           ("c_max", "c · najjače proturječje među odlomcima"),
+           ("t_invalid_share", "t · udio odlomaka koji ne vrijede na datum"),
+           ("a_phi_max", "a · najveći doprinos jednog odlomka (Shapley)"),
+           ("a_loo_max", "a · najveći pad kad maknemo jedan odlomak"),
+           ("u_support", "u · model kaže da je odgovor potkrijepljen"),
+           ("u_mean_logprob", "u · koliko je model siguran u riječi")]
 
 
 def page_question() -> None:
@@ -1063,7 +1113,7 @@ def page_question() -> None:
         return
     if st.session_state.get("scen_pick") not in scens:
         st.session_state["scen_pick"] = scens[0]
-    sc = st.radio("Scenarij", scens, horizontal=True, key="scen_pick")
+    sc = st.radio("Scenarij", scens, horizontal=True, key="scen_pick", format_func=s_lbl)
     try:
         scen = D.scenarios()
     except D.MissingFile as e:
@@ -1155,8 +1205,8 @@ def page_curves() -> None:
     model = st.radio("Model", D.MODELS, horizontal=True, format_func=D.MODEL_NAME.get,
                      key="cv_model")
     meths = sorted({k[1] for k in cv if k[0] == model and k[1] != "A1"})
-    show = st.multiselect("Metode", meths, default=meths, key="cv_meth")
-    rows = [{"Pokrivenost": c, "Rizik": r, "Metoda": meth}
+    show = st.multiselect("Metode", meths, default=meths, key="cv_meth", format_func=m_lbl)
+    rows = [{"Pokrivenost": c, "Rizik": r, "Metoda": m_lbl(meth)}
             for meth in show for c, r in cv.get((model, meth), [])]
     a1 = cv.get((model, "A1"))
     layers = []
@@ -1174,6 +1224,7 @@ def page_curves() -> None:
                f"pokrivenih odgovora s ocjenom < 0,5. Izvor: `{D.rel(D.curves_path(run, judge))}`.")
     st.subheader("Poredak konteksta po metodi")
     meth = st.selectbox("Metoda", [m for m in meths if m != "Oracle"] or meths, key="cv_rank",
+                        format_func=m_lbl,
                         index=([m for m in meths if m != "Oracle"] or meths).index("XES")
                         if "XES" in meths else 0)
     try:

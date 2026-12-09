@@ -71,7 +71,9 @@ In VS Code Remote-SSH the port can also be forwarded from the "Ports" tab.
 Top: run (pilot-v2 by default: the model always answers and XES decides whether the answer is
 released or the system says "I don't know"; or pilot-v1-c2: the model itself may abstain) and
 judge (Astra v3 by default, or Sol v3).
-Every page has a short "Kako čitati ovu stranicu" note.
+Every page has a short "Kako čitati ovu stranicu" note and a "Što znače kratice" glossary;
+short codes (S0–S5, E2E, B0, A1–A5, M1–M5, XES, Oracle) are shown with a friendly name next to
+them (`SCEN_HR`, `METHOD_HR` in `views.py`).
 
 - **Kako sve radi** (start page): a short plain-Croatian history of what was run (dry run,
    pilot-v1, pilot-v1-c2, pilot-v2, 27B pending; judges, judge-check rounds, groundedness,
