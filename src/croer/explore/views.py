@@ -259,7 +259,9 @@ RUN_STORY = {
 
 def page_history() -> None:
     st.markdown("## Što smo dosad napravili")
-    st.markdown("Kratka povijest pilota. Brojke (pitanja, odgovori) prebrojane su iz datoteka.")
+    st.markdown("Kratka povijest pilota. Brojke (pitanja, odgovori) prebrojane su iz datoteka. "
+                "Nije svako pitanje u svakoj situaciji: npr. zastarjelu verziju (S3) imaju samo "
+                "pitanja čiji se dokument stvarno mijenjao.")
     try:
         inv = D.run_inventory()
     except D.MissingFile as e:
@@ -267,10 +269,17 @@ def page_history() -> None:
         return
     for i, (run, x) in enumerate(inv.items(), 1):
         title, text = RUN_STORY.get(run, (run, ""))
+        nm = len(x["models"])
+        per = x["per_scenario_one_model"]
+        n1 = sum(per.values())
+        parts = ", ".join(f"{sc} {per[sc]}" for sc in D.SCEN_ORDER if sc in per)
         st.markdown(
-            f"**{i}. {title}**: {x['questions']} pitanja × {len(x['models'])} modela, ukupno "
-            f"{x['contexts']} odgovora s dokumentima"
-            + (f" i {x['b0']} bez dokumenata" if x["b0"] else "") + f".  \n{text}")
+            f"**{i}. {title}**: {x['questions']} pitanja, {nm} modela.  \n"
+            f"Svako pitanje modelu postavimo u više situacija ({parts}), ukupno **{n1} "
+            f"situacija po modelu**, pa je {n1} × {nm} = **{x['contexts']} odgovora s "
+            "dokumentima**"
+            + (f", plus svako pitanje jednom bez dokumenata: {x['questions']} × {nm} = "
+               f"**{x['b0']}**" if x["b0"] else "") + f".  \n{text}")
     st.markdown(
         f"**{len(inv) + 1}. Veći model, Qwen3.5-27B**: još čeka u redu na superračunalu; kad "
         "prođe, dodajemo ga istim putem.")

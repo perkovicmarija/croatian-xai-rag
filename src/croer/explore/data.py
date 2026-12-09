@@ -366,7 +366,7 @@ def run_inventory() -> dict[str, dict]:
     generation files results/pilot/<run>/<model>.jsonl (runs without files are left out)."""
     out: dict[str, dict] = {}
     for run in ALL_RUNS:
-        models, qs, ctx, b0 = [], set(), 0, 0
+        models, qs, ctx, b0, per = [], set(), 0, 0, {}
         for m in MODELS:
             p = PILOT / run / f"{m}.jsonl"
             if not p.exists():
@@ -376,8 +376,11 @@ def run_inventory() -> dict[str, dict]:
                 qs.add(r["question_id"])
                 ctx += r["record"] == "context"
                 b0 += r["record"] == "B0"
+                if r["record"] == "context" and m == models[0]:
+                    per[r["scenario"]] = per.get(r["scenario"], 0) + 1
         if models:
-            out[run] = {"models": models, "questions": len(qs), "contexts": ctx, "b0": b0}
+            out[run] = {"models": models, "questions": len(qs), "contexts": ctx, "b0": b0,
+                        "per_scenario_one_model": per}
     return out
 
 
