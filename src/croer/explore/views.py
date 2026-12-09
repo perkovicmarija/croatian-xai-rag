@@ -311,6 +311,73 @@ RUN_STORY = {
 }
 
 
+
+def silence_example() -> None:
+    """Why pilot-v2 exists, shown on data: how often models stayed silent in S0 in pilot-v1-c2
+    (from its report table) and one real S0 context where the model stayed silent there but
+    answered correctly in pilot-v2. Only genuine refusals qualify: the model set its own
+    abstention flag AND its answer opens by saying the documents do not answer (the pipeline's
+    abstention also counts a refusal phrase inside a real answer, which would mislead here).
+    Picked from the files: highest pilot-v2 score first, then shortest answer."""
+    refusal = ("ne sadrž", "ne daju", "nije moguće", "nema dovoljno", "ne navod")
+    try:
+        t = D.read_json(D.PILOT / "pilot-v1-c2" / "report_tables_judged_astra.json")["models"]
+        rates = [f"{D.MODEL_NAME[m]} **{round(100 * t[m]['S0']['abstention_rate'])} %**"
+                 for m in D.MODELS if m in t and t[m].get("S0", {}).get("abstention_rate")
+                 is not None]
+        st.markdown("Koliko su često šutjeli u **S0**, iako su imali sve dokaze: "
+                    + ", ".join(rates) + ".")
+        st.caption("Ovdje se kao šutnja broji i odgovor koji uz pravi sadržaj kaže da dokumenti "
+                   "nešto ne sadrže (izvještaj pilota, odjeljak 4).")
+    except (D.MissingFile, KeyError) as e:
+        if isinstance(e, D.MissingFile):
+            missing(e)
+    best = None
+    for m in D.MODELS:
+        try:
+            v1 = {r["scenario_id"]: r for r in D.records("pilot-v1-c2", "astra", m)}
+            v2 = {r["scenario_id"]: r for r in D.records("pilot-v2", "astra", m)}
+        except D.MissingFile:
+            continue
+        for sid, r1 in v1.items():
+            r2 = v2.get(sid)
+            if not sid.endswith("|S0") or not r1.get("abstain_flag") or not r2:
+                continue
+            first = (r1.get("answer") or "").split(".")[0].lower()
+            if not any(p in first for p in refusal):
+                continue
+            c = (r2.get("judge") or {}).get("correct")
+            if c is None or c < D.THRESHOLD:
+                continue
+            key = (-c, len(r2.get("answer") or ""), sid, m)
+            if best is None or key < best[0]:
+                best = (key, m, sid, r1, r2, c)
+    if not best:
+        return
+    _, m, sid, r1, r2, c = best
+    q = D.questions().get(r1["question_id"], {})
+    with st.container(border=True):
+        st.markdown(f"**Primjer:** pitanje {r1['question_id'].split(':')[-1]}, situacija S0 "
+                    f"(model je dobio sve dokaze), {D.MODEL_NAME[m]}")
+        st.markdown("**Pitanje**")
+        st.text(_short(q.get("question"), 400))
+        a, b = st.columns(2)
+        with a:
+            st.markdown("**pilot-v1-c2: „smije šutjeti”**")
+            st.error("Model je šutio: sam je označio da odustaje i napisao da dokumenti "
+                     "nemaju odgovor.")
+            st.text(_short(r1.get("answer"), 500))
+        with b:
+            st.markdown("**pilot-v2: „uvijek odgovara”**")
+            how = ("potpuno točan" if c >= 1 else "djelomično točan, bez krivih tvrdnji")
+            st.success(f"Model je odgovorio, a sudac kaže: correct = {fmt(c, 1)}, {how}.")
+            st.text(_short(r2.get("answer"), 700))
+        st.caption("Isti model, isto pitanje, isti dokumenti. Razlika je samo u uputi. Znanje je "
+                   "bilo tu, ali ga uputa „smiješ šutjeti” nije pustila van.")
+        if st.button("Otvori ovaj primjer na stranici Pitanje", key="silence_open"):
+            open_context("pilot-v2", sid)
+
+
 def page_history() -> None:
     st.markdown("## Što smo dosad napravili")
     st.markdown("Kratka povijest pilota. Brojke (pitanja, odgovori) prebrojane su iz datoteka. "
@@ -335,6 +402,8 @@ def page_history() -> None:
             "dokumentima**"
             + (f", plus svako pitanje jednom bez dokumenata: {x['questions']} × {nm} = "
                f"**{x['b0']}**" if x["b0"] else "") + f".  \n{text}")
+        if run == "pilot-v1-c2":
+            silence_example()
     st.markdown(
         f"**{len(inv) + 1}. Veći model, Qwen3.5-27B**: još čeka u redu na superračunalu; kad "
         "prođe, dodajemo ga istim putem.")
