@@ -146,6 +146,8 @@ Last updated: **9 Dec 2026**.
 
 ## Things Marija said that are not recorded elsewhere
 
+- 9 Dec: the thesis will be a **Word document** (not LaTeX); figures and tables must work in Word.
+
 - 9 Dec: "not supported by the passages" in reports, never "hallucinated" (general knowledge
   outside the passages can be true). Wait for the bf16 27B run rather than FP8.
 

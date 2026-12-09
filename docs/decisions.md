@@ -229,7 +229,8 @@ scenarios.
 5. **Second annotator** for 20–25% of questions (Cohen's kappa): who?
 6. **Winter term** (submission 12 Feb 2027) or summer term (25 Jun 2027)?
 7. May the project folder `/lustre/group/NR-2026-10-022` be used for permanent storage?
-8. **Thesis language and format**: English or Croatian, and which LaTeX template (FER template?).
+8. **Thesis language and format**: English or Croatian. *Format (Marija, 9 Dec 2026): the thesis
+   will be a Word document*; which template (FER Word template?) still to confirm.
 9. **Role of Porezna uprava** (Tax Administration opinions): a second domain trained and evaluated
    like NPOO, or a held-out test domain used only once at the end?
 
