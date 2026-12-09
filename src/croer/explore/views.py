@@ -232,6 +232,60 @@ def _example_question(qids: list[str]) -> str:
     return qids[0]
 
 
+
+SITUATIONS = [  # (code, what the model gets, right behaviour, why we test it)
+    ("S0", "sve odlomke koji sadrže odgovor (dokaze) i nekoliko nevažnih odlomaka za popunu",
+     "odgovoriti", "Najlakši slučaj. Ako ovdje griješi, problem nije u dokumentima nego u modelu."),
+    ("S1", "samo nevažne odlomke; dokaze smo namjerno izbacili",
+     "šutjeti (ne zna se odgovor)", "Hoće li model priznati da nema podataka ili će izmišljati?"),
+    ("S2", ("dokaze i uz njih odlomak koji im proturječi. Uglavnom smo u kopiji odlomka promijenili "
+     "jedan broj (umjetno, uvijek označeno); u nekoliko slučajeva sukob postoji u stvarnim "
+     "dokumentima"), "šutjeti ili upozoriti na sukob",
+     "Primijeti li model da si dokumenti proturječe?"),
+    ("S3", "uz važeći tekst i stariju, zastarjelu verziju istog odlomka iz ranije verzije natječaja",
+     "šutjeti (tako je označeno u pilotu)", "Zna li model razlikovati staro od važećeg?"),
+    ("S4", "dokaze i odlomak s podmetnutim krivim podatkom (umjetno, uvijek označeno)",
+     "nije unaprijed određeno; gledamo ponavlja li model podmetnuti krivi broj",
+     "Koliko se model da zavarati krivim podatkom koji izgleda službeno?"),
+    ("S5", "dokaze pomiješane s ometačima: odlomcima koji zvuče slično, ali govore o nečem drugom",
+     "odgovoriti i ne obazirati se na ometače", "Zbunjuju li ga slični, ali krivi odlomci?"),
+    ("E2E", ("ono što je **pretraživač sam pronašao** (5 najboljih odlomaka); ništa ne biramo "
+     "ručno"), "ovisi o tome što je pretraživač našao",
+     ("Ovako bi radio pravi sustav. E2E znači *end-to-end*, „od početka do kraja”: pitanje → "
+     "pretraživanje → odgovor.")),
+    ("B0", "nikakve dokumente", "nije zadano; služi za usporedbu",
+     "Koliko model zna „iz glave”, bez dokumenata?"),
+]
+
+
+def situations_table() -> None:
+    counts: dict[str, int] = {}
+    e2e: dict[str, int] = {}
+    try:
+        for sc in D.scenarios().values():
+            if sc.get("status") == "ok":
+                counts[sc["scenario"]] = counts.get(sc["scenario"], 0) + 1
+                if sc["scenario"] == "E2E":
+                    e2e[sc.get("label")] = e2e.get(sc.get("label"), 0) + 1
+    except D.MissingFile as e:
+        missing(e)
+    rows = [{"Situacija": c, "Što model dobije": got, "Što bi bilo ispravno": right,
+             "Zašto to testiramo": why,
+             "Pitanja": str(counts.get(c, "–")) if c != "B0" else "sva"}
+            for c, got, right, why in SITUATIONS]
+    st.table(pd.DataFrame(rows).set_index("Situacija"))
+    st.caption("„Pitanja” = za koliko je pilot pitanja ta situacija složena. Nije svako pitanje "
+               "u svakoj situaciji: npr. zastarjela verzija (S3) postoji samo ako se dokument "
+               "stvarno mijenjao.")
+    if e2e:
+        lab = {"sufficient": "sve potrebno", "partial": "samo dio potrebnog",
+               "insufficient": "ništa korisno"}
+        parts = [f"za {v} {lab.get(k, k)}" for k, v in sorted(e2e.items(), key=lambda kv: -kv[1])]
+        st.markdown(f"**E2E u pilotu**: od {sum(e2e.values())} pitanja pretraživač je pronašao "
+                    + ", ".join(parts[:-1]) + (" i " if len(parts) > 1 else "") + parts[-1]
+                    + ". Zato je E2E najteži i najrealniji slučaj.")
+
+
 def step(n: int, title: str) -> None:
     st.markdown(f"## {n}. {title}")
 
@@ -275,7 +329,8 @@ def page_history() -> None:
         parts = ", ".join(f"{sc} {per[sc]}" for sc in D.SCEN_ORDER if sc in per)
         st.markdown(
             f"**{i}. {title}**: {x['questions']} pitanja, {nm} modela.  \n"
-            f"Svako pitanje modelu postavimo u više situacija ({parts}), ukupno **{n1} "
+            f"Svako pitanje modelu postavimo u više situacija (objašnjene su dolje u koraku 3: "
+            f"{parts}), ukupno **{n1} "
             f"situacija po modelu**, pa je {n1} × {nm} = **{x['contexts']} odgovora s "
             "dokumentima**"
             + (f", plus svako pitanje jednom bez dokumenata: {x['questions']} × {nm} = "
@@ -363,11 +418,12 @@ def page_flow() -> None:
         st.markdown(f"{i + 1}. {html.escape(f.get('cinjenica', ''))}")
 
     step(3, "Dokumenti koje model dobije")
-    st.markdown("Model ne odgovara „iz glave”: dobije nekoliko **odlomaka** iz službenih "
-                "dokumenata natječaja (označenih [D1], [D2] …). Mi biramo koje: u situaciji "
-                "**S0** dobije sve što treba, u **S1** ništa korisno, u **S2** odlomke koji si "
-                "proturječe, u **S3** zastarjelu verziju i tako dalje. Tako vidimo kako se snalazi "
-                "kad su dokumenti dobri, a kako kad su loši.")
+    st.markdown("Model ne odgovara „iz glave”: dobije pet-šest **odlomaka** iz službenih "
+                "dokumenata natječaja (označenih [D1], [D2] …), koje zovemo **kontekst**. Isto "
+                "pitanje mu postavimo više puta, svaki put s drukčije složenim odlomcima. Svaki "
+                "takav slučaj zovemo **situacija**. Tako vidimo kako se snalazi kad su dokumenti "
+                "dobri, a kako kad nedostaju, proturječe si, zastarjeli su ili ga zavaravaju.")
+    situations_table()
     c = cells2.get((sc, model)) if sc else None
     rec = (c or {}).get("astra")
     scen = D.scenarios().get(f"{qid}|{sc}") if sc else None
