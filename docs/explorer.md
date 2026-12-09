@@ -68,7 +68,9 @@ In VS Code Remote-SSH the port can also be forwarded from the "Ports" tab.
 
 ## Pages
 
-Top: run (pilot-v2 by default, or pilot-v1-c2) and judge (Astra v3 by default, or Sol v3).
+Top: run (pilot-v2 by default: the model always answers and XES decides whether the answer is
+released or the system says "I don't know"; or pilot-v1-c2: the model itself may abstain) and
+judge (Astra v3 by default, or Sol v3).
 Every page has a short "Kako čitati ovu stranicu" note.
 
 - **Kako sve radi** (start page): a short plain-Croatian history of what was run (dry run,

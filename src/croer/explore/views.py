@@ -20,7 +20,8 @@ from croer.explore import data as D
 
 PAGES: dict = {}  # filled by croer.explore.app (st.Page objects, for switch_page)
 
-RUN_LABEL = {"pilot-v2": "pilot-v2 (uvijek odgovara)", "pilot-v1-c2": "pilot-v1-c2 (smije šutjeti)"}
+RUN_LABEL = {"pilot-v2": "pilot-v2 (model uvijek odgovori, o šutnji odlučuje XES)",
+             "pilot-v1-c2": "pilot-v1-c2 (model sam odlučuje hoće li šutjeti)"}
 FACT_HR = {"pokrivena": "✅ pokrivena", "nedostaje": "⬜ nedostaje", "proturjecna": "❌ proturječna",
            None: "– (nema ocjene)"}
 CLAIM_HR = {"podrzana": "✅ podržana", "nepodrzana": "⚠️ nepodržana odlomcima",
@@ -301,13 +302,15 @@ RUN_STORY = {
                  ("Sva pilot pitanja, ali na verziji korpusa prije nego što smo popravili "
                  "dokumente. Služio je samo kao provjera da sve radi na punoj veličini; "
                  "rezultate iz njega ne koristimo.")),
-    "pilot-v1-c2": ("Pilot „smije šutjeti” (8. 12.)",
+    "pilot-v1-c2": ("Pilot u kojem model sam odlučuje hoće li šutjeti (8. 12.)",
                     ("Isti pilot na popravljenim dokumentima. Modelu smo rekli: ako dokumenti ne "
                     "sadrže odgovor, reci da ne znaš. Pokazalo se da modeli šute i kad imaju sve "
                     "što treba, pa ne vidimo što znaju. Zato smo napravili sljedeći.")),
-    "pilot-v2": ("Pilot „uvijek odgovara”, glavni (8. 12.)",
-                 ("Model mora uvijek odgovoriti, a odluku o šutnji donosi modul za odluku. "
-                 "**Ovo su rezultati koje gledamo.**")),
+    "pilot-v2": ("Pilot u kojem model uvijek odgovori, a o šutnji odlučuje XES; glavni (8. 12.)",
+                 ("Model mora uvijek napisati odgovor. Hoće li taj odgovor doći do korisnika "
+                 "ili će sustav umjesto njega reći „ne znam”, odlučuje **XES**, naš modul za "
+                 "odluku. Usporedno gledamo i jednostavnije metode (A2, A3) da vidimo je li XES "
+                 "bolji od njih. **Ovo su rezultati koje gledamo.**")),
 }
 
 
@@ -363,17 +366,18 @@ def silence_example() -> None:
         st.text(_short(q.get("question"), 400))
         a, b = st.columns(2)
         with a:
-            st.markdown("**pilot-v1-c2: „smije šutjeti”**")
+            st.markdown("**pilot-v1-c2: model sam odlučuje hoće li šutjeti**")
             st.error("Model je šutio: sam je označio da odustaje i napisao da dokumenti "
                      "nemaju odgovor.")
             st.text(_short(r1.get("answer"), 500))
         with b:
-            st.markdown("**pilot-v2: „uvijek odgovara”**")
+            st.markdown("**pilot-v2: model uvijek odgovori**")
             how = ("potpuno točan" if c >= 1 else "djelomično točan, bez krivih tvrdnji")
             st.success(f"Model je odgovorio, a sudac kaže: correct = {fmt(c, 1)}, {how}.")
             st.text(_short(r2.get("answer"), 700))
         st.caption("Isti model, isto pitanje, isti dokumenti. Razlika je samo u uputi. Znanje je "
-                   "bilo tu, ali ga uputa „smiješ šutjeti” nije pustila van.")
+                   "bilo tu, ali ga je model sam zadržao. Zato u pilot-v2 model uvijek odgovori, a o šutnji "
+                   "odlučuje XES.")
         if st.button("Otvori ovaj primjer na stranici Pitanje", key="silence_open"):
             open_context("pilot-v2", sid)
 
@@ -396,7 +400,7 @@ digraph flow {
 
   docs   [label="3  Složimo dokumente\nS0 sve · S1 ništa · S2 sukob · S3 zastarjelo\nS4 podmetnuto · S5 ometači · E2E pretraživač · B0 bez",
           fillcolor="#e6f0ff", color="#3d6fd9"];
-  gen    [label="4  Model odgovara\n(u pilot-v2 uvijek)", fillcolor="#e6f0ff", color="#3d6fd9"];
+  gen    [label="4  Model odgovara\n(u pilot-v2 uvijek; sam ne šuti)", fillcolor="#e6f0ff", color="#3d6fd9"];
   ans    [label="Odgovor", shape=note, fillcolor="#ffffff", color="#3d6fd9"];
 
   judge  [label="5  Sudac (Astra v3; Sol provjera)\nčinjenice: pokrivena / nedostaje / proturječna\n+ krive tvrdnje",
@@ -409,9 +413,9 @@ digraph flow {
   gres   [label="podržana / nepodržana / proturječi", shape=ellipse, fillcolor="#f8d0cc",
           color="#c0392b"];
 
-  dec    [label="7  Modul za odluku\nA2 dostatnost · A3 provjera · XES",
+  dec    [label="7  Modul za odluku: XES (naš)\nodlučuje: pustiti odgovor ili reći „ne znam”\nusporedba: A2 dostatnost · A3 provjera",
           fillcolor="#f1e8fb", color="#7d3cc8"];
-  trust  [label="broj povjerenja 0–1\nnisko → šuti", shape=ellipse, fillcolor="#e2d2f6",
+  trust  [label="broj povjerenja 0–1\nnisko → sustav šuti", shape=ellipse, fillcolor="#e2d2f6",
           color="#7d3cc8"];
 
   meas   [label="8  Mjerenje: AURC (manje je bolje)\nusporedba s nasumičnim poretkom",
@@ -567,26 +571,26 @@ def page_flow() -> None:
             st.markdown(f"**[{p['tag']}]** ({ROLE_HR.get(p['role'], p['role'])})")
             st.text(_short(p["text"], 350))
 
-    step(4, "Model odgovara: „smije šutjeti” ili „uvijek odgovara”")
+    step(4, "Model odgovara. Tko odlučuje o šutnji: model ili XES?")
     st.markdown(
         "Ovo su dva načina rada koja smo isprobali:\n\n"
-        "- **pilot-v1-c2, „smije šutjeti”**: modelu kažemo *„ako dokumenti ne sadrže "
+        "- **pilot-v1-c2, o šutnji odlučuje model sam**: modelu kažemo *„ako dokumenti ne sadrže "
         "odgovor, reci da ne znaš”*. Kad to napravi, kažemo da je **šutio** (suzdržao se). "
         "Problem: modeli su šutjeli i kad su imali sve potrebno, pa nismo mogli vidjeti što "
         "znaju.\n"
-        "- **pilot-v2, „uvijek odgovara”**: model **mora** napisati odgovor. Odluku *„pustiti "
-        "ovaj odgovor korisniku ili ne”* donosi **poseban modul poslije** (korak 7). To je dio "
-        "koji zapravo istražujemo.")
+        "- **pilot-v2, o šutnji odlučuje XES**: model **mora** napisati odgovor i sam nikad ne "
+        "šuti. Odluku *„pustiti ovaj odgovor korisniku ili umjesto njega reći ne znam”* donosi "
+        "**XES**, naš modul za odluku (korak 7). To je dio koji zapravo istražujemo.")
     c1_ = cells1.get((sc, model)) if sc else None
     r1 = (c1_ or {}).get("astra")
     a, b = st.columns(2)
-    a.markdown("**pilot-v1-c2 (smije šutjeti)**")
+    a.markdown("**pilot-v1-c2 (model sam odlučuje)**")
     if r1:
         a.markdown("➡️ **šutio je**" if r1.get("abstain") else "➡️ odgovorio je")
         a.text(_short(r1.get("answer"), 500))
     else:
         a.caption("nema zapisa")
-    b.markdown("**pilot-v2 (uvijek odgovara)**")
+    b.markdown("**pilot-v2 (model uvijek odgovori)**")
     if rec:
         b.text(_short(rec.get("answer"), 900))
 
@@ -640,15 +644,21 @@ def page_flow() -> None:
     else:
         st.caption("Za ovaj odgovor nema provjere utemeljenosti.")
 
-    step(7, "Modul za odluku: pustiti odgovor ili šutjeti")
+    step(7, "XES odlučuje: pustiti odgovor korisniku ili reći „ne znam”")
     st.markdown(
-        "Sad dolazi ono što istražujemo. Za svaki odgovor modul izračuna **broj povjerenja** "
-        "između 0 i 1. Ako je nizak, sustav bi trebao reći *„ne mogu pouzdano odgovoriti”* "
-        "umjesto da korisniku da možda krivi odgovor. Uspoređujemo nekoliko načina:\n"
+        "Sad dolazi ono što istražujemo. **XES** (naš prijedlog) za svaki odgovor izračuna "
+        "**broj povjerenja** između 0 i 1, iz šest signala: relevantnost odlomaka, dostatnost, "
+        "proturječja, zastarjelost, koliko koji odlomak pridonosi odgovoru i nesigurnost "
+        "modela. Ako je broj nizak, sustav korisniku umjesto odgovora kaže *„ne mogu pouzdano "
+        "odgovoriti”*. Dakle **šuti sustav (XES), a ne model**.\n\n"
+        "Da znamo je li XES dobar, uspoređujemo ga s jednostavnijim načinima:\n"
+        "- **A1, nasumično**: poredak bez ikakvog znanja (donja granica);\n"
         "- **A2, dostatnost**: model pitamo *„jesu li ovi dokumenti dovoljni za odgovor?”*;\n"
-        "- **A3, provjera**: model pitamo *„je li ovaj odgovor potkrijepljen dokumentima?”*;\n"
-        "- **XES** (naš prijedlog): kombinira sve signale (relevantnost odlomaka, dostatnost, "
-        "proturječja, zastarjelost, koliko koji odlomak pridonosi, nesigurnost modela).")
+        "- **A3, provjera**: model pitamo *„je li ovaj odgovor potkrijepljen dokumentima?”*.\n\n"
+        "Ako XES nije bolji od A2 i A3, njegova složenost se ne isplati.")
+    st.caption("U pilotu još nije odabran prag (npr. „šuti ispod 0,5”), pa nijedan odgovor nije "
+               "stvarno sakriven. AURC na koraku 8 odjednom ocjenjuje sve moguće pragove. Prag "
+               "se bira kasnije, na validacijskom skupu.")
     feat = None
     try:
         feat = D.feature_rows("pilot-v2", "astra", model).get(f"{qid}|{sc}")
@@ -670,9 +680,9 @@ def page_flow() -> None:
         "Mjerilo je **nasumični poredak**: ako metoda nije bolja od nasumičnog, ne pomaže. "
         "Rezultate pogledaj na stranicama **Pregled** (brojke) i **Krivulje** (koji su odgovori "
         "na vrhu, a koji na dnu).")
-    st.info("Sažetak u jednoj rečenici: **model uvijek odgovori, sudac kaže je li odgovor točan, "
-            "provjera utemeljenosti kaže je li iz dokumenata, a modul za odluku pokušava unaprijed "
-            "pogoditi kojim odgovorima smijemo vjerovati.**")
+    st.info("Sažetak u jednoj rečenici: **model uvijek odgovori, XES unaprijed procjenjuje smijemo "
+            "li tom odgovoru vjerovati (ako ne, sustav kaže „ne znam”), sudac kaže je li odgovor "
+            "stvarno bio točan, a AURC mjeri koliko je XES pogodio.**")
 
 
 # ---------------------------------------------------------------- 0. intro
@@ -701,8 +711,9 @@ pustimo ga da odgovori, ali dokumente namjerno složimo u različite situacije:
 | **E2E** | ono što je pretraživač stvarno pronašao |
 | **B0** | nikakve dokumente (samo „iz glave”) |
 
-U pilotu **pilot-v2** model **uvijek odgovara**. Odluku „odgovoriti ili šutjeti” donosi
-zaseban modul, a to je ono što zapravo testiramo.
+U pilotu **pilot-v2** model **uvijek napiše odgovor** i sam nikad ne šuti. Odluku „pustiti
+odgovor korisniku ili reći ne znam” donosi **XES**, naš modul za odluku. To je ono što zapravo
+testiramo: XES uspoređujemo s jednostavnijim metodama (A2, A3) i s nasumičnim poretkom (A1).
 
 ### Kako znamo je li odgovor dobar
 
