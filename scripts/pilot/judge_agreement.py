@@ -277,6 +277,12 @@ def main() -> None:
     versions = [("original", rated), ("corrected", corrected(rated, corrections))]
     if rated2:  # second round of ratings (kept apart from the first)
         versions.append(("round2", rated2))
+    disc_path = ANNOTATIONS_DIR / "judge_check_discussed_items.json"
+    discussed = set(json.loads(disc_path.read_text())["item_ids"]) if disc_path.exists() else set()
+    if discussed:  # each version also on the items NOT among the 20 discussed with the judges'
+        # ratings (Marija, 9 Dec 2026)
+        versions += [(f"{v}_not_discussed", {i: r for i, r in rat.items() if i not in discussed})
+                     for v, rat in list(versions)]
     for version, ratings in versions:
         out = {"version": version, "items": len(items), "rated": len(ratings),
                "excluded_no_supported_fact": [items[i]["question_id"] for i in ratings
