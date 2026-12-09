@@ -119,7 +119,9 @@ Last updated: **9 Dec 2026**.
    EuroLLM 94 %, Qwen 89 %; disputed claims concentrate in S2; precision of the check 0.85–0.94
    (20 claims; decisions proposed by Claude, reviewed and accepted by M.P.: agreement with
    another model reviewed by a human, not an independent human check).
-2. **Qwen3.5-27B**: smoke job 2248307 waits for 2 GPUs on one node (since 8 Dec 18:45); the full
+2. **Qwen3.5-27B**: **deadline 20 Dec 2026**: if the jobs have not started by then, the pilot
+   closes without 27B (Marija, 9 Dec). When it runs, its results get a separate tag `pilot-27b`.
+   Smoke job 2248307 waits for 2 GPUs on one node (since 8 Dec 18:45); the full
    pilot-v2 run (job 2249808) is held with `depend=afterok:2248307`. Marija chose to wait for
    bf16 (no FP8). After generation: judge with v3 (Astra, Sol) and the groundedness check, then
    add to the pilot report.
@@ -135,10 +137,17 @@ Last updated: **9 Dec 2026**.
    Shapley, LOO and relevance in `feature_rows`; re-run on 9 Dec: all four pilot-v2 variants
    identical apart from the new fields. `results/pilot/pilot-v1-c2/analysis_judged_astra_thr0.5.json`
    was still in the pre-9-Dec form and now follows the binary-risk decision (not cited anywhere).
-   **To check with Marija**: round-3 rating of item `cae5342f15` (5.28, B0, Gemma) has a
+   **Waiting for Marija** (9 Dec): she compares the two items side by side in the explorer
+   (page Sudac, "Usporedba dviju stavki kruga 3"); if confirmed she writes the correct wrong claims,
+   then: fix the record, log in decisions.md (found after κ), recompute κ for wrong claims and
+   report before/after, then move tag `pilot-final` (currently 98fb8a6) once to the commit after
+   the fix and log old/new commit. Round-3 rating of item `cae5342f15` (5.28, B0, Gemma) has a
    wrong-claims text copied from item `f5044deef3` (5.146) and a note about another answer
    (last saved 13:32, after the other items); wrong claims = 2 may be wrong, which would affect
    the round-3 κ for wrong claims. Annotation not changed.
+2d. **Pilot figures for Marija** (9 Dec): `thesis/figures/pilot/hr/` (decimal comma) and
+   `thesis/figures/pilot/en/`; regenerated from results, identical. Pilot PDF and presentation are
+   Marija's (maintained elsewhere), not touched here.
 3. **Meeting with the supervisor around 15 Dec**: workshop decision (SlavicNLP 9 Jan 2027),
    open points in `docs/decisions.md` ("Open after the pilot": 3 and 7 still open). Update the
    pilot PDF and presentation from `pilot_report.md` (not yet done for the 9 Dec changes).

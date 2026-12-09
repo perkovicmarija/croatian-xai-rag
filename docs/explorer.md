@@ -106,7 +106,7 @@ them (`SCEN_HR`, `METHOD_HR` in `views.py`).
    method, the first 20 and last 20 contexts in its order, marked correct/incorrect, clickable.
 5. **Sudac**: round 3 (M.P.'s 40 ratings) next to Astra v3 and Sol v3 with disagreements
    highlighted; rounds 1 and 2 apart, marked as model proposals reviewed by M.P., with the 10
-   later round-1 corrections flagged.
+   later round-1 corrections flagged. Below round 3, two items side by side (question, official answer, system answer, M.P. wrong claims, note, save times); default `cae5342f15` vs `f5044deef3` (suspected copied text, 9 Dec).
 6. **Utemeljenost**: the 20 checked claims with decisions and provenance (proposed by Claude,
    reviewed and accepted by M.P.); a click on a 2×2 cell lists those answers (and warns if the
    list does not match the count in the file).

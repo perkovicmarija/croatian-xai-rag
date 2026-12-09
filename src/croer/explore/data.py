@@ -433,6 +433,9 @@ def judge_round3() -> list[dict]:
                "mp_overall": rt.get("overall"), "mp_facts": _parse(rt.get("facts")),
                "mp_wrong_claims": rt.get("wrong_claims"),
                "mp_wrong_text": rt.get("wrong_claims_text"), "mp_note": rt.get("note"),
+               "mp_started": rt.get("started_at"), "mp_updated": rt.get("updated_at"),
+               "question": s.get("question"), "official_answer": s.get("official_answer"),
+               "answer_amendments": s.get("answer_amendments") or [],
                "system_answer": s.get("system_answer")}
         for j in JUDGES:
             rec = None

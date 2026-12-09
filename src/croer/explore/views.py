@@ -1288,6 +1288,7 @@ def page_judge() -> None:
             open_context(r["run"], r["scenario_id"])
     except D.MissingFile as e:
         missing(e)
+    compare_round3()
     st.subheader("Krugovi 1 i 2")
     st.warning(PROVENANCE_R12)
     try:
@@ -1306,6 +1307,53 @@ def page_judge() -> None:
             st.dataframe(df, hide_index=True, width="stretch", height=300)
     except D.MissingFile as e:
         missing(e)
+
+
+COMPARE_DEFAULT = ("cae5342f15", "f5044deef3")  # suspected copied wrong-claims text (9 Dec)
+
+
+def _round3_card(r: dict) -> None:
+    st.markdown(f"**{r['scenario_id']}** · {D.MODEL_NAME.get(r['model'], r['model'])} · "
+                f"`{r['item_id']}`")
+    with st.expander("Pitanje i službeni odgovor"):
+        st.text(r["question"] or "")
+        st.markdown("**Službeni odgovor**")
+        st.text(r["official_answer"] or "")
+        for a in r["answer_amendments"]:
+            st.markdown(f"**Izmjena odgovora ({a.get('date')})**")
+            st.text(a.get("text") or "")
+    st.markdown("**Odgovor sustava**")
+    st.info(r["system_answer"] or "–")
+    st.markdown(f"**Tvoja ocjena:** {r['mp_overall']} · činjenice {r['mp_facts']} · "
+                f"krive tvrdnje: **{r['mp_wrong_claims']}**")
+    st.markdown("**Krive tvrdnje (tvoj tekst)**")
+    st.warning(r["mp_wrong_text"] or "–")
+    st.markdown("**Bilješka**")
+    st.caption(r["mp_note"] or "–")
+    st.caption(f"Ocjenjivanje počelo {r['mp_started']}, zadnje spremanje {r['mp_updated']}.")
+
+
+def compare_round3() -> None:
+    """Two round-3 items side by side (checking a suspected copy error); read-only."""
+    st.subheader("Usporedba dviju stavki kruga 3")
+    st.caption("Zadano: `cae5342f15` (5.28, B0, Gemma) i `f5044deef3` (5.146, S2, EuroLLM). "
+               "Sumnja: tekst krivih tvrdnji i bilješka u prvoj stavci pripadaju drugom "
+               "odgovoru. Ovdje se ništa ne sprema; ispravak upisuješ ti.")
+    try:
+        r3 = {r["item_id"]: r for r in D.judge_round3()}
+    except D.MissingFile as e:
+        missing(e)
+        return
+    ids = list(r3)
+
+    def name(i):
+        return f"{r3[i]['scenario_id']} · {r3[i]['model']}"
+    cols = st.columns(2)
+    for col, default, key in zip(cols, COMPARE_DEFAULT, ("cmp_a", "cmp_b")):
+        with col:
+            sel = st.selectbox("Stavka", ids, key=key, format_func=name,
+                               index=ids.index(default) if default in r3 else 0)
+            _round3_card(r3[sel])
 
 
 def _dis(overall, correct):
