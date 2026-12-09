@@ -58,6 +58,9 @@ def main() -> None:
                     help="judge prompt: answer-judge-v2 (of record so far) or answer-judge-v3")
     ap.add_argument("--only-sample", action="store_true",
                     help="judge only the items of the judge-check sample")
+    ap.add_argument("--sample-key", default="judge_check_key.jsonl",
+                    help="key file of the sample under data/annotations (round 3: "
+                         "judge_check3_key.jsonl)")
     a = ap.parse_args()
     base = RESULTS_DIR / "pilot" / a.run
     qs = {json.loads(x)["question_id"]: json.loads(x)
@@ -72,7 +75,7 @@ def main() -> None:
     sample = None
     if a.only_sample:
         sample = {(k["model"], k["scenario_id"]) for k in map(json.loads, (
-            ANNOTATIONS_DIR / "judge_check_key.jsonl").read_text(encoding="utf-8")
+            ANNOTATIONS_DIR / a.sample_key).read_text(encoding="utf-8")
             .splitlines()) if k["run"] == a.run}
     chat.policy = RetryPolicy(max_attempts=10, base_delay=5.0, max_delay=120.0)
     (base / a.out).mkdir(exist_ok=True)
