@@ -255,6 +255,7 @@ def match() -> None:
 
 # ---------------------------------------------------------------- 4. report
 RELEVANT = {"potpuna", "djelomicna"}
+FULL_SET = 1348  # questions in eval.jsonl (all three calls)
 
 
 def _cost_from_cache(keys: list[str]) -> dict:
@@ -328,30 +329,97 @@ def report() -> None:
             recall_relevant=tp_rel / g_all, precision_full=tp_full / n_full if n_full else None,
             recall_full=tp_full / g_all, proposed_by_source=by_src,
             gold_hits_only_via_answer=only_answer_tp)
-        # cost and time
-        if name == "luna_original":
-            keys = [k for d in orig for k in ([d.get("key_facts_cache_key"),
-                    d.get("key_facts_superseded_cache_key")]
-                    + [c.get("judge_cache_key") for c in d["candidates"]]) if k]
-            c = _cost_from_cache(keys)
-        else:
-            c = {k: sum(d["cost"][k] for d in ds) for k in ("calls", "usd", "call_seconds")}
-            run = OUT / f"run_{name}.json"
-            if run.exists():
-                c["wall_seconds"] = json.loads(run.read_text())["wall_seconds"]
+        # cost and time, split into fact extraction and candidate rating (from the cache
+        # records: usage and seconds of the call that produced each record)
+        fkeys = [k for d in ds for k in (d.get("key_facts_cache_key"),
+                                         d.get("key_facts_superseded_cache_key")) if k]
+        skeys = [c["judge_cache_key"] for d in ds for c in d["candidates"]
+                 if c.get("judge_cache_key")]
+        cf, cs = _cost_from_cache(fkeys), _cost_from_cache(skeys)
         nq = len(ds)
-        row.update(calls=c["calls"], usd_per_question=c["usd"] / nq,
-                   call_seconds_per_question=c["call_seconds"] / nq,
-                   wall_seconds_per_question=(c.get("wall_seconds") or 0) / nq or None)
+        run = OUT / f"run_{name}.json"
+        wall = json.loads(run.read_text())["wall_seconds"] if run.exists() else None
+        row.update(calls_facts=cf["calls"], calls_support=cs["calls"],
+                   usd_facts_per_question=cf["usd"] / nq,
+                   usd_support_per_question=cs["usd"] / nq,
+                   usd_per_candidate=cs["usd"] / cs["calls"] if cs["calls"] else None,
+                   candidates_per_question=len(skeys) / nq,
+                   call_seconds_per_question=(cf["call_seconds"] + cs["call_seconds"]) / nq,
+                   wall_seconds_per_question=wall / nq if wall else None,
+                   full_set_usd_facts=cf["usd"] / nq * FULL_SET,
+                   full_set_usd_support=cs["usd"] / nq * FULL_SET)
         summary[name] = row
     OUT.mkdir(parents=True, exist_ok=True)
+    if "astra" in summary and "luna" in summary:
+        summary["combination_astra_facts_luna_support"] = {
+            "full_set_usd_facts": summary["astra"]["full_set_usd_facts"],
+            "full_set_usd_support": summary["luna"]["full_set_usd_support"]}
     (OUT / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False))
     print(json.dumps(summary, indent=1, ensure_ascii=False))
 
 
+CHECK = ANNOTATIONS_DIR / "draft_compare_fact_match_check.md"
+
+
+def _hits(r: dict) -> set[int]:
+    return {x.get("zlatna") for x in (r["match"] or []) if x.get("zlatna")}
+
+
+def checkfile() -> None:
+    """Short file for Marija to check Sol's matchings: 20 random matchings (seed 42, Luna and
+    Astra pooled) and every question where Luna and Astra differ (gold facts hit, facts from the
+    old answer or extra facts)."""
+    import random
+
+    fm = {m: {r["question_id"]: r for r in load_jsonl(OUT / f"fact_match_{m}.jsonl")}
+          for m in ("luna", "astra")}
+    pool = [(m, qid, i) for m in fm for qid, r in sorted(fm[m].items())
+            for i in range(len(r["match"] or []))]
+    sample = sorted(random.Random(42).sample(pool, min(20, len(pool))))
+
+    def lbl(x):
+        z = x.get("zlatna")
+        old = " · **iz starog odgovora**" if x.get("stari_odgovor") else ""
+        return (f"→ zlatna {z}" if z else "→ nema zlatne (višak)") + old
+
+    out = ["# Provjera Solinih sparivanja činjenica (Luna i Astra prema zlatnim)", "",
+           ("Generirano: `scripts/pilot/draft_compare.py checkfile`. Za svako sparivanje upiši "
+           "[x] ako je točno, inače ispravak. Sol (gpt-6.2-sol, reasoning medium, prompt "
+           "`fact-match-v1`) je iz iste obitelji kao Astra."), "",
+           "## A. 20 nasumičnih sparivanja (seed 42)", ""]
+    for n, (m, qid, i) in enumerate(sample, 1):
+        r = fm[m][qid]
+        x = r["match"][i]
+        k = (x.get("predlozena") or i + 1) - 1
+        z = x.get("zlatna")
+        out += [f"**A{n}. {qid} · {m}** · {lbl(x)}",
+                f"- predložena: {r['pred'][k] if k < len(r['pred']) else '?'}",
+                f"- zlatna: {r['gold'][z - 1] if z and z <= len(r['gold']) else '–'}",
+                "- [ ] točno · ispravak: ", ""]
+    diff = [qid for qid in sorted(fm["luna"]) if qid in fm["astra"] and (
+        _hits(fm["luna"][qid]) != _hits(fm["astra"][qid])
+        or sum(bool(x.get("stari_odgovor")) for x in fm["luna"][qid]["match"] or [])
+        != sum(bool(x.get("stari_odgovor")) for x in fm["astra"][qid]["match"] or []))]
+    out += [f"## B. Pitanja gdje se Luna i Astra razlikuju ({len(diff)})", "",
+            ("Razlika = drukčiji skup pogođenih zlatnih činjenica ili drukčiji broj činjenica "
+            "iz starog odgovora."), ""]
+    for qid in diff:
+        g = fm["luna"][qid]["gold"]
+        out += [f"### {qid}", "", "Zlatne:"] + [f"{j}. {t}" for j, t in enumerate(g, 1)] + [""]
+        for m in ("luna", "astra"):
+            r = fm[m][qid]
+            out.append(f"**{m}** (pogađa zlatne {sorted(_hits(r)) or '–'}):")
+            for j, t in enumerate(r["pred"], 1):
+                x = next((y for y in r["match"] or [] if y.get("predlozena") == j), {})
+                out.append(f"- {j}. {t} {lbl(x)} · [ ] točno")
+            out.append("")
+    CHECK.write_text("\n".join(out) + "\n", encoding="utf-8")
+    print("->", CHECK, len(sample), "random,", len(diff), "differing questions")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["candidates", "draft", "match", "report"])
+    ap.add_argument("step", choices=["candidates", "draft", "match", "report", "checkfile"])
     ap.add_argument("--model", choices=list(DRAFTS))
     a = ap.parse_args()
     if a.step == "draft":
@@ -359,4 +427,5 @@ if __name__ == "__main__":
             ap.error("draft needs --model")
         draft(a.model)
     else:
-        {"candidates": candidates, "match": match, "report": report}[a.step]()
+        {"candidates": candidates, "match": match, "report": report,
+         "checkfile": checkfile}[a.step]()
