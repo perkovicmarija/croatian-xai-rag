@@ -54,6 +54,8 @@ def main() -> None:
                          "8 Dec 2026); judge = gpt-6-luna")
     ap.add_argument("--reasoning", default=None, choices=["low", "medium", "high"],
                     help="reasoning effort for judges that cannot turn it off (Sol, Astra)")
+    ap.add_argument("--prompt", default="v2", choices=["v2", "v3"],
+                    help="judge prompt: answer-judge-v2 (of record so far) or answer-judge-v3")
     ap.add_argument("--only-sample", action="store_true",
                     help="judge only the items of the judge-check sample")
     a = ap.parse_args()
@@ -86,7 +88,8 @@ def main() -> None:
 
         def ask(r):
             q = qs[r["question_id"]]
-            rec = chat.complete(J.judge_messages(q, facts.get(r["question_id"], []),
+            build = J.judge_messages_v3 if a.prompt == "v3" else J.judge_messages
+            rec = chat.complete(build(q, facts.get(r["question_id"], []),
                                                  r["answer"]), **params)
             return parse_json(message_text(rec)), rec["key"]
 
@@ -99,13 +102,15 @@ def main() -> None:
             r["judge"] = {"verdict": v, "cache_key": key,
                           # primary target: completeness against corpus-supported facts
                           "correct": cs["correct_corpus"], "correct_judge": J.correctness(v),
+                          "correct_facts_only": cs["correct_facts_only"],
                           "out_of_corpus": cs["out_of_corpus"],
                           "wrong_claims": (len(v.get("krive_tvrdnje") or [])
                                            if v and "krive_tvrdnje" in v else None),
                           "numeric_fact_match": J.numeric_fact_match(f, r.get("answer", "")),
                           "key_facts_source": fact_src, "model": chat.dep_cfg["model"],
                           "model_version": chat.dep_cfg["model_version"],
-                          "prompt_version": J.PROMPT_VERSION, "params": params,
+                          "prompt_version": (J.PROMPT_VERSION_V3 if a.prompt == "v3"
+                                             else J.PROMPT_VERSION), "params": params,
                           "judged": r["scenario_id"] in res}
         (base / a.out / path.name).write_text(
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")

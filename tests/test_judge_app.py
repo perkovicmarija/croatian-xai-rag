@@ -116,3 +116,26 @@ def test_round2_uses_its_own_files(tmp_path, monkeypatch):
 
     a = parse(["x.jsonl", "--judge", "--round", "2"])
     assert a.round == 2 and a.judge
+
+
+def test_round3_independent_no_proposals_v3_rules(tmp_path, monkeypatch):
+    st_testing = pytest.importorskip("streamlit.testing.v1")
+    sample = _items(tmp_path)
+    (tmp_path / "judge_check_proposals.csv").write_text(
+        "item,question_id,facts,wrong_claims,wrong_claims_text,overall,note\n"
+        "1,c:1,1=pokrivena;2=pokrivena,0,,1,x\n", encoding="utf-8")
+    monkeypatch.setenv("CROER_REVIEW_CONFIG", json.dumps(
+        {"input": str(sample), "decisions": str(tmp_path / "r3.jsonl"), "annotator": "M.P.",
+         "git": False, "round": 3, "proposals": str(tmp_path / "judge_check_proposals.csv")}))
+    monkeypatch.setenv("CROER_REVIEW_TOKEN", "tok")
+    at = st_testing.AppTest.from_file(str(APP), default_timeout=30)
+    at.query_params["token"] = "tok"
+    at.run()
+    assert not at.exception
+    text = " ".join(m.value for m in at.markdown)
+    assert "answer-judge-v3" in text and "mogu oba biti istiniti" in text
+    assert "Pojašnjenja" not in text  # no clarifications beyond the judge's rules
+    assert not any("prijedlogom" in i.value for i in at.info)  # proposals ignored
+    assert at.segmented_control(key="jf|a1|1").value is None
+    assert at.segmented_control(key="jf|a1|1").options == ["Pokrivena", "Nedostaje", "Proturječna"]
+    assert not any("odlomke" in e.label for e in at.expander)  # no passages

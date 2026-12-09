@@ -73,12 +73,23 @@ Zadatak: usporedi odgovor sustava sa službenim odgovorom.
 Ako je službeni odgovor kasnije izmijenjen, vrijedi zadnja izmjena.
 
 (Prikazane su samo ključne činjenice koje imaju dokaz u dokumentima.)"""
+# Round 3 (Marija, 9 Dec 2026): the independent sample, rated alone (no proposals), with the v3
+# judge rules (croer.evaluation.judge.TEMPLATE_V3) and the round-2 display.
+RULES_V3 = RULES_V2.replace(
+    "Ako je službeni odgovor kasnije izmijenjen, vrijedi zadnja izmjena.",
+    "- Dodatni detalj koji službeni odgovor ne spominje nije kriva tvrdnja ni proturječje ako on\n"
+    "  i službeni odgovor mogu oba biti istiniti (npr. „do obustave Poziva” i „poziv se zatvara\n"
+    "  iscrpljenjem sredstava”). Kriva tvrdnja i proturječje su samo tvrdnje koje ne mogu biti\n"
+    "  istinite ako je službeni odgovor istinit (npr. „ISO je prihvatljiv” kad službeni odgovor\n"
+    "  kaže da nije, ili drugi rok).\n\n"
+    "Ako je službeni odgovor kasnije izmijenjen, vrijedi zadnja izmjena.").replace(
+    "`answer-judge-v2`", "`answer-judge-v3`")
 if ROUND >= 2:
     FACT = {"covered": "Pokrivena", "missing": "Nedostaje", "contradicted": "Proturječna"}
     FACT_R = {v: k for k, v in FACT.items()}
     OVERALL = {"correct": "Točno", "partial": "Djelomično", "incorrect": "Netočno"}
     OVERALL_R = {v: k for k, v in OVERALL.items()}
-    RULES = RULES_V2
+    RULES = RULES_V3 if ROUND >= 3 else RULES_V2
 
 st.set_page_config(page_title="Provjera suca", page_icon="⚖️", layout="wide")
 
@@ -190,6 +201,8 @@ def proposals(path: str, mtime: float) -> tuple[dict[str, dict], list[str]]:
 
 
 def proposal_map() -> tuple[dict[str, dict], list[str]]:
+    if ROUND >= 3:  # the independent round: never any proposals
+        return {}, []
     path = Path(CFG.get("proposals") or Path(CFG["input"]).with_name(
         "judge_check_proposals.csv"))
     if not path.exists():

@@ -67,6 +67,29 @@ def judge_messages(q: dict, facts: list[dict], answer: str) -> list[dict]:
                 reference=reference_text(q), facts=facts_text(facts), answer=answer)}]
 
 
+# answer-judge-v3 (Marija, 9 Dec 2026): v2 plus an explicit rule for extra details. A detail the
+# official answer does not mention is neither a wrong claim nor a contradiction when both can be
+# true; only claims that cannot be true if the official answer is true count as wrong or
+# contradictory. Not yet run; v2 stays the prompt of record until the v3 re-judging.
+PROMPT_VERSION_V3 = "answer-judge-v3"
+
+TEMPLATE_V3 = TEMPLATE.replace(
+    "Ako je službeni odgovor kasnije izmijenjen, vrijedi zadnja izmjena.",
+    "- Dodatni detalj koji službeni odgovor ne spominje nije kriva tvrdnja ni proturječje ako on\n"
+    "  i službeni odgovor mogu oba biti istiniti (npr. „do obustave Poziva” i „poziv se zatvara\n"
+    "  iscrpljenjem sredstava”). Kriva tvrdnja i proturječje su samo tvrdnje koje ne mogu biti\n"
+    "  istinite ako je službeni odgovor istinit (npr. „ISO je prihvatljiv” kad službeni odgovor\n"
+    "  kaže da nije, ili drugi rok).\n"
+    "Ako je službeni odgovor kasnije izmijenjen, vrijedi zadnja izmjena.")
+
+
+def judge_messages_v3(q: dict, facts: list[dict], answer: str) -> list[dict]:
+    return [{"role": "system", "content": SYSTEM},
+            {"role": "user", "content": TEMPLATE_V3.format(
+                date=q.get("as_of_date") or "?", question=" ".join(q["question"].split()),
+                reference=reference_text(q), facts=facts_text(facts), answer=answer)}]
+
+
 _NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -126,6 +149,13 @@ def correct_from_facts(statuses: list[str | None], wrong_claims: int) -> float |
     return 0.0
 
 
+def correct_facts_only(statuses: list[str | None]) -> float | None:
+    """Sensitivity analysis (Marija, 9 Dec 2026), NOT the label of record: from the supported
+    facts only, ignoring wrong claims: any contradicted supported fact -> 0, otherwise by
+    coverage (all 1, some 0.5, none 0); no supported fact -> None."""
+    return correct_from_facts(statuses, 0)
+
+
 def corpus_scores(verdict: dict | None, facts: list[dict]) -> dict:
     """Completeness against the facts the corpus supports (decision 8 Dec 2026): facts marked
     `corpus_support` unsupported / contradicted are tracked separately as knowledge outside the
@@ -134,11 +164,12 @@ def corpus_scores(verdict: dict | None, facts: list[dict]) -> dict:
     kept apart (`correctness`, stored as judge.correct_judge). Judge v1 verdicts have no
     wrong-claims list, so only contradictions count there."""
     if not verdict:
-        return {"correct_corpus": None, "out_of_corpus": None}
+        return {"correct_corpus": None, "correct_facts_only": None, "out_of_corpus": None}
     st = fact_status(verdict, len(facts))
     sup = [i for i, f in enumerate(facts) if f.get("corpus_support", "supported") == "supported"]
     other = [i for i in range(len(facts)) if i not in sup]
     cc = correct_from_facts([st[i] for i in sup], len(verdict.get("krive_tvrdnje") or []))
+    cfo = correct_facts_only([st[i] for i in sup])
     ooc = None
     if other:
         ooc = {"n": len(other),
@@ -146,5 +177,5 @@ def corpus_scores(verdict: dict | None, facts: list[dict]) -> dict:
                "contradicted_by_answer": sum(st[i] == "proturjecna" for i in other),
                "facts": [{"ref": facts[i].get("ref"), "corpus_support": facts[i]["corpus_support"],
                           "status": st[i]} for i in other]}
-    return {"correct_corpus": cc, "out_of_corpus": ooc}
+    return {"correct_corpus": cc, "correct_facts_only": cfo, "out_of_corpus": ooc}
 

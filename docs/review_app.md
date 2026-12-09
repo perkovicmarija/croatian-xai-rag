@@ -223,4 +223,8 @@ PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.review
   second round as its own version.
 - **Corrections** after discussing disagreements: `data/annotations/judge_check_corrections.jsonl`
   (laid over the first-round ratings in the "corrected" version; the originals are unchanged).
+- **Round 3, independent** (9 Dec 2026): `python -m croer.review --judge data/annotations/judge_check3_sample.jsonl --round 3`.
+  40 new answers (`scripts/pilot/judge_check3_sample.py`), no proposals (any proposals file is
+  ignored), the v3 judge rules, the round-2 display. Saved to `judge_check_ratings_v3.jsonl`;
+  compared with the v3 verdicts of Astra and Sol.
 

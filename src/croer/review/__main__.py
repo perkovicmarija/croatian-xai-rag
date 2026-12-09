@@ -39,9 +39,11 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
                                   "or with --judge a judge-check sample")
     ap.add_argument("--judge", action="store_true",
                     help="blind manual check of the answer judge (croer.review.judge_app)")
-    ap.add_argument("--round", type=int, default=1, choices=[1, 2],
+    ap.add_argument("--round", type=int, default=1, choices=[1, 2, 3],
                     help="judge check round: 2 = second round of ratings, kept apart "
-                         "(judge_check_ratings_v2.jsonl, proposals judge_check_proposals_v2.csv)")
+                         "(judge_check_ratings_v2.jsonl, proposals judge_check_proposals_v2.csv); "
+                         "3 = independent sample judge_check3_sample.jsonl, no proposals, v3 "
+                         "rules (judge_check_ratings_v3.jsonl)")
     ap.add_argument("--annotator", default="M.P.", help="initials stored as verified_by")
     ap.add_argument("--decisions", help="decisions JSONL (default: derived from the input name "
                                         "and annotator, in data/annotations/)")
@@ -74,7 +76,8 @@ def main(argv: list[str] | None = None) -> None:
            "notes": a.notes, "git": not a.no_git}
     if a.judge:
         rnd = "" if a.round == 1 else f"_v{a.round}"
-        cfg["proposals"] = str(ANNOTATIONS_DIR / f"judge_check_proposals{rnd}.csv")
+        cfg["proposals"] = ("" if a.round >= 3 else
+                            str(ANNOTATIONS_DIR / f"judge_check_proposals{rnd}.csv"))
         cfg["round"] = a.round
     token = secrets.token_urlsafe(18)
     port = free_port(a.port)

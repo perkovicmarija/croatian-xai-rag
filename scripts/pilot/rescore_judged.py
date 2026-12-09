@@ -30,6 +30,7 @@ def main(runs: list[str]) -> None:
                         changed += 1
                     j["correct"], j["out_of_corpus"] = cs["correct_corpus"], cs["out_of_corpus"]
                     j["correct_judge"] = J.correctness(j["verdict"])
+                    j["correct_facts_only"] = cs["correct_facts_only"]  # sensitivity only
                     j["correct_rule"] = "correct_from_facts 2026-12-09 (one rule for all questions)"
                 path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs),
                                 encoding="utf-8")

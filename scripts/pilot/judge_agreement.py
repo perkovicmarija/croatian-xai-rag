@@ -40,6 +40,9 @@ from croer.paths import ANNOTATIONS_DIR, RESULTS_DIR
 JUDGES = {"astra": {"pilot-v1-c2": "judged_astra", "pilot-v2": "judged"},
           "luna": {"pilot-v1-c2": "judged_v2", "pilot-v2": "judged_luna_v2"},
           "sol": {"pilot-v1-c2": "judged_sol", "pilot-v2": "judged_sol"}}
+# prompt v3 verdicts (9 Dec 2026), used for the independent round-3 sample
+JUDGES_V3 = {"astra_v3": {"pilot-v1-c2": "judged_astra_v3", "pilot-v2": "judged_astra_v3"},
+             "sol_v3": {"pilot-v1-c2": "judged_sol_v3", "pilot-v2": "judged_sol_v3"}}
 FACT = {"pokrivena": "covered", "nedostaje": "missing", "proturjecna": "contradicted"}
 HUMAN_SCORE = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
 FACT_HR = {"covered": "pokrivena", "partial": "djelomično", "missing": "nedostaje",
@@ -83,8 +86,9 @@ def block(h, j, labels, weighted=False):
 
 def judge_records(judge: str, keys: dict) -> dict:
     cache, out = {}, {}
+    folders = {**JUDGES, **JUDGES_V3}[judge]
     for iid, k in keys.items():
-        f = RESULTS_DIR / "pilot" / k["run"] / JUDGES[judge][k["run"]] / f"{k['model']}.jsonl"
+        f = RESULTS_DIR / "pilot" / k["run"] / folders[k["run"]] / f"{k['model']}.jsonl"
         if f not in cache:
             cache[f] = {r["scenario_id"]: r for r in load(f)}
         r = cache[f].get(k["scenario_id"])
@@ -162,7 +166,7 @@ def k2(v):
 
 def tables(out) -> list[str]:
     J = out["judges"]
-    names = [n for n in ("astra", "luna", "sol") if n in J]
+    names = [n for n in ("astra", "luna", "sol", "astra_v3", "sol_v3") if n in J]
     head = "| | " + " | ".join(names) + " |"
     sep = "| --- |" + " --- |" * len(names)
     lines = [f"# Judge check agreement ({out['rated']} of {out['items']} answers rated)", "",
@@ -300,6 +304,23 @@ def main() -> None:
                     f"{len(out['excluded_no_supported_fact'])} without supported facts excluded"
                     + (f"; {out['corrections']} corrected" if version == "corrected" else "")
                     + ")")
+            md += t + [""]
+    # round 3: the independent sample, rated alone, against the v3 verdicts
+    items3 = {r["item_id"]: r for r in load(ANNOTATIONS_DIR / "judge_check3_sample.jsonl")}
+    keys3 = {r["item_id"]: r for r in load(ANNOTATIONS_DIR / "judge_check3_key.jsonl")}
+    rated3 = {r["item_id"]: r for r in load(ANNOTATIONS_DIR / "judge_check_ratings_v3.jsonl")
+              if r.get("status") == "done"}
+    if rated3:
+        js3 = {name: judge_records(name, keys3) for name in JUDGES_V3}
+        out = {"version": "round3_independent", "items": len(items3), "rated": len(rated3),
+               "excluded_no_supported_fact": [items3[i]["question_id"] for i in rated3
+                                              if not supported(items3[i])],
+               "judges": {n: r for n, J in js3.items() if (r := compare(J, items3, rated3))}}
+        all_out["round3_independent"] = out
+        if out["judges"]:
+            t = tables(out)
+            t[0] = (f"# Judge check agreement: round 3, independent ({out['rated']} of "
+                    f"{out['items']} rated alone, no proposals; judges with prompt v3)")
             md += t + [""]
     (base / "judge_agreement.json").write_text(json.dumps(all_out, indent=1, ensure_ascii=False))
     if not md:

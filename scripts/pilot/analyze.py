@@ -33,6 +33,7 @@ from croer.paths import RESULTS_DIR
 from croer.provenance import git_hash
 
 COVERAGE = 0.8
+LABEL = "correct"  # label of record; "correct_facts_only" only as a sensitivity analysis
 EMB_DEFAULT = RESULTS_DIR / "embeddings" / "bge-m3"
 
 
@@ -86,7 +87,7 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel, threshold: float
         s = scen[r["scenario_id"]]
         z = features(r, s, rel(r["question_id"], s["passages"]))
         judged = (r.get("judge") or {}).get("judged", not r["abstain"])
-        corr = r["judge"]["correct"] if (judged and (force or not r["abstain"])) else None
+        corr = (r["judge"].get(LABEL) if (judged and (force or not r["abstain"])) else None)
         rows.append({"r": r, "s": s, "z": z, "correct": corr})
     groups = [x["r"]["question_id"] for x in rows]
     answered = np.array([True if force else not x["r"]["abstain"] for x in rows])
@@ -209,11 +210,15 @@ def main() -> None:
     ap.add_argument("--run", required=True)
     ap.add_argument("--scenarios", default=str(SCEN_DIR / "scenarios.jsonl"))
     ap.add_argument("--judged", default="judged", help="judged folder (e.g. judged_astra)")
+    ap.add_argument("--label", default="correct", choices=["correct", "correct_facts_only"],
+                    help="target label; correct_facts_only = sensitivity analysis (9 Dec 2026)")
     ap.add_argument("--correct-threshold", type=float, default=1.0,
                     help="target: judge.correct >= this (pilot-v2: 0.5, decision 8 Dec 2026)")
     ap.add_argument("--embeddings", help="BGE-M3 directory matching the corpus the scenarios "
                     "were built from (default: results/embeddings/bge-m3)")
     a = ap.parse_args()
+    global LABEL
+    LABEL = a.label
     base = RESULTS_DIR / "pilot" / a.run
     from pathlib import Path
 
@@ -226,7 +231,8 @@ def main() -> None:
     for path in sorted((base / a.judged).glob("*.jsonl")):
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         all_res["models"][path.stem] = analyze_model(recs, scen, rel, a.correct_threshold)
-    suffix = ("" if a.judged == "judged" else "_" + a.judged) + (
+    suffix = ("" if a.label == "correct" else "_" + a.label) + (
+        "" if a.judged == "judged" else "_" + a.judged) + (
         "" if a.correct_threshold in (1.0,) else f"_thr{a.correct_threshold:g}")
     (base / f"analysis{suffix}.json").write_text(json.dumps(all_res, indent=1, ensure_ascii=False,
                                                    default=float))
