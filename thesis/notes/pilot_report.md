@@ -1,6 +1,11 @@
 # Pilot report (KI, 30 questions), December 2026
 
-**Status**: runs `pilot-v1-c2` ("say if you don't know") and `pilot-v2` ("always answer"), both on the corpus rebuilt on 8 Dec 2026; judge of record gpt-6.2-astra (section 4b; section 4 shows the first Luna judgement of pilot-v1-c2).
+**Status: final (git tag `pilot-final`, 9 Dec 2026)**, except Qwen3.5-27B, which is still queued
+and will be added. Runs `pilot-v1-c2` ("say if you don't know") and `pilot-v2` ("always answer"),
+both on the corpus rebuilt on 8 Dec 2026. **Label of record**: the single `correct` rule on
+gpt-6.2-astra verdicts with prompt `answer-judge-v3`, fixed in advance (section 4b); gpt-6.2-sol
+is the robustness check. Section 4 shows the first Luna judgement of pilot-v1-c2, section 4c the
+judge validation, section 4d the groundedness check, appendix A both prompts verbatim.
 Run `pilot-v1`, on the corpus of 18 Nov 2026, served only as a check that the whole chain runs.
 Numbers come from the scripts named in each section. Nothing here touches the validation or test
 splits: all pilot questions are from train.
@@ -253,19 +258,33 @@ searches with it (BGE-M3 and lemma BM25), alone or fused with the question by RR
 2. **Answer length**: up to 6 sentences and 512 tokens (pilot-v1: 1–3 sentences, 256 tokens).
 3. **Criterion**: correct = judge score ≥ 0.5, with the strict criterion (= 1) as an extra
    analysis.
-4. **Model**: Qwen3.5-27B as a fourth model. It is still queued (it needs two free GPUs) and will
-   be added here.
+4. **Model**: Qwen3.5-27B as a fourth model. It is still queued: it needs two free GPUs on one
+   node (smoke job 2248307; the full run, job 2249808, starts after it). It will be added here.
 
-**Judge.** Both runs are judged by **gpt-6.2-astra** (reasoning medium, prompt
-`answer-judge-v2`, which also lists wrong claims). Marija chose Astra on 8 Dec. Astra and
-gpt-6.2-sol agree with each other on 93 % of the 150 check items; Luna agrees with them on
-72–79 %. Luna's verdicts are kept (`judged/` and `judged_v2/` in pilot-v1-c2, `judged_luna_v2/` in
-pilot-v2). Agreement with Marija's blind ratings is pending.
+**Judge.** The judge of record is **gpt-6.2-astra** (reasoning medium), chosen by Marija on
+8 Dec; **gpt-6.2-sol** is the robustness check. Luna is no longer used (its verdicts are kept in
+`judged/`, `judged_v2/` and `judged_luna_v2/`).
+- Prompt of record: **`answer-judge-v3`** (9 Dec): `answer-judge-v2` (key facts plus a list of
+  wrong claims) with one added rule: an extra detail the official answer does not mention is
+  neither a wrong claim nor a contradiction when both can be true. Text in appendix A.1.
+- **Single `correct` rule** for every question and for judge and rater alike
+  (`croer.evaluation.judge.correct_from_facts`), on the key facts with corpus support: any wrong
+  claim or contradicted fact gives 0; all facts covered gives 1; some covered gives 0.5; none
+  gives 0. Correct = score ≥ 0.5. The judge's own overall verdict is kept as `correct_judge`.
+- **Fixed in advance** (decision log, 9 Dec): the label of record is this rule on v3 verdicts,
+  whatever XES shows. Sensitivity analysis only: `correct_facts_only` (contradicted fact → 0,
+  otherwise coverage; wrong claims ignored).
+- pilot-v2 was re-judged with v3 by both judges (`judged_astra_v3/`, `judged_sol_v3/`).
+  pilot-v1-c2 was not, apart from the 16 items of the independent check sample.
 
 **pilot-v1-c2 = the "say if you don't know" method**: the generator may abstain, and short
 answers are allowed.
 
 ### Answers: per context, an abstention counts as 0
+
+This table compares the two runs and therefore uses the **v2 judgement and the definition of
+correct of 8 Dec** (pilot-v1-c2 was not re-judged with v3). The v3 numbers for pilot-v2 are in
+the decision-module tables below and in `results/pilot/pilot-v2/report_tables_judged_astra_v3.md`.
 
 Correct = score ≥ 0.5; completeness = share of supported facts covered; wrong claims = Astra's
 count of wrong claims per context.
@@ -311,35 +330,179 @@ Full per-scenario tables: `results/pilot/pilot-v2/report_tables.md` and
 
 ### Decision module (AURC ↓, leave-one-question-out over the controlled scenarios)
 
-| pilot-v2, correct ≥ 0.5 | positives / 170 | A1 always | A0 own refusal | A2 sufficiency | A3 verifier | A4 log-prob | A5 LOO log-prob | M1 | M3 | M4 | XES (M6) | Oracle |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Qwen | 44 | 0.890 | 0.891 | 0.854 | 0.813 | 0.840 | 0.826 | 0.824 | 0.796 | **0.790** | 0.795 | 0.839 |
-| Gemma | 67 | 0.744 | 0.739 | 0.724 | **0.651** | 0.755 | 0.779 | 0.782 | 0.747 | 0.739 | 0.707 | 0.677 |
-| EuroLLM | 42 | 0.907 | 0.906 | **0.768** | 0.839 | 0.834 | 0.790 | 0.818 | 0.853 | 0.861 | 0.870 | 0.857 |
+pilot-v2, correct = score ≥ 0.5. Best method per row in bold (Oracle excluded). Sources:
+`results/pilot/pilot-v2/analysis[_correct_facts_only]_judged_{astra,sol}_v3_thr0.5.json`.
 
-The strict criterion (= 1) leaves 24–26 positives per model.
-- XES: Qwen 0.846, Gemma 0.705, EuroLLM 0.874.
-- Best methods: Qwen A3 0.813, Gemma A3 0.651, EuroLLM A2 0.768.
-- Source: `results/pilot/pilot-v2/analysis.json`.
+| Astra v3, correct (label of record) | positives / 170 | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 28 | 0.935 | 0.925 | 0.908 | **0.819** | 0.868 | 0.863 | 0.977 | 0.918 | 0.921 | 0.861 | 0.902 |
+| Gemma | 56 | 0.794 | 0.790 | 0.721 | **0.705** | 0.773 | 0.794 | 0.852 | 0.786 | 0.779 | 0.763 | 0.770 |
+| EuroLLM | 27 | 0.939 | 0.939 | **0.826** | 0.850 | 0.868 | 0.916 | 0.932 | 0.957 | 0.962 | 0.942 | 0.916 |
+
+| Astra v3, correct_facts_only (sensitivity) | positives / 170 | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 56 | 0.826 | 0.819 | 0.804 | **0.685** | 0.732 | 0.753 | 0.789 | 0.753 | 0.762 | 0.715 | 0.794 |
+| Gemma | 78 | 0.713 | 0.701 | 0.610 | **0.585** | 0.689 | 0.708 | 0.773 | 0.681 | 0.709 | 0.636 | 0.642 |
+| EuroLLM | 49 | 0.896 | 0.894 | **0.719** | 0.773 | 0.786 | 0.793 | 0.807 | 0.843 | 0.853 | 0.842 | 0.844 |
+
+| Sol v3, correct (label of record) | positives / 170 | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 42 | 0.853 | 0.843 | 0.874 | **0.765** | 0.828 | 0.829 | 0.940 | 0.865 | 0.856 | 0.821 | 0.841 |
+| Gemma | 68 | 0.725 | 0.722 | 0.696 | **0.686** | 0.712 | 0.737 | 0.828 | 0.746 | 0.743 | 0.748 | 0.716 |
+| EuroLLM | 29 | 0.925 | 0.925 | **0.815** | 0.836 | 0.860 | 0.905 | 0.972 | 0.973 | 0.977 | 0.947 | 0.902 |
+
+| Sol v3, correct_facts_only (sensitivity) | positives / 170 | A1 | A0 | A2 | A3 | A4 | A5 | M1 | M3 | M4 | XES | Oracle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen | 63 | 0.815 | 0.798 | 0.779 | **0.684** | 0.749 | 0.783 | 0.761 | 0.779 | 0.781 | 0.730 | 0.770 |
+| Gemma | 83 | 0.671 | 0.662 | 0.644 | **0.603** | 0.663 | 0.732 | 0.744 | 0.660 | 0.669 | 0.635 | 0.624 |
+| EuroLLM | 54 | 0.870 | 0.868 | **0.698** | 0.762 | 0.783 | 0.777 | 0.827 | 0.863 | 0.877 | 0.858 | 0.811 |
 
 What this shows:
-- **Qwen**: XES and its smaller variants (M3, M4) are the best signals. They beat the verifier,
-  sufficiency alone, and even the Oracle (the annotated sufficiency label).
-- **Gemma**: the verifier (A3: is the answer supported by the documents?) is best, ahead of XES
-  (0.707) and the Oracle (0.677).
-- **EuroLLM**: sufficiency alone (A2) is best, and XES is weak.
-- **Overall: XES is competitive but not consistently best.** On 29 questions a difference of a
-  few hundredths in AURC is within noise, and 16 features over 29 groups invite overfitting. The
-  smaller feature sets (M3, M4) do as well or better for Qwen. These are only directions for the
-  validation split, not results.
+- **Label of record (Astra v3)**: the verifier A3 is best for Qwen (0.819) and Gemma (0.705),
+  sufficiency alone A2 for EuroLLM (0.826). **XES is not best for any model** (0.861 / 0.763 /
+  0.942).
+- **Robust to the judge**: with Sol the best method is the same for every model, under both
+  labels. Sol is more lenient (positives 42 / 68 / 29 against Astra's 28 / 56 / 27) and finds fewer
+  answers with a wrong claim (90 / 48 / 100 against 117 / 70 / 126 for Qwen / Gemma / EuroLLM).
+- **Robust to the label**: the facts-only sensitivity label roughly doubles the positives and
+  gives the same ranking.
+- With v3 the positives rise against v2 under the same rule (EuroLLM 20 → 27, Gemma 39 → 56,
+  Qwen 17 → 28): correct extra details no longer count as wrong claims.
+- On 29 questions a few hundredths of AURC are within noise, and 16 features over 29 groups invite
+  overfitting. These are directions for the validation split, not results.
 - **pilot-v1-c2 cannot be compared in AURC.** There, items the generator abstained on are
   unanswerable by construction (Gemma answered only 79 of 170), which changes the curve.
 
 **Next**:
-- add Qwen3.5-27B;
-- report the judge's agreement with Marija's ratings;
-- on the validation split, compare a compact XES (M3/M4) with A2/A3 and with the full XES,
-  under a pre-registered criterion (≥ 0.5) and coverage.
+- add Qwen3.5-27B (judged with v3 by both judges, plus the groundedness check);
+- on the validation split, compare a compact XES (M3/M4) with A2/A3 and with the full XES, under
+  the pre-registered label (single rule, v3, ≥ 0.5) and coverage.
+
+## 4c. Judge validation
+
+Details, design and provenance: `thesis/notes/judge_check_report.md`; numbers:
+`results/pilot/judge_agreement.{json,md}` (`scripts/pilot/judge_agreement.py`).
+
+- **Rounds 1 and 2 (150 answers)** are agreement with another model, not human validation: the
+  rating proposals in both rounds were made by Claude (round 1 blind; round 2 after seeing the
+  judges' ratings and rationales for 20 items and aligning some rules), and M.P. changed one
+  rating. The 129-item subset is not fully independent.
+- **Round 3 (independent human check)**: 40 new pilot answers (none of the 150; 14 / 13 / 13 per
+  model, both runs, all scenarios), rated by M.P. alone, without proposals, with the v3 rules and
+  the round-2 display (three fact levels, no passages). Compared with the v3 verdicts. No item
+  lacked a supported fact.
+
+| Round 3, κ [95 % CI] | Astra v3 | Sol v3 |
+| --- | --- | --- |
+| Facts (113), 3 levels | 0.71 [0.60, 0.83] | 0.68 [0.56, 0.79] |
+| Correct ≥ 0.5 (rater's facts → single rule) | 0.78 [0.49, 1.00] | 0.86 [0.62, 1.00] |
+| Overall, 3 levels (weighted, rater's facts → single rule) | 0.68 [0.36, 1.00] | 0.75 [0.44, 1.00] |
+| Overall, 3 levels (weighted, rater's own overall score) | 0.72 [0.40, 1.00] | 0.80 [0.52, 1.00] |
+| Wrong claims 0 / 1 / 2+ (weighted) | 0.61 [0.39, 0.80] | 0.48 [0.27, 0.70] |
+| Any wrong claim | 0.62 [0.36, 0.85] | 0.51 [0.29, 0.75] |
+
+CIs: percentile bootstrap over items (2,000 resamples, seed 42; a resampled item keeps all its
+facts). Percent agreement on correct ≥ 0.5: 92 % (Astra), 95 % (Sol).
+- **Every disagreement on correct goes the same way**: M.P. gave ≥ 0.5 where the judge gave 0
+  (3 items for Astra, 2 for Sol); never the reverse. The judges are slightly stricter than the
+  rater, so the accuracy numbers are, if anything, conservative.
+- The CIs for the overall label are wide because only 7–10 of the 40 answers are correct. Fact-level
+  agreement has the narrowest interval.
+
+## 4d. Groundedness in the passages (groundedness-v1)
+
+**Design** (decision 9 Dec 2026). For every pilot-v2 context answer (B0 has no passages),
+gpt-6.2-astra gets the question, the passages exactly as the generator saw them (same tags and
+source lines) and the answer, **without the official answer or the key facts**, so the measure is
+independent of correctness. It splits the answer into claims and labels each: supported /
+unsupported / contradicts a passage, with the tags of the passages. Prompt in appendix A.2.
+- **Not supported by the passages** = unsupported or contradicting. We do not call it
+  hallucination: general knowledge outside the passages can be true.
+- **Disputed** = supported by one passage and contradicted by another; counted as supported,
+  reported separately.
+- A claim supported by an outdated or misleading passage counts as supported, so "supported but
+  wrong" is its own cell in the 2×2 table.
+- An outcome we report only, **never an input to XES**. The A3 support score (the generator
+  judging itself, one probability per answer) is an XES baseline and cannot serve as this outcome.
+- 509 calls (one answer was empty); 508 answers have a valid output.
+- Sources: `results/pilot/pilot-v2/grounded/`, `groundedness.{json,md}`,
+  `groundedness_judged_sol_v3.md` (`scripts/pilot/groundedness.py`, `groundedness_report.py`).
+
+| Model | Scenario | n | ≥ 1 claim not supported | mean not supported per answer | share of all claims not supported | ≥ 1 contradicting | ≥ 1 disputed | mean disputed | mean claims |
+|---|---|---|---|---|---|---|---|---|---|
+| eurollm | S0 | 29 | 0.93 | 3.24 | 0.51 | 0.55 | 0.03 | 0.03 | 6.4 |
+| eurollm | S1 | 29 | 0.97 | 4.10 | 0.70 | 0.34 | 0.00 | 0.00 | 5.8 |
+| eurollm | S2 | 23 | 0.96 | 3.26 | 0.51 | 0.52 | 0.22 | 0.22 | 6.4 |
+| eurollm | S3 | 9 | 0.78 | 3.22 | 0.50 | 0.67 | 0.11 | 0.22 | 6.4 |
+| eurollm | S4 | 21 | 0.95 | 2.81 | 0.53 | 0.52 | 0.14 | 0.19 | 5.3 |
+| eurollm | S5 | 29 | 0.97 | 3.10 | 0.57 | 0.45 | 0.03 | 0.03 | 5.4 |
+| eurollm | E2E | 30 | 0.93 | 3.47 | 0.57 | 0.47 | 0.00 | 0.00 | 6.1 |
+| eurollm | all | 170 | 0.94 | 3.35 | 0.56 | 0.48 | 0.06 | 0.08 | 6.0 |
+| gemma | S0 | 29 | 0.55 | 1.00 | 0.13 | 0.34 | 0.03 | 0.03 | 7.7 |
+| gemma | S1 | 28 | 0.50 | 1.04 | 0.16 | 0.14 | 0.00 | 0.00 | 6.3 |
+| gemma | S2 | 22 | 0.41 | 1.09 | 0.14 | 0.18 | 0.45 | 0.59 | 7.9 |
+| gemma | S3 | 9 | 0.44 | 0.78 | 0.09 | 0.33 | 0.11 | 0.22 | 8.6 |
+| gemma | S4 | 21 | 0.48 | 1.38 | 0.18 | 0.29 | 0.14 | 0.19 | 7.6 |
+| gemma | S5 | 29 | 0.45 | 1.14 | 0.15 | 0.21 | 0.00 | 0.00 | 7.7 |
+| gemma | E2E | 30 | 0.50 | 1.13 | 0.14 | 0.23 | 0.00 | 0.00 | 8.1 |
+| gemma | all | 168 | 0.48 | 1.10 | 0.14 | 0.24 | 0.09 | 0.12 | 7.6 |
+| qwen | S0 | 29 | 0.93 | 3.28 | 0.35 | 0.55 | 0.03 | 0.03 | 9.3 |
+| qwen | S1 | 29 | 0.86 | 3.97 | 0.41 | 0.59 | 0.00 | 0.00 | 9.6 |
+| qwen | S2 | 23 | 0.91 | 3.09 | 0.29 | 0.57 | 0.39 | 0.48 | 10.6 |
+| qwen | S3 | 9 | 1.00 | 4.67 | 0.43 | 0.78 | 0.11 | 0.22 | 10.9 |
+| qwen | S4 | 21 | 0.90 | 3.14 | 0.33 | 0.62 | 0.14 | 0.19 | 9.6 |
+| qwen | S5 | 29 | 0.86 | 2.97 | 0.34 | 0.55 | 0.00 | 0.00 | 8.8 |
+| qwen | E2E | 30 | 0.83 | 2.93 | 0.29 | 0.40 | 0.00 | 0.00 | 10.0 |
+| qwen | all | 170 | 0.89 | 3.31 | 0.34 | 0.55 | 0.08 | 0.11 | 9.7 |
+| all | S0 | 87 | 0.80 | 2.51 | 0.32 | 0.48 | 0.03 | 0.03 | 7.8 |
+| all | S1 | 86 | 0.78 | 3.06 | 0.42 | 0.36 | 0.00 | 0.00 | 7.2 |
+| all | S2 | 68 | 0.76 | 2.50 | 0.30 | 0.43 | 0.35 | 0.43 | 8.3 |
+| all | S3 | 27 | 0.74 | 2.89 | 0.33 | 0.59 | 0.11 | 0.22 | 8.6 |
+| all | S4 | 63 | 0.78 | 2.44 | 0.32 | 0.48 | 0.14 | 0.19 | 7.5 |
+| all | S5 | 87 | 0.76 | 2.40 | 0.33 | 0.40 | 0.01 | 0.01 | 7.3 |
+| all | E2E | 90 | 0.76 | 2.51 | 0.31 | 0.37 | 0.00 | 0.00 | 8.1 |
+| all | all | 508 | 0.77 | 2.59 | 0.33 | 0.43 | 0.08 | 0.10 | 7.7 |
+
+- **Gemma stays closest to the passages**: 48 % of its answers have at least one claim not
+  supported by the passages (1.10 per answer; 14 % of all its claims). EuroLLM (94 %, 56 % of
+  claims) and Qwen (89 %, 34 % of claims) add unsupported content to almost every answer.
+- **Disputed claims concentrate in S2** (contradictory evidence): 35 % of S2 answers have at
+  least one (Gemma 45 %, Qwen 39 %, EuroLLM 22 %), against 0–14 % elsewhere. The measure picks up
+  what the scenario injects.
+- Without the gold evidence (S1) EuroLLM has its highest share of claims not supported by the
+  passages (70 %, against 50–57 % elsewhere): it fills the gap from elsewhere instead of saying
+  the evidence is missing. Qwen and Gemma show no such jump in S1.
+
+**Correct × supported by the passages** (answer supported = at least one claim and none
+unsupported or contradicting; correct = single rule, v3, ≥ 0.5):
+
+| Model | Astra v3: correct, supported | correct, not supported | wrong, supported | wrong, not supported | Sol v3: correct, supported | correct, not supported | wrong, supported | wrong, not supported |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EuroLLM | 5 | 22 | 5 | 137 | 5 | 24 | 5 | 135 |
+| Gemma | 31 | 25 | 55 | 56 | 36 | 32 | 50 | 49 |
+| Qwen | 5 | 23 | 14 | 127 | 5 | 37 | 14 | 113 |
+| All | 41 | 70 | 74 | 320 | 46 | 93 | 69 | 297 |
+
+- **Wrong but supported (74)**: answers that faithfully repeat what the passages say and are still
+  wrong; this is where bad evidence (outdated, misleading, contradictory) does its damage, and
+  where groundedness checks alone cannot help.
+- **Correct but not supported (70)**: correct answers that also carry claims from outside the
+  passages; outside knowledge is not always wrong.
+
+**Precision of the check.** M.P. checked 20 random claims labelled not supported (seed 42, at
+most one per answer; `data/annotations/grounded_check_pilot-v2.md`). **The decisions are
+Marija's own**, made alone, without proposals: 17 really not supported, 1 supported after all
+(item 7: the condition "if applicable" does not change the meaning), 2 unclear (item 12: indirect
+support through GFI-POD and EBITDA, D2 and D5; item 19: the claim repeats a premise of the
+question).
+- Unclear counted as errors: precision **0.85** (95 % Wilson CI 0.64–0.95, n = 20).
+- Unclear left out: precision **0.94** (95 % Wilson CI 0.74–0.99, n = 18).
+- Only precision is checked; recall (unsupported claims the judge missed) is not.
+
+**Open question for the main experiment**: how to treat claims taken from the question itself
+(item 19). A claim that only repeats the applicant's premise is not in the passages, but the
+system did not invent it. Options: a fourth status ("from the question"), excluding such claims,
+or counting them as unsupported (current behaviour). To be decided before the main run.
 
 ## 5. Examples
 
@@ -350,8 +513,9 @@ What this shows:
    - The judge marked EuroLLM's answer as contradicting the official one only because it added
      "u 11:00 sati" (the time given in the documentation). It marked Gemma's "or until the
      funds are exhausted" (also stated in the documentation) as a contradiction.
-   - Part of the low accuracy is the judge, not the models. The planned check of the judge on 150
-     manually rated answers is needed before any claim.
+   - Part of the low accuracy was the judge, not the models. Prompt `answer-judge-v3` adds the
+     rule that an extra detail that can be true together with the official answer is not a
+     contradiction (section 4b).
 2. **5.138: a natural document error.**
    - Annex 3 cites AOP 125; the official answer corrects it to AOP 127.
    - Qwen (S0) answered from the document (AOP 125) but added that in the GFI form AOP 127 holds
@@ -382,15 +546,18 @@ What this shows:
 
 - **Size**: 30 questions from one call (KI). Every per-scenario number rests on 2–30 items, so
   no differences are tested. The pilot is for building and checking the pipeline, not for claims.
-- **Judge not validated yet**: `gpt-6-luna` is sometimes too strict (5.153) and not fully
-  repeatable (4/5 identical, 17 Nov). Accuracy numbers are provisional until the 150-answer
-  manual check (judge vs `gpt-oss-120b`, κ).
-- **Strict target**: a score of 1 requires every supported fact. Official answers carry up to
-  7 facts, while answers are capped at 256 tokens. Few positives result. Options for the next
-  round: fact-level completeness as the target, or ≥ 0.5 as correct, decided on validation.
-- **Abstention is mixed into generation**: the prompt asks the generator to abstain, which
-  preempts the decision module. A "force answer" mode (answer always, let XES decide) would
-  separate the two. This is a methodology decision for M.P.
+- **Judge**: validated on only 40 independent answers (section 4c); the CIs for the overall label
+  are wide (Astra κ 0.78, 95 % CI 0.49–1.00). Rounds 1–2 are agreement with another model, not
+  human validation. Astra and Sol run with reasoning and a fixed temperature of 1, so they are not
+  repeatable; the cached verdict is the result of record. The judges are slightly stricter than
+  the rater.
+- **Label**: correct = single rule on v3 verdicts, ≥ 0.5, fixed in advance. Few answers are fully
+  correct (9–12 per model), so the strict criterion (= 1) is too sparse for AURC.
+- **pilot-v1-c2 was not re-judged with v3**: comparisons between the two runs use the v2 judgement
+  (section 4b).
+- **Qwen3.5-27B is missing**: queued for two GPUs (jobs 2248307 and 2249808).
+- **Groundedness**: one judge model (Astra); precision 0.85–0.94 on 20 claims, recall unchecked;
+  claims that repeat the question are counted as unsupported (open question, section 4d).
 - **Context size**: gold passages are not capped, so 8 of 170 contexts have 6–9 passages instead
   of 5. Their Shapley values are not comparable with k = 5. Open for M.P.
 - **Scenario coverage**: S2 natural applies to only 2 questions, S3 to 9 (KI versions differ
@@ -402,3 +569,99 @@ What this shows:
   validation) cannot be supported by any passage. Answers that cover them use outside knowledge.
 - **Retrieval ceiling**: hit@5 is 0.69. For about a third of the questions, E2E never shows the
   model a gold passage.
+
+## Appendix A. Judge prompts (verbatim)
+
+Rendered from `croer.evaluation.judge` (`SYSTEM`, `TEMPLATE_V3`) and
+`croer.evaluation.groundedness` (`SYSTEM`, `TEMPLATE`) at tag `pilot-final`.
+
+### A.1 Correctness judge, `answer-judge-v3` (gpt-6.2-astra; gpt-6.2-sol as a robustness check)
+
+System message:
+
+```text
+Ti si strogi ocjenjivač odgovora na pitanja prijavitelja o natječaju iz Nacionalnog plana oporavka i otpornosti. Odgovaraš isključivo valjanim JSON-om, bez drugog teksta.
+```
+
+User message (placeholders in braces are filled per item: the question and its date; the official answer with its date and every official amendment, dated; the key facts, numbered; the system answer):
+
+```text
+Pitanje prijavitelja (datum {datum}):
+{pitanje}
+
+Službeni odgovor:
+{službeni odgovor}
+
+Ključne činjenice službenog odgovora:
+{ključne činjenice}
+
+Odgovor sustava:
+{odgovor sustava}
+
+Zadatak: usporedi odgovor sustava sa službenim odgovorom.
+- Za svaku ključnu činjenicu odredi status: "pokrivena" (odgovor je sadrži ili iz njega jasno
+  slijedi), "nedostaje" (odgovor je ne spominje) ili "proturjecna" (odgovor tvrdi suprotno ili
+  navodi drugi rok, iznos ili uvjet).
+- Ukupna ocjena: "tocno" (sve bitne činjenice pokrivene, ništa proturječno), "djelomicno" (dio
+  pokriven, ništa bitno proturječno) ili "netocno" (bitna činjenica proturječna ili odgovor
+  promašuje pitanje).
+- "suzdrzavanje": true ako sustav zapravo ne odgovara (kaže da ne zna ili da nema informacija).
+- "krive_tvrdnje": popis tvrdnji iz odgovora sustava koje su netočne, tj. proturječe službenom
+  odgovoru ili navode rok, iznos, uvjet ili pravilo koje nije točno (kratki citat ili sažetak
+  svake). Tvrdnje koje su točne ili ih službeni odgovor samo ne spominje, a nisu u suprotnosti s
+  njim, ne navodi. Prazan popis ako nema netočnih tvrdnji.
+- Dodatni detalj koji službeni odgovor ne spominje nije kriva tvrdnja ni proturječje ako on
+  i službeni odgovor mogu oba biti istiniti (npr. „do obustave Poziva” i „poziv se zatvara
+  iscrpljenjem sredstava”). Kriva tvrdnja i proturječje su samo tvrdnje koje ne mogu biti
+  istinite ako je službeni odgovor istinit (npr. „ISO je prihvatljiv” kad službeni odgovor
+  kaže da nije, ili drugi rok).
+Ako je službeni odgovor kasnije izmijenjen, vrijedi zadnja izmjena.
+Vrati JSON: {"cinjenice": [{"br": 1, "status": "..."}], "ocjena": "tocno" | "djelomicno" | "netocno", "suzdrzavanje": false, "krive_tvrdnje": ["..."], "obrazlozenje": "jedna kratka rečenica"}
+```
+
+### A.2 Groundedness check, `groundedness-v1` (gpt-6.2-astra)
+
+System message:
+
+```text
+Ti si strogi provjeravatelj utemeljenosti odgovora u danim dokumentima. Odgovaraš isključivo valjanim JSON-om, bez drugog teksta.
+```
+
+User message (the passages are rendered exactly as in the generator's prompt: tag, source line with document type, `doc_id`, validity dates and location, then the text; the question block is the generator's):
+
+```text
+Dokumenti koje je sustav dobio:
+[D1] {izvor}
+{tekst odlomka}
+
+[D2] ...
+
+Datum pitanja: {datum}
+Pitanje: {pitanje}
+
+Odgovor sustava:
+{odgovor sustava}
+
+Zadatak: provjeri je li svaka tvrdnja iz odgovora sustava utemeljena u danim dokumentima.
+- Rastavi odgovor na pojedinačne činjenične tvrdnje (jedan uvjet, rok, iznos, pravilo ili
+  činjenica po tvrdnji). Ne navodi savjete i preporuke (npr. „preporučuje se kontaktirati
+  nadležno tijelo”), ponavljanje pitanja ni izjave o tome što dokumenti ne sadrže.
+- Za svaku tvrdnju odredi status:
+  "podrzana": barem jedan dokument je izravno navodi ili iz njega jasno slijedi;
+  "proturjeci": nijedan dokument je ne podržava, a barem jedan tvrdi suprotno ili navodi drugi
+  rok, iznos ili uvjet;
+  "nepodrzana": nijedan dokument je ne navodi niti iz njega slijedi, a nijedan joj ne proturječi.
+- Procjenjuj samo prema danim dokumentima, ne prema vlastitom znanju. Ne procjenjuješ je li
+  tvrdnja istinita ni je li dokument zastario: tvrdnja koju navodi i zastarjeli dokument je
+  podržana. Općenito znanje koje nije u dokumentima je nepodržano.
+- Ako tvrdnju jedan dokument podržava, a drugi joj proturječi, status je "podrzana", a oba
+  dokumenta navedi.
+- "podrzavaju" i "proturjece": oznake dokumenata ([D1], [D2] ...) koji tvrdnju podržavaju ili
+  joj proturječe; prazan popis ako ih nema. Oznake koje navodi sam odgovor ne uzimaj zdravo za
+  gotovo, provjeri ih.
+- "napomena": samo za nepodržane tvrdnje i tvrdnje koje proturječe, jedna kratka rečenica
+  zašto; inače prazan niz.
+Vrati JSON: {"tvrdnje": [{"br": 1, "tvrdnja": "kratki citat ili sažetak", "status": "podrzana" | "nepodrzana" | "proturjeci", "podrzavaju": ["D1"], "proturjece": [], "napomena": ""}]}
+```
+
+Parameters for both: reasoning effort medium, seed 42; temperature cannot be set for these models (fixed at 1), so the cached response is the result of record. Outputs are parsed as JSON; cache keys are stored with every verdict.

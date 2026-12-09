@@ -85,6 +85,7 @@
 | 9 Dec 2026 | **Label of record fixed in advance**: the single `correct` function (`correct_from_facts`) on **v3 verdicts**, whatever XES shows. Sensitivity analysis only: `correct_facts_only` (contradicted supported fact → 0, otherwise coverage; wrong claims ignored), `analyze.py --label correct_facts_only` | Pre-registration of the target (Marija) |
 | 9 Dec 2026 | Judge-check provenance: the rating proposals in both rounds were made by Claude (round 1 blind; round 2 after seeing judge ratings and rationales for 20 items and aligning some rules). The agreement is with another model, not human validation; the 129-item subset is not fully independent; M.P. changed one rating. **Independent sample**: 40 new answers (`judge_check3_sample.jsonl`; 14/13/13 per model, all scenarios, none of the 150), rated by M.P. alone with no proposals, v3 rules and the round-2 display (`--round 3`) | Marija; `thesis/notes/judge_check_report.md` |
 | 9 Dec 2026 | **Groundedness (`groundedness-v1`, Marija)**: claim-level check of each pilot-v2 context answer against the passages the generator saw (same [D1]..[Dk] tags), by gpt-6.2-astra, without the official answer or key facts. Per claim: supported / unsupported / contradicts a passage, with passage tags. Reported measures: share of answers with ≥1 ungrounded claim and mean ungrounded claims per model × scenario, 2×2 with `correct` (v3). **Outcome only, never an XES input**. pilot-v1-c2 skipped (except the 16 round-3 items, judged with v3 for the agreement). After the run, 20 random ungrounded claims go to Marija for a manual check. Not run yet: waits for approval of both prompts and the cost | The A3 support score is the generator judging itself, one number per answer, and an XES baseline, so it cannot serve as a hallucination outcome |
+| 9 Dec 2026 | **Groundedness results and open question.** Manual check by M.P. (her own decisions, no proposals) of 20 random claims labelled not supported: 17 really not supported, 1 supported, 2 unclear; precision 0.85 (unclear as errors, 95 % Wilson CI 0.64–0.95) or 0.94 (unclear left out, 0.74–0.99). Disputed claims (supported by one passage, contradicted by another) stay supported but are reported separately; reports say "not supported by the passages", never "hallucinated". **Open for the main experiment**: how to treat claims that only repeat the question's premise (fourth status, exclusion, or unsupported as now). Round-3 κ reported with 95 % bootstrap CIs; Sol is the robustness check in the main tables. Pilot report frozen at git tag `pilot-final` (27B to be added) | Marija, 9 Dec 2026; `thesis/notes/pilot_report.md` sections 4b–4d |
 
 ## Proposals awaiting Marija's confirmation
 
@@ -162,30 +163,35 @@ scenarios.
 
 ### Open after the pilot (8 Dec 2026), for Marija and the supervisor
 
-1. **Target for the decision module**: a score of 1 on all supported facts gives only 7–17
+1. *(Resolved 9 Dec: single `correct` rule on v3 verdicts, ≥ 0.5, fixed in advance.)*
+   **Target for the decision module**: a score of 1 on all supported facts gives only 7–17
    positives per model. Options:
    - fact-level completeness;
    - a score of at least 0.5 counts as correct;
    - keep the current target with the full set.
-2. **Generator abstention vs XES**: the generator abstains in 34–46 % of S0/S5 (Qwen, Gemma),
+2. *(Resolved 8 Dec: pilot-v2 "always answer".)* **Generator abstention vs XES**: the generator abstains in 34–46 % of S0/S5 (Qwen, Gemma),
    which makes 80 % coverage unreachable. A "force answer" prompt would let XES alone decide.
-3. **Contexts larger than k = 5** (8 of 170, up to 9 passages): exclude them from the XAI
+3. *(Still open.)* **Contexts larger than k = 5** (8 of 170, up to 9 passages): exclude them from the XAI
    analysis, or keep the 5 best-ranked gold passages.
-4. **Judge validation first**: 5.153 shows `gpt-6-luna` marking correct answers as
+4. *(Done 9 Dec: round 3, 40 independent answers, Astra κ 0.78 [0.49, 1.00] on correct ≥ 0.5.)*
+   **Judge validation first**: 5.153 shows `gpt-6-luna` marking correct answers as
    contradictions (an added time "11:00"). The 150-answer manual check comes before any accuracy
    claim.
-5. **Proposal for the meeting: pilot-v2.** Introduce at once, in one new pilot pass:
+5. *(Done 8–9 Dec, except the 27B model, still queued.)* **Proposal for the meeting: pilot-v2.** Introduce at once, in one new pilot pass:
    - a "force answer" prompt;
    - longer answers;
    - a milder correctness criterion;
    - a larger model as the fourth generator (27–31B, 2 GPUs).
-6. **`correct` is computed in two ways** (noted 8 Dec 2026; decide after the judge check;
+6. *(Resolved 9 Dec: one function, `correct_from_facts`.)* **`correct` is computed in two ways** (noted 8 Dec 2026; decide after the judge check;
    nothing changed). In `croer.evaluation.judge.corpus_scores`:
    - **Every key fact of the question supported**: `correct` = the judge's overall verdict (1 /
      0.5 / 0). That verdict also weighs the whole official answer and wrong claims.
    - **Some facts unsupported or contradicted**: `correct` is derived from the statuses of the
      supported facts only (any contradicted 0, all covered 1, some 0.5, none 0). It ignores wrong
      claims outside those facts.
+7. *(Open, 9 Dec.)* **Groundedness: claims that repeat the question's premise** are not in the
+   passages but were not invented by the system. Options: a fourth status, exclusion, or
+   unsupported (current). Decide before the main experiment.
 
    This affects the S0 numbers and the XES labels (target = `correct` ≥ 0.5). Example: on the
    150 check items, a "rater" who copies Astra's fact statuses matches Astra's `correct` on only

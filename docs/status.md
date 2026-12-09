@@ -1,7 +1,7 @@
 # Project status
 
 Read this at the start of every session; update it at the end of every task (CLAUDE.md).
-Last updated: **8 Dec 2026**.
+Last updated: **9 Dec 2026**.
 
 ## Current state
 
@@ -99,7 +99,8 @@ Last updated: **8 Dec 2026**.
 | Confirm the 4 answers that quote corpus documents | Marija | `data/interim/answer_quotes_review.md` (tick boxes) |
 | S3 coverage (11/30 KI questions), S4 definition, reference answer for amended answers (latest amendment), draft gold capped at 3 passages | Marija / supervisor | Decided provisionally (decisions.md 19 Nov); confirm when reviewing the pilot |
 | Pilot evidence and key facts | Marija | Review in the app (`docs/review_app.md`); final annotations by `scripts/pilot/finalize_review.py` |
-| **Final LLM judge**: `gpt-6-luna` vs `gpt-oss-120b` | Marija, on data | Chosen by agreement with 150 manually rated examples, which do not exist yet |
+| ~~Final LLM judge~~ | Marija | **Decided**: gpt-6.2-astra, prompt `answer-judge-v3`, single `correct` rule (fixed in advance); gpt-6.2-sol as robustness check; validated on 40 independent answers (round 3) |
+| Groundedness: claims that repeat the question's premise | Marija, before the main run | Fourth status, exclusion, or unsupported (current); `docs/decisions.md` |
 | Main generator model | after the pilot | By accuracy and calibration on pilot questions (decision 17 Nov) |
 | Workshop (EACL SRW 15 Dec or SlavicNLP 9 Jan) | supervisor, 6 Dec | Depends on pilot results |
 | S4 definition, journal/APC, public release of the benchmark, second annotator, term, `/lustre/group` storage, thesis language/template, role of the Tax Administration opinions | supervisor | Listed in `docs/decisions.md` ("Open questions for the supervisor") |
@@ -107,24 +108,30 @@ Last updated: **8 Dec 2026**.
 
 ## Next steps
 
-1. **Pilot done (8 Dec)**: report `thesis/notes/pilot_report.md` (run `pilot-v1-c2` on the
-   rebuilt corpus). Meeting with the supervisor around 15 Dec: workshop decision (SlavicNLP 9 Jan
-   2027) and the four open points in `docs/decisions.md` ("Open after the pilot").
-2. **pilot-v2 done for the three small models** (8 Dec; judge gpt-6.2-astra; report section 4b):
-   Gemma doubles its correct answers, Qwen/EuroLLM add wrong claims; XES competitive but not
-   consistently best. Qwen3.5-27B still queued (smoke job 2248307 waits for 2 GPUs; the full
-   27B run starts automatically after it).
-3. **Marija: blind judge check**, 150 answers:
-   `python -m croer.review --judge data/annotations/judge_validation_sample.jsonl`
-   (`docs/review_app.md`); then `scripts/pilot/judge_agreement.py`.
+1. **Pilot final (9 Dec, git tag `pilot-final`)**: `thesis/notes/pilot_report.md`. Label of
+   record = single `correct` rule on Astra v3 verdicts, ≥ 0.5 (fixed in advance); Sol v3 as the
+   robustness check. XES not best for any model (A3 best for Qwen/Gemma, A2 for EuroLLM), same
+   with Sol and with the facts-only label. Judge validation round 3 (40 answers rated by M.P.
+   alone): Astra κ 0.78 [0.49, 1.00], Sol 0.86 [0.62, 1.00] on correct ≥ 0.5. Groundedness
+   (`groundedness-v1`): Gemma 48 % of answers with a claim not supported by the passages,
+   EuroLLM 94 %, Qwen 89 %; disputed claims concentrate in S2; precision of the check 0.85–0.94
+   (M.P.'s check of 20 claims).
+2. **Qwen3.5-27B**: smoke job 2248307 waits for 2 GPUs on one node (since 8 Dec 18:45); the full
+   pilot-v2 run (job 2249808) is held with `depend=afterok:2248307`. Marija chose to wait for
+   bf16 (no FP8). After generation: judge with v3 (Astra, Sol) and the groundedness check, then
+   add to the pilot report.
+3. **Meeting with the supervisor around 15 Dec**: workshop decision (SlavicNLP 9 Jan 2027),
+   open points in `docs/decisions.md` ("Open after the pilot": 3 and 7 still open). Update the
+   pilot PDF and presentation from `pilot_report.md` (not yet done for the 9 Dec changes).
 4. Marija confirms the 4 answer quotes.
-5. Judge choice: 150 manually rated examples (`gpt-6-luna` vs `gpt-oss-120b`).
-6. Pending manual fix: KI Q&A 3.53 has "Invalid DateTime" as answer date in the source PDF.
-7. Legal acts into the corpus from HTML by article (later).
+5. Pending manual fix: KI Q&A 3.53 has "Invalid DateTime" as answer date in the source PDF.
+6. Legal acts into the corpus from HTML by article (later).
 
 ## Jobs in progress
 
-- None running. 8 Dec: 2248034 (pilot-v1 generation), 2248118 (lemmas), 2248119 (embeddings,
+- **Queued (9 Dec)**: 2248307 (Qwen3.5-27B smoke, 2 GPUs), 2249808 (27B full pilot-v2 run,
+  held until 2248307 succeeds).
+- 8 Dec: 2248034 (pilot-v1 generation), 2248118 (lemmas), 2248119 (embeddings,
   killed at walltime), 2248280 (embeddings on GPU), 2248281 (reranker), 2248282 (pilot-v1-c2
   generation), 2248283 (HyDE).
 - Finished 19 Nov: 1883501 (CLASSLA lemmas), 1883502 (reranker scores), 1883510
@@ -135,6 +142,9 @@ Last updated: **8 Dec 2026**.
 - Finished earlier: 1880193, 1880214, 1881382, 1881418–1881420, 1881477–1881520 (layout).
 
 ## Things Marija said that are not recorded elsewhere
+
+- 9 Dec: "not supported by the passages" in reports, never "hallucinated" (general knowledge
+  outside the passages can be true). Wait for the bf16 27B run rather than FP8.
 
 - Never print or commit the values in `.env` (endpoints, keys, deployment names); refer to them
   only by variable name.

@@ -19,7 +19,7 @@ from collections import defaultdict
 
 from croer.data.scenarios import OUT_DIR as SCEN_DIR
 from croer.evaluation import groundedness as G
-from croer.paths import EVAL_PATH, RESULTS_DIR
+from croer.paths import ANNOTATIONS_DIR, EVAL_PATH, RESULTS_DIR
 
 SCEN_ORDER = ["S0", "S1", "S2", "S3", "S4", "S5", "E2E"]
 
@@ -52,7 +52,40 @@ def agg(rs):
             "share_disputed": sum((x.get("n_disputed") or 0) > 0 for x in g) / n,
             "mean_disputed": sum(x.get("n_disputed") or 0 for x in g) / n,
             "mean_contradicted": sum(x["n_contradicted"] for x in g) / n,
-            "mean_claims": sum(x["n_claims"] for x in g) / n}
+            "mean_claims": sum(x["n_claims"] for x in g) / n,
+            # share of all claims that the passages do not support
+            "share_claims_ungrounded": (sum(x["n_ungrounded"] for x in g)
+                                        / max(1, sum(x["n_claims"] for x in g)))}
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """95 % Wilson score interval for a proportion k / n."""
+    if not n:
+        return (float("nan"), float("nan"))
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return (c - h, c + h)
+
+
+def precision_of_check(path) -> dict | None:
+    """Precision of the "not supported" label against the manual check (M.P.): unclear counted
+    as errors (strict) and left out (excluding unclear)."""
+    if not path.exists():
+        return None
+    labs = [json.loads(x).get("manual_check", {}).get("label")
+            for x in path.read_text(encoding="utf-8").splitlines()]
+    labs = [x for x in labs if x]
+    if not labs:
+        return None
+    k = labs.count("unsupported")
+    n_clear = k + labs.count("supported")
+    return {"n": len(labs), "unsupported": k, "supported": labs.count("supported"),
+            "unclear": labs.count("unclear"), "by": "M.P.",
+            "strict": {"p": k / len(labs), "ci95": wilson(k, len(labs))},
+            "excluding_unclear": {"p": k / n_clear if n_clear else None,
+                                  "ci95": wilson(k, n_clear), "n": n_clear}}
 
 
 def table2x2(rs):
@@ -107,23 +140,29 @@ def main() -> None:
         if len(sample) == a.sample:
             break
 
-    (base / "groundedness.json").write_text(json.dumps(res, ensure_ascii=False, indent=1),
-                                            encoding="utf-8")
+    sfx = "" if a.judged == "judged_astra_v3" and a.label == "correct" else (
+        f"_{a.judged}" + ("" if a.label == "correct" else f"_{a.label}"))
+    res["manual_check_precision"] = precision_of_check(
+        ANNOTATIONS_DIR / f"grounded_check_{a.run}_key.jsonl")
+    (base / f"groundedness{sfx}.json").write_text(
+        json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     md = [f"# Groundedness (groundedness-v1), {a.run}", "",
           ("**Not supported by the passages** = a claim no passage the generator saw supports "
            "(unsupported, or contradicting a passage). Not called hallucination: general "
            "knowledge outside the passages can be true. **Disputed** = supported by one passage "
            "and contradicted by another (counted as supported). Judge: gpt-6.2-astra, without "
            "the official answer. An outcome only, not an XES input."), "",
-          ("| model | scenario | n | share >=1 not supported | mean not supported | share >=1 "
-           "contradicting | share >=1 disputed | mean disputed | mean claims |"),
-          "|---|---|---|---|---|---|---|---|---|"]
+          ("| model | scenario | n | share >=1 not supported | mean not supported | share of "
+           "claims not supported | share >=1 contradicting | share >=1 disputed | mean disputed "
+           "| mean claims |"),
+          "|---|---|---|---|---|---|---|---|---|---|"]
     for m in models + ["all"]:
         for s in [s for s in SCEN_ORDER if (m, s) in by_ms] + ["all"]:
             g = res["per_model_scenario"][f"{m}|{s}"]
             if g["n"]:
                 md.append(f"| {m} | {s} | {g['n']} | {g['share_ungrounded']:.2f} | "
-                          f"{g['mean_ungrounded']:.2f} | {g['share_contradicted']:.2f} | "
+                          f"{g['mean_ungrounded']:.2f} | {g['share_claims_ungrounded']:.2f} | "
+                          f"{g['share_contradicted']:.2f} | "
                           f"{g['share_disputed']:.2f} | {g['mean_disputed']:.2f} | "
                           f"{g['mean_claims']:.1f} |")
     md += ["", f"## Correct ({a.judged}, {a.label} >= {a.threshold}) x supported by passages",
@@ -132,7 +171,20 @@ def main() -> None:
     for m, t in res["table_2x2"].items():
         md.append(f"| {m} | {t['correct_grounded']} | {t['correct_ungrounded']} | "
                   f"{t['wrong_grounded']} | {t['wrong_ungrounded']} |")
-    (base / "groundedness.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    pc = res["manual_check_precision"]
+    if pc:
+        st, ex = pc["strict"], pc["excluding_unclear"]
+        md += ["", "## Precision of the check (manual check of random 'not supported' claims)", "",
+               (f"Decisions by M.P. on {pc['n']} claims: {pc['unsupported']} really not "
+                f"supported, {pc['supported']} supported after all, {pc['unclear']} unclear."), "",
+               (f"- unclear counted as errors: {st['p']:.2f} (95 % Wilson CI "
+                f"{st['ci95'][0]:.2f}–{st['ci95'][1]:.2f}, n = {pc['n']})"),
+               (f"- unclear left out: {ex['p']:.2f} (95 % Wilson CI "
+                f"{ex['ci95'][0]:.2f}–{ex['ci95'][1]:.2f}, n = {ex['n']})")]
+    (base / f"groundedness{sfx}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    if sfx:  # the manual-check sample does not depend on the judge: written once
+        print((base / f"groundedness{sfx}.md").read_text(encoding="utf-8"))
+        return
 
     srows, smd = [], [f"# Manual check: {len(sample)} random claims not supported by the passages ({a.run}, seed 42)",
                       ""]

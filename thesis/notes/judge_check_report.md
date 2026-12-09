@@ -73,14 +73,31 @@ Agreement / Cohen's κ; 148 items (round 2: also the 129 items not among the 20 
   sati", "until the funds are exhausted") was counted as a contradiction or a wrong claim. This
   led to judge prompt v3 (decision 9 Dec 2026).
 
-## 4. Next
+## 4. Done since (9 Dec 2026)
 
-- Re-judge both pilot runs with prompt v3, using Astra and Sol.
+- pilot-v2 re-judged with prompt v3 by Astra and Sol (599 answers each); pilot-v1-c2 only for
+  the 16 items of the independent sample. pilot-v1-c2 otherwise keeps the v2 judgement.
 - The label of record is fixed in advance: the single `correct` function on v3 verdicts,
   whatever the XES results. The facts-only `correct` is reported as a sensitivity analysis.
 
-## 5. Independent sample (pending)
+## 5. Independent sample (round 3): the human judge-agreement figure
 
-40 further answers, not among the 150 (`data/annotations/judge_check3_sample.jsonl`), rated by
-M.P. alone. No proposals, the v3 rules, and the round-2 display. Only this sample gives a human
-judge-agreement figure.
+40 further answers, not among the 150 (`data/annotations/judge_check3_sample.jsonl`; 14 / 13 / 13
+per model, 16 from pilot-v1-c2 and 24 from pilot-v2, all scenarios, 26 questions), rated by M.P.
+alone (`judge_check_ratings_v3.jsonl`): no proposals, the v3 rules, the round-2 display. Judges:
+Astra and Sol with prompt v3. No item lacked a supported fact.
+
+| κ [95 % CI] | Astra v3 | Sol v3 |
+| --- | --- | --- |
+| Facts (113), 3 levels | 0.71 [0.60, 0.83] | 0.68 [0.56, 0.79] |
+| Correct ≥ 0.5 (rater's facts → single rule) | 0.78 [0.49, 1.00] | 0.86 [0.62, 1.00] |
+| Overall, 3 levels (weighted, rater's facts → single rule) | 0.68 [0.36, 1.00] | 0.75 [0.44, 1.00] |
+| Overall, 3 levels (weighted, rater's own overall score) | 0.72 [0.40, 1.00] | 0.80 [0.52, 1.00] |
+| Wrong claims 0 / 1 / 2+ (weighted) | 0.61 [0.39, 0.80] | 0.48 [0.27, 0.70] |
+| Any wrong claim | 0.62 [0.36, 0.85] | 0.51 [0.29, 0.75] |
+
+- CIs: percentile bootstrap over items, 2,000 resamples, seed 42; a resampled item keeps all its
+  facts.
+- Agreement on correct ≥ 0.5: 92 % (Astra), 95 % (Sol). All disagreements go one way: the rater
+  gave ≥ 0.5 where the judge gave 0 (Astra 3, Sol 2).
+- The overall-label CIs are wide because only 7–10 of the 40 answers are correct.
