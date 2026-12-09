@@ -156,6 +156,64 @@ def compare(J, items, rated) -> dict | None:
     return res
 
 
+BOOT = 2000  # bootstrap resamples for the round-3 kappa CIs (seed 42)
+CI_MEASURES = {
+    "Facts (partial = covered)": ("facts_partial_as_covered", "kappa"),
+    "Overall A: 3 levels (weighted)": ("overall_A", "three_levels", "kappa_linear"),
+    "Overall A: correct ≥ 0.5": ("overall_A", "correct_ge_0.5", "kappa"),
+    "Overall B: 3 levels (weighted)": ("overall_B", "three_levels", "kappa_linear"),
+    "Overall B: correct ≥ 0.5": ("overall_B", "correct_ge_0.5", "kappa"),
+    "Wrong claims 0 / 1 / 2+ (weighted)": ("wrong_claims", "classes_0_1_2plus", "kappa_linear"),
+    "Any wrong claim": ("wrong_claims", "any_wrong", "kappa")}
+
+
+def _get(d, path):
+    for k in path:
+        d = (d or {}).get(k)
+    return d
+
+
+def bootstrap_ci(J, items, rated, n_boot=BOOT, seed=42) -> dict:
+    """95 % percentile CIs for the kappas, resampling items with replacement (Marija, 9 Dec
+    2026). A resampled item keeps all its facts (cluster bootstrap). Resamples where a kappa is
+    undefined (one class only) are dropped and counted."""
+    import random
+    ids = [i for i in rated if i in J and supported(items[i])]
+    rng = random.Random(seed)
+    vals = {m: [] for m in CI_MEASURES}
+    for _ in range(n_boot):
+        pick = [rng.choice(ids) for _ in ids]
+        it, ra, jj = {}, {}, {}
+        for n, i in enumerate(pick):
+            k = f"{i}#{n}"
+            it[k], ra[k], jj[k] = items[i], rated[i], J[i]
+        r = compare(jj, it, ra) or {}
+        for m, path in CI_MEASURES.items():
+            v = _get(r, path)
+            if v is not None:
+                vals[m].append(v)
+    out = {}
+    for m, v in vals.items():
+        v.sort()
+        out[m] = ({"lo": v[int(0.025 * len(v))], "hi": v[min(len(v) - 1, int(0.975 * len(v)))],
+                   "n_valid": len(v)} if v else {"lo": None, "hi": None, "n_valid": 0})
+    return out
+
+
+def ci_table(out) -> list[str]:
+    names = list(out["judges"])
+    lines = [f"## Round 3: 95 % bootstrap CIs for κ ({BOOT} resamples by item, seed 42)", "",
+             "| | " + " | ".join(names) + " |", "| --- |" + " --- |" * len(names)]
+    for m, path in CI_MEASURES.items():
+        cells = []
+        for n in names:
+            k, ci = _get(out["judges"][n], path), out["ci"][n][m]
+            cells.append("–" if k is None or ci["lo"] is None
+                         else f"{k:.2f} [{ci['lo']:.2f}, {ci['hi']:.2f}]")
+        lines.append(f"| {m} | " + " | ".join(cells) + " |")
+    return lines
+
+
 def pct(v):
     return "–" if v is None else f"{100 * v:.0f} %"
 
@@ -316,12 +374,13 @@ def main() -> None:
                "excluded_no_supported_fact": [items3[i]["question_id"] for i in rated3
                                               if not supported(items3[i])],
                "judges": {n: r for n, J in js3.items() if (r := compare(J, items3, rated3))}}
+        out["ci"] = {n: bootstrap_ci(js3[n], items3, rated3) for n in out["judges"]}
         all_out["round3_independent"] = out
         if out["judges"]:
             t = tables(out)
             t[0] = (f"# Judge check agreement: round 3, independent ({out['rated']} of "
                     f"{out['items']} rated alone, no proposals; judges with prompt v3)")
-            md += t + [""]
+            md += t + [""] + ci_table(out) + [""]
     (base / "judge_agreement.json").write_text(json.dumps(all_out, indent=1, ensure_ascii=False))
     if not md:
         md = [f"No rated answers yet (0 of {len(items)})."]
