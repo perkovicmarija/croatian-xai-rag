@@ -1,3 +1,11 @@
+# What this thesis is about
+
+Master's thesis of Marija Perković (FER): reliability and explainability of RAG over Croatian text, on real applicant questions and official answers for three NPOO funding calls, with all versions of the call documentation.
+
+The main contribution is XES: a decision module on top of a generator that always answers. After the answer is written, XES uses reliability signals (relevance, sufficiency, contradiction, document validity, reliance via Shapley values, uncertainty) to decide whether to show the answer, with the passage it relies on, or to abstain and say why.
+
+Everything else (dataset, scenarios S0–S5, LLM judge, groundedness check) exists to build, train and fairly evaluate XES. When choosing what to work on, prefer what improves or explains XES. After the pilot, the single signal A3 (u_support) beats XES, so the next work is understanding and improving XES: per-feature AURC, ablations, a compact XES built around u_support, and implementing and evaluating its explanations.
+
 # croatian-xai-rag: instructions for Claude Code
 
 ## Project
