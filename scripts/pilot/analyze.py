@@ -88,10 +88,11 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel, threshold: float
     rows = []
     for r in ctx:
         s = scen[r["scenario_id"]]
-        z = features(r, s, rel(r["question_id"], s["passages"]))
+        rv = rel(r["question_id"], s["passages"])
+        z = features(r, s, rv)
         judged = (r.get("judge") or {}).get("judged", not r["abstain"])
         corr = (r["judge"].get(LABEL) if (judged and (force or not r["abstain"])) else None)
-        rows.append({"r": r, "s": s, "z": z, "correct": corr})
+        rows.append({"r": r, "s": s, "z": z, "correct": corr, "rel": rv})
     groups = [x["r"]["question_id"] for x in rows]
     answered = np.array([True if force else not x["r"]["abstain"] for x in rows])
     y = np.array([1.0 if (x["correct"] or 0) >= threshold else 0.0 for x in rows])
@@ -188,10 +189,20 @@ def analyze_model(recs: list[dict], scen: dict[str, dict], rel, threshold: float
             if x["z"].get("a_rel_phi_spearman") is not None]
     res["rq2_spearman_relevance_phi"] = {"mean": float(np.mean(rhos)) if rhos else None,
                                          "n": len(rhos)}
+    # per-context values kept for inspection (read-only pilot explorer, croer.explore):
+    # every method's score (XES = leave-one-question-out probability), per-passage Shapley and
+    # leave-one-out attribution, relevance, and whether the context enters the pooled metrics
+    ctrl_set = set(ctrl)
     res["feature_rows"] = [{"scenario_id": x["r"]["scenario_id"], "correct": x["correct"],
                             "abstain": x["r"]["abstain"],
-                            **{k: v for k, v in x["z"].items() if k not in ("phi", "loo")}}
-                           for x in rows]
+                            **{k: v for k, v in x["z"].items() if k not in ("phi", "loo")},
+                            "phi": x["z"].get("phi"), "loo": x["z"].get("loo"),
+                            "relevance": [round(float(v), 5) for v in x["rel"]],
+                            "in_pooled": i in ctrl_set,
+                            "scores": {name: (None if not np.isfinite(sc[i]) or sc[i] <= -1e8
+                                              else float(sc[i]))
+                                       for name, sc in scores.items()}}
+                           for i, x in enumerate(rows)]
     return res
 
 

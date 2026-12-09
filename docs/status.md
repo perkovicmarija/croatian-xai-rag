@@ -129,6 +129,15 @@ Last updated: **9 Dec 2026**.
    main method (RRF, lemma BM25 + BGE-M3) in thick solid black; v1-c2 vs v2 per context with
    abstention = 0, and the report's "Answers" table generated from the same rule (correct counts
    changed, listed in 4b); judge-agreement note points to the 10 later round-1 corrections.
+2c. **Pilot explorer** (9 Dec): read-only Streamlit app `croer.explore`, start and tunnel in
+   `docs/explorer.md`. `analyze.py` now also stores per-context method scores (XES, A2, A3, …),
+   Shapley, LOO and relevance in `feature_rows`; re-run on 9 Dec: all four pilot-v2 variants
+   identical apart from the new fields. `results/pilot/pilot-v1-c2/analysis_judged_astra_thr0.5.json`
+   was still in the pre-9-Dec form and now follows the binary-risk decision (not cited anywhere).
+   **To check with Marija**: round-3 rating of item `cae5342f15` (5.28, B0, Gemma) has a
+   wrong-claims text copied from item `f5044deef3` (5.146) and a note about another answer
+   (last saved 13:32, after the other items); wrong claims = 2 may be wrong, which would affect
+   the round-3 κ for wrong claims. Annotation not changed.
 3. **Meeting with the supervisor around 15 Dec**: workshop decision (SlavicNLP 9 Jan 2027),
    open points in `docs/decisions.md` ("Open after the pilot": 3 and 7 still open). Update the
    pilot PDF and presentation from `pilot_report.md` (not yet done for the 9 Dec changes).

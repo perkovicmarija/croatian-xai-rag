@@ -42,6 +42,7 @@ Three contributions:
 | `docs/thesis_task.md` | official thesis task (English translation + Croatian original) and deadlines |
 | `docs/decisions.md` | decision log and open questions for the supervisor |
 | `docs/supek.md` | Supek environment, paths and common commands |
+| `docs/explorer.md` | read-only pilot explorer (Streamlit, `croer.explore`): start command, tunnel, pages, files it reads |
 | `docs/review_app.md` | annotation review app (Streamlit): start command, screen, saving, final annotations |
 | `thesis/outline.md` | thesis chapter structure and what each chapter needs |
 | `thesis/writing_rules.md` | style, language and results-table rules for the thesis and papers |

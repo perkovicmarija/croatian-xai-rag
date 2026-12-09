@@ -1,0 +1,117 @@
+# Pilot explorer (read-only)
+
+A local Streamlit app that shows everything the pilot produced in one place: main tables and
+figures, every context, the full detail of a question, risk-coverage curves with the ranking
+behind them, the judge check and the groundedness check. Same stack and start-up as the review
+app (`docs/review_app.md`): Streamlit from the `review` venv, bound to 127.0.0.1, random token.
+
+Code: `src/croer/explore/`
+- `data.py`: read-only data layer (no Streamlit, no pandas).
+- `views.py`: the six pages (UI text in Croatian).
+- `app.py`: navigation; `__main__.py`: launcher.
+
+Tests: `tests/test_explore.py`. Data tests run in the dev venv (skipped where `results/` is
+missing); the page tests (every page × both runs × both judges) use Streamlit's AppTest and run
+only in the review venv.
+
+## Rules
+
+- **Read only.** It opens files in `data/`, `results/`, `thesis/` and `docs/natural_cases.md` for
+  reading and never writes to them (a test blocks every write mode while the loaders run).
+- **No new numbers.** It calls no model or judge and recomputes no metric. AURC, κ,
+  groundedness shares and the 2×2 table are shown as stored. The only operations are lookups,
+  joins by `scenario_id`, sorting, and simple comparisons for filters (e.g. "Astra and Sol
+  disagree" = their stored `correct` lie on different sides of 0.5; "A3 and XES diverge" =
+  difference of their within-model ranks, a filter, not a metric).
+- **Missing file = clear message.** If a file does not exist the page says which one
+  (`Nedostaje datoteka: …`) and shows nothing for that part; nothing is guessed.
+- **127.0.0.1 only** (the Supek login node is shared) plus a random token in the URL.
+
+Per-context method scores (XES probability, A2, A3, every other method), per-passage Shapley and
+leave-one-out values and relevance are written by `scripts/pilot/analyze.py` into
+`feature_rows` of `analysis_*.json` (added 9 Dec 2026; re-running gave identical AURC and other
+numbers for all four pilot-v2 variants). The explorer only reads them.
+
+## Start
+
+On the Supek login node, from `~/croatian-xai-rag`:
+
+```
+PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.explore
+```
+
+It prints `Open: http://127.0.0.1:<port>/?token=<token>`. The port is the first free one from
+8601 (so it does not clash with the review app on 8501). Stop with Ctrl+C.
+
+## Tunnel (Windows PowerShell, on your own computer)
+
+In a **new PowerShell window** (not in the Supek terminal), with the port the app printed
+(8601 below):
+
+```
+ssh -L 18601:127.0.0.1:8601 supek
+```
+
+Leave that window open and open `http://127.0.0.1:18601/?token=<token>` in the browser (the
+printed URL with the port changed to 18601). A local port above 10000 avoids the Windows
+"bind … Permission denied" error seen with 8501.
+
+The tunnel must reach the same login node the app runs on. The app prints nothing about the
+node; check with `hostname` in the Supek terminal (on 9 Dec 2026: `x3000c0s27b0n0`). If the
+`supek` alias lands on another node, go through it explicitly:
+
+```
+ssh -L 18601:127.0.0.1:8601 -J supek mperkovi2@x3000c0s27b0n0.hsn.hpc.srce.hr
+```
+
+In VS Code Remote-SSH the port can also be forwarded from the "Ports" tab.
+
+## Pages
+
+Top: run (pilot-v2 by default, or pilot-v1-c2) and judge (Astra v3 by default, or Sol v3).
+
+1. **Pregled**: AURC (binary, main) for the four variants (Astra/Sol × `correct` /
+   `correct_facts_only`) with the random column (A1) and methods worse than random in red;
+   graded AURC; judge agreement in all three rounds with the provenance note; groundedness by
+   model and scenario; the 2×2 table; the Croatian figures.
+2. **Svi konteksti**: one table of every context (question, scenario, model, correct Astra and
+   Sol, wrong claims, claims not supported by the passages, XES probability, A2, A3), sortable,
+   with filters (Astra/Sol disagree; wrong but grounded; XES confident but wrong; A3 and XES
+   diverge; natural cases). A row click opens the context.
+3. **Pitanje**: question with date, official answer with all amendments, key facts with
+   evidence status, gold passages; per scenario the three models side by side (answer, refusal,
+   citations with cited gold marked ★, Astra and Sol verdicts per fact with wrong claims and
+   rationale, correct, groundedness claims with supporting passages, XES signals, A2, A3,
+   Shapley and leave-one-out per passage); the context passages [D1]–[Dk] with role (gold,
+   synthetic, outdated, …).
+4. **Krivulje**: risk-coverage curves per model with methods on/off and the random line; for a
+   method, the first 20 and last 20 contexts in its order, marked correct/incorrect, clickable.
+5. **Sudac**: round 3 (M.P.'s 40 ratings) next to Astra v3 and Sol v3 with disagreements
+   highlighted; rounds 1 and 2 apart, marked as model proposals reviewed by M.P., with the 10
+   later round-1 corrections flagged.
+6. **Utemeljenost**: the 20 checked claims with decisions and provenance (proposed by Claude,
+   reviewed and accepted by M.P.); a click on a 2×2 cell lists those answers (and warns if the
+   list does not match the count in the file).
+
+## Files it reads
+
+| File | Used for |
+| --- | --- |
+| `results/pilot/<run>/judged_astra_v3/<model>.jsonl`, `judged_sol_v3/<model>.jsonl` | answers, citations, passages, verdicts, correct |
+| `results/pilot/<run>/analysis_[correct_facts_only_]judged_{astra,sol}_v3_thr0.5.json` | AURC tables; per-context scores (XES, A2, A3), signals, Shapley, LOO |
+| `results/pilot/<run>/grounded/<model>.jsonl` | groundedness claims per context |
+| `results/pilot/<run>/groundedness.json`, `groundedness_judged_sol_v3.json` | groundedness by model × scenario, 2×2 table |
+| `results/pilot/<run>/risk_coverage_astra_v3_binary.csv` (and `_sol_v3_` if it exists) | curves |
+| `results/pilot/judge_agreement.json` (via `thesis/tables/pilot/judge_agreement.md`) | κ for rounds 1–3 |
+| `data/processed/scenarios/pilot/scenarios.jsonl` | passage roles, synthetic edits, scenario labels |
+| `data/processed/eval.jsonl` | question, dates, official answer, amendments |
+| `data/processed/corpus.jsonl` | text of gold passages |
+| `data/annotations/pilot_evidence.jsonl` | key facts, evidence status, gold passages |
+| `data/annotations/judge_check3_sample.jsonl`, `judge_check3_key.jsonl`, `judge_check_ratings_v3.jsonl` | round 3 |
+| `data/annotations/judge_check_sample.jsonl`, `judge_check_key.jsonl`, `judge_check_ratings.jsonl`, `judge_check_ratings_v2.jsonl`, `judge_check_corrections.jsonl` | rounds 1 and 2 |
+| `data/annotations/grounded_check_<run>_key.jsonl` | the 20 checked claims |
+| `docs/natural_cases.md` | list of natural cases (summary table) |
+| `thesis/figures/pilot/hr/*.png`, `thesis/tables/pilot/judge_agreement.md` | figures, κ table |
+
+Files that do not exist for pilot-v1-c2 (no groundedness check, no v3 analysis, no Sol curve
+file) are reported as missing on the page.

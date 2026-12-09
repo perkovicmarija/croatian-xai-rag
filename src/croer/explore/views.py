@@ -1,0 +1,594 @@
+"""Pages of the read-only pilot explorer (croer.explore.app builds the navigation).
+
+Shows what the pilot produced, on one screen per topic. It only reads result files through
+croer.explore.data (no writes, no model or judge calls, no recomputed metrics). UI text is
+Croatian; code and comments English.
+"""
+
+from __future__ import annotations
+
+import hmac
+import html
+import os
+
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+from croer.evaluation.judge import fact_status
+from croer.explore import data as D
+
+PAGES: dict = {}  # filled by croer.explore.app (st.Page objects, for switch_page)
+
+RUN_LABEL = {"pilot-v2": "pilot-v2 (uvijek odgovara)", "pilot-v1-c2": "pilot-v1-c2 (smije šutjeti)"}
+FACT_HR = {"pokrivena": "✅ pokrivena", "nedostaje": "⬜ nedostaje", "proturjecna": "❌ proturječna",
+           None: "– (nema ocjene)"}
+CLAIM_HR = {"podrzana": "✅ podržana", "nepodrzana": "⚠️ nepodržana odlomcima",
+            "proturjeci": "❌ proturječi odlomku"}
+ROLE_HR = {"gold": "dokaz", "filler": "popuna", "distractor": "ometač", "conflict": "sukob",
+           "misleading": "obmanjujući", "outdated": "zastarjeli", "retrieved": "dohvaćen"}
+FILTERS = {"all": "Svi konteksti", "disagree": "Astra i Sol se ne slažu (≥ 0,5)",
+           "wrong_grounded": "Netočan, a podržan odlomcima",
+           "xes_confident_wrong": "XES siguran, a odgovor netočan",
+           "a3_xes_gap": "A3 i XES se jako razilaze (razlika ranga)",
+           "natural": "Prirodni slučajevi (docs/natural_cases.md)"}
+PROVENANCE_R12 = ("Krugovi 1 i 2: **prijedloge ocjena izradio je model (Claude)**, a pregledala ih "
+                  "je M.P. To je slaganje s drugim modelom, ne neovisna ljudska provjera.")
+
+
+# ---------------------------------------------------------------- common
+def check_token() -> None:
+    expected = os.environ.get("CROER_EXPLORE_TOKEN")
+    if not expected or st.session_state.get("_auth"):
+        return
+    given = str(st.query_params.get("token", "") or st.session_state.get("_token_input", ""))
+    if given and hmac.compare_digest(given.strip(), expected):
+        st.session_state["_auth"] = True
+        st.query_params["token"] = given.strip()
+        return
+    st.error("Pristup nije dopušten: adresa nema ispravan token.")
+    st.text_input("Zalijepi token iz terminala (redak „Token:“)", key="_token_input",
+                  type="password")
+    st.stop()
+
+
+def missing(e: D.MissingFile | str) -> None:
+    path = e.rel if isinstance(e, D.MissingFile) else e
+    st.warning(f"Nedostaje datoteka: `{path}`. Ovaj dio se ne prikazuje.")
+
+
+def header() -> tuple[str, str]:
+    goto = st.session_state.pop("_goto", None)
+    if goto:  # set before the widgets exist (a widget's value cannot change after it is drawn)
+        st.session_state["run_sel"], st.session_state["q_sel"], st.session_state[
+            "scen_pick"] = goto
+    c1, c2, _ = st.columns([2, 2, 4])
+    st.session_state.setdefault("run_sel", "pilot-v2")
+    st.session_state.setdefault("judge_sel", "astra")
+    run = c1.selectbox("Run", D.RUNS, key="run_sel", format_func=lambda r: RUN_LABEL[r])
+    judge = c2.selectbox("Sudac", list(D.JUDGES), key="judge_sel",
+                         format_func=lambda j: D.JUDGES[j][1])
+    return run, judge
+
+
+def fmt(v, nd=3):
+    if v is None:
+        return "–"
+    if isinstance(v, bool):
+        return "da" if v else "ne"
+    if isinstance(v, float):
+        return f"{v:.{nd}f}".replace(".", ",")
+    return str(v)
+
+
+def open_context(run: str, sid: str) -> None:
+    st.session_state["_goto"] = (run, sid.split("|")[0], sid.split("|")[1])
+    # new keys for clickable tables, so a stored row selection does not reopen the detail
+    st.session_state["_sel_gen"] = st.session_state.get("_sel_gen", 0) + 1
+    st.switch_page(PAGES["pitanje"])
+
+
+def clickable(df: pd.DataFrame, key: str, run: str, sid_col: str = "scenario_id",
+              height: int | None = None) -> None:
+    """Table whose row click opens the context detail."""
+    kw = {"height": height} if height else {}
+    key = f"{key}_{st.session_state.get('_sel_gen', 0)}"
+    ev = st.dataframe(df, key=key, on_select="rerun", selection_mode="single-row",
+                      hide_index=True, width="stretch", **kw)
+    rows = ev.selection.rows if ev and ev.selection else []
+    if rows:
+        sid = df.iloc[rows[0]][sid_col]
+        open_context(run, sid)
+
+
+def aurc_table(run: str, key: str) -> None:
+    rows, notes = [], []
+    for judge in D.JUDGES:
+        for label in D.LABELS:
+            try:
+                a = D.analysis(run, judge, label)
+            except D.MissingFile as e:
+                notes.append(e.rel)
+                continue
+            for m in D.MODELS:
+                x = a["models"][m]["methods"]
+                if key not in x.get("A1", {}):
+                    notes.append(f"{D.rel(D.analysis_path(run, judge, label))} (nema '{key}')")
+                    continue
+                row = {"Sudac, oznaka": f"{D.JUDGES[judge][1]}, {label}",
+                       "Model": D.MODEL_NAME[m], "Pozitivni": a["models"][m].get("n_positive"),
+                       "Nasumično (A1)": x["A1"][key]}
+                row.update({k: x[k][key] for k in D.METHODS if k in x and k != "A1"})
+                rows.append(row)
+    for n in sorted(set(notes)):
+        missing(n)
+    if not rows:
+        return
+    df = pd.DataFrame(rows)
+    meth = [c for c in df.columns if c in D.METHODS]
+
+    def style(r):
+        out = []
+        for c in df.columns:
+            if c in meth and c != "Oracle" and pd.notna(r[c]) and r[c] > r["Nasumično (A1)"]:
+                out.append("background-color: #f4c7c3")
+            elif c in meth and c != "Oracle" and pd.notna(r[c]) and r[c] == min(
+                    r[k] for k in meth if k != "Oracle" and pd.notna(r[k])):
+                out.append("font-weight: bold; background-color: #d9ead3")
+            else:
+                out.append("")
+        return out
+    st.dataframe(df.style.apply(style, axis=1).format(precision=3, decimal=",",
+                                                       na_rep="–"),
+                 hide_index=True, width="stretch")
+    st.caption("Crveno: metoda lošija od nasumičnog poretka (AURC veći od A1). Zeleno i "
+               "podebljano: najbolja metoda u retku (bez Oraclea). Brojke iz `analysis_*_thr0.5.json`.")
+
+
+# ---------------------------------------------------------------- 1. overview
+def page_overview() -> None:
+    st.title("Pregled pilota")
+    run, judge = header()
+    st.subheader("AURC, binarni rizik (glavni), sve četiri varijante")
+    aurc_table(run, "aurc")
+    st.subheader("AURC, stupnjevani rizik (dodatno)")
+    aurc_table(run, "aurc_graded")
+
+    st.subheader("Slaganje suca s ocjenjivačicom (sva tri kruga)")
+    try:
+        st.markdown(D.read_text(D.TABLES / "judge_agreement.md"))
+    except D.MissingFile as e:
+        missing(e)
+    st.info(PROVENANCE_R12 + " Krug 3: M.P. sama, bez prijedloga.")
+
+    st.subheader(f"Utemeljenost u odlomcima ({D.JUDGES[judge][1]} za točnost)")
+    try:
+        g = D.read_json(D.groundedness_summary_path(run, judge))
+        rows = []
+        for k, x in g["per_model_scenario"].items():
+            m, s = k.split("|")
+            rows.append({"Model": D.MODEL_NAME.get(m, "Svi"), "Scenarij": s, "n": x["n"],
+                         "≥1 nepodržana": x["share_ungrounded"],
+                         "Prosj. nepodržanih": x["mean_ungrounded"],
+                         "Udio nepodržanih tvrdnji": x["share_claims_ungrounded"],
+                         "≥1 proturječna": x["share_contradicted"],
+                         "≥1 sporna": x["share_disputed"], "Tvrdnji": x["mean_claims"]})
+        st.dataframe(pd.DataFrame(rows).style.format(precision=2, decimal=",", na_rep="–"),
+                     hide_index=True, width="stretch", height=300)
+        st.markdown("**Tablica 2×2** (točno ≥ 0,5 × podržano odlomcima)")
+        t = pd.DataFrame([{"Model": D.MODEL_NAME.get(m, "Svi"),
+                           "Točan, podržan": v["correct_grounded"],
+                           "Točan, nepodržan": v["correct_ungrounded"],
+                           "Netočan, podržan": v["wrong_grounded"],
+                           "Netočan, nepodržan": v["wrong_ungrounded"]}
+                          for m, v in g["table_2x2"].items()])
+        st.dataframe(t, hide_index=True)
+        st.caption("Popis odgovora u svakoj ćeliji: stranica „Utemeljenost”.")
+    except D.MissingFile as e:
+        missing(e)
+
+    st.subheader("Slike (hrvatske verzije)")
+    if not D.FIGURES.exists():
+        missing(D.rel(D.FIGURES))
+    else:
+        figs = sorted(D.FIGURES.glob("*.png"))
+        for i in range(0, len(figs), 2):
+            cols = st.columns(2)
+            for c, f in zip(cols, figs[i:i + 2]):
+                c.image(str(f), caption=f.stem)
+
+
+# ---------------------------------------------------------------- 2. all contexts
+def page_contexts() -> None:
+    st.title("Svi konteksti")
+    run, judge = header()
+    rows, notes = D.context_table(run, judge)
+    for n in notes:
+        missing(n)
+    c1, c2, c3, c4 = st.columns([3, 2, 2, 2])
+    flt = c1.radio("Gotovi filtar", list(FILTERS), format_func=FILTERS.get, key="ctx_filter")
+    xes_min = c2.slider("XES siguran: vjerojatnost ≥", 0.0, 1.0, 0.5, 0.05, key="ctx_xes")
+    gap = c2.slider("A3–XES: razlika ranga ≥", 0.0, 1.0, 0.5, 0.05, key="ctx_gap")
+    models = c3.multiselect("Model", D.MODELS, default=D.MODELS, format_func=D.MODEL_NAME.get,
+                            key="ctx_models")
+    scens = c4.multiselect("Scenarij", D.SCEN_ORDER, default=D.SCEN_ORDER, key="ctx_scen")
+    q = c3.text_input("Pitanje sadrži (npr. 5.138)", key="ctx_q")
+    out = D.apply_filter(rows, flt, xes_min=xes_min, gap_min=gap)
+    out = [r for r in out if r["model"] in models and r["scenario"] in scens
+           and (not q or q in r["question_id"])]
+    if flt == "xes_confident_wrong" or flt == "wrong_grounded":
+        st.caption(f"„Netočan” = correct < 0,5 prema odabranom sucu ({D.JUDGES[judge][1]}).")
+    if flt == "a3_xes_gap":
+        st.caption("Razlika ranga: položaj konteksta po A3 i po XES-u unutar istog modela, "
+                   "skaliran na 0–1 (0 = najniži, 1 = najviši). Samo filtar, ne metrika.")
+    st.write(f"{len(out)} od {len(rows)} redaka. Klik na redak otvara detalj konteksta.")
+    if not out:
+        return
+    df = pd.DataFrame([{
+        "scenario_id": r["scenario_id"], "Pitanje": r["question_id"].split(":")[-1],
+        "Scenarij": r["scenario"], "Model": D.MODEL_NAME[r["model"]],
+        "Correct Astra": r["correct_astra"], "Correct Sol": r["correct_sol"],
+        "Krive tvrdnje": r["wrong_claims"], "Nepodržane tvrdnje": r["n_ungrounded"],
+        "Tvrdnji": r["n_claims"], "XES": r["xes"], "A2": r["a2"], "A3": r["a3"],
+        "U AURC-u": r["in_pooled"], "Prirodni slučaj": r["natural_case"] or "",
+        **({"Razlika ranga": r["rank_gap"]} if "rank_gap" in r else {})} for r in out])
+    clickable(df, f"ctx_df_{flt}", run, height=600)
+
+
+# ---------------------------------------------------------------- 3. question
+def verdict_block(rec: dict | None, label: str, facts: list[dict]) -> None:
+    if rec is None:
+        st.caption(f"{label}: nema zapisa.")
+        return
+    j = rec.get("judge") or {}
+    v = j.get("verdict") or {}
+    st.markdown(f"**{label}** ({j.get('prompt_version', '–')}): correct = "
+                f"**{fmt(j.get('correct'), 2)}**, ocjena „{v.get('ocjena', '–')}”")
+    sts = fact_status(v, len(facts)) if facts else []
+    for i, f in enumerate(facts):
+        st.markdown(f"- {FACT_HR.get(sts[i], sts[i])}: {html.escape(f.get('cinjenica', ''))}")
+    wc = v.get("krive_tvrdnje") or []
+    st.markdown(f"Krive tvrdnje: **{len(wc)}**")
+    for w in wc:
+        st.markdown(f"  - {html.escape(str(w))}")
+    if v.get("obrazlozenje"):
+        st.caption("Obrazloženje: " + v["obrazlozenje"])
+
+
+def bar_attr(feat: dict, tags: list[str]) -> None:
+    phi, loo = feat.get("phi"), feat.get("loo")
+    if not phi and not loo:
+        st.caption("Nema Shapley/LOO vrijednosti za ovaj kontekst.")
+        return
+    rows = []
+    for name, vals in (("Shapley", phi), ("Makni jedan (LOO)", loo)):
+        for t, v in zip(tags, vals or []):
+            rows.append({"Odlomak": t, "Vrsta": name, "Vrijednost": v})
+    ch = alt.Chart(pd.DataFrame(rows)).mark_bar().encode(
+        x=alt.X("Odlomak:N", sort=tags), xOffset="Vrsta:N", y="Vrijednost:Q",
+        color=alt.Color("Vrsta:N", scale=alt.Scale(range=["#444444", "#aaaaaa"])),
+        tooltip=["Odlomak", "Vrsta", alt.Tooltip("Vrijednost:Q", format=".5f")])
+    st.altair_chart(ch.properties(height=200), width="stretch")
+
+
+SIGNALS = [("r_max", "relevantnost r (max)"), ("s", "dostatnost s"),
+           ("c_max", "proturječje c (max)"), ("t_invalid_share", "udio nevažećih t"),
+           ("a_phi_max", "atribucija φ max"), ("a_loo_max", "LOO max"),
+           ("u_support", "nesigurnost: potpora u"), ("u_mean_logprob", "prosj. logprob")]
+
+
+def page_question() -> None:
+    st.title("Pitanje")
+    run, judge = header()
+    ids = D.question_ids(run, judge)
+    if not ids:
+        missing(D.rel(D.records_path(run, judge, D.MODELS[0])))
+        return
+    if st.session_state.get("q_sel") not in ids:
+        st.session_state["q_sel"] = ids[0]
+    qid = st.selectbox("Pitanje", ids, key="q_sel", format_func=lambda x: x.split(":")[-1])
+    try:
+        q = D.questions().get(qid, {})
+    except D.MissingFile as e:
+        missing(e)
+        q = {}
+    try:
+        ev = D.evidence().get(qid, {})
+    except D.MissingFile as e:
+        missing(e)
+        ev = {}
+    nat = {}
+    try:
+        nat = D.natural_case_ids()
+    except D.MissingFile as e:
+        missing(e)
+    if qid in nat:
+        st.info(f"Prirodni slučaj: {nat[qid]} (docs/natural_cases.md)")
+    st.markdown(f"**{qid}** · datum (as_of): **{q.get('as_of_date', '–')}** · datum odgovora: "
+                f"{q.get('answer_date', '–')}" + (" · **povučen**" if q.get("withdrawn") else ""))
+    c1, c2 = st.columns(2)
+    c1.markdown("**Pitanje**")
+    c1.text(q.get("question", "–"))
+    c2.markdown("**Službeni odgovor**")
+    c2.text(q.get("answer", "–"))
+    for a in q.get("answer_amendments") or []:
+        c2.markdown(f"**Izmjena {a.get('item_no', '')}** ({a.get('date', '–')})")
+        c2.text(a.get("text", ""))
+    facts = ev.get("key_facts") or []
+    st.markdown("**Ključne činjenice** (status dokaza u korpusu)")
+    for i, f in enumerate(facts):
+        st.markdown(f"{i + 1}. [{f.get('corpus_support', '–')}] {html.escape(f.get('cinjenica', ''))}")
+    if ev.get("note"):
+        st.caption("Bilješka pregleda: " + ev["note"])
+    gold = ev.get("gold_passage_ids") or []
+    with st.expander(f"Dokazni odlomci ({len(gold)})"):
+        try:
+            cp = D.corpus_passages(gold)
+            for pid in gold:
+                p = cp.get(pid)
+                st.markdown(f"**{pid}** ({(ev.get('gold_sources') or {}).get(pid, '')})")
+                st.text(p["text"] if p else "(odlomak nije u korpusu)")
+        except D.MissingFile as e:
+            missing(e)
+
+    res = D.contexts_for_question(run, qid)
+    for n in res["notes"]:
+        missing(n)
+    cells = res["cells"]
+    scens = [s for s in D.SCEN_ORDER if any(k[0] == s for k in cells)]
+    if not scens:
+        st.warning("Za ovo pitanje nema konteksta u odabranom runu.")
+        return
+    if st.session_state.get("scen_pick") not in scens:
+        st.session_state["scen_pick"] = scens[0]
+    sc = st.radio("Scenarij", scens, horizontal=True, key="scen_pick")
+    try:
+        scen = D.scenarios()
+    except D.MissingFile as e:
+        missing(e)
+        scen = {}
+    sid = f"{qid}|{sc}"
+    s = scen.get(sid)
+    if s:
+        tags = [s.get("label"), s.get("expected") and f"očekivano: {s['expected']}",
+                "prirodni" if s.get("natural") else None, "umjetni" if s.get("synthetic") else None]
+        st.caption("Scenarij: " + " · ".join(t for t in tags if t))
+    cols = st.columns(3)
+    for col, m in zip(cols, D.MODELS):
+        c = cells.get((sc, m))
+        with col:
+            st.markdown(f"### {D.MODEL_NAME[m]}")
+            if not c:
+                st.caption("nema zapisa")
+                continue
+            rec = c.get(judge) or c.get("astra") or c.get("sol")
+            st.markdown("**Odbio odgovoriti:** " + ("da" if rec.get("abstain") else "ne"))
+            st.text(rec.get("answer") or "–")
+            pt = D.passage_tags(rec, s)
+            if pt:
+                cit = [f"**[{p['tag']}]★**" if p["cited"] and p["role"] == "gold"
+                       else f"[{p['tag']}]" for p in pt if p["cited"]]
+                st.markdown("Citati: " + (" ".join(cit) if cit else "nema") +
+                            "  (★ = citiran dokaz)")
+            with st.expander("Ocjene suca (Astra v3 i Sol v3)", expanded=False):
+                verdict_block(c.get("astra"), "Astra v3", facts)
+                st.divider()
+                verdict_block(c.get("sol"), "Sol v3", facts)
+            g = (c.get("grounded") or {}).get("grounded")
+            with st.expander("Provjera utemeljenosti", expanded=False):
+                if not g:
+                    st.caption("Nema provjere utemeljenosti za ovaj kontekst/run.")
+                else:
+                    st.markdown(f"Tvrdnji: {g.get('n_claims')}, nepodržanih: "
+                                f"{g.get('n_ungrounded')}, spornih: {g.get('n_disputed')}")
+                    for cl in g.get("claims") or []:
+                        sup = ", ".join(cl.get("podrzavaju") or []) or "–"
+                        con = ", ".join(cl.get("proturjece") or []) or "–"
+                        st.markdown(f"- {CLAIM_HR.get(cl.get('status'), cl.get('status'))}: "
+                                    f"{html.escape(cl.get('tvrdnja', ''))}  \n"
+                                    f"  podržavaju: {sup}; proturječe: {con}")
+            feat = (c.get("features") or {}).get(judge)
+            with st.expander("XES signali, A2, A3, Shapley", expanded=False):
+                if not feat:
+                    missing(D.rel(D.analysis_path(run, judge)))
+                else:
+                    sc_ = feat.get("scores") or {}
+                    st.markdown(f"XES vjerojatnost: **{fmt(sc_.get('XES'))}** · A2: "
+                                f"{fmt(sc_.get('A2'))} · A3: {fmt(sc_.get('A3'))} · u AURC-u: "
+                                f"{fmt(feat.get('in_pooled'))}")
+                    st.table(pd.DataFrame([{"Signal": lab, "Vrijednost": fmt(feat.get(k), 4)}
+                                           for k, lab in SIGNALS]))
+                    bar_attr(feat, [p["tag"] for p in pt])
+    st.subheader("Odlomci konteksta")
+    any_rec = next((c.get(judge) or c.get("astra") or c.get("sol")
+                    for (scn, _), c in cells.items() if scn == sc), None)
+    pt = D.passage_tags(any_rec, s) if any_rec else []
+    if not pt:
+        st.caption("Ovaj kontekst nema odlomaka (npr. B0 ili S1 bez dokaza).")
+    for p in pt:
+        lab = ROLE_HR.get(p["role"], p["role"] or "–")
+        extra = " · **umjetni (sintetička izmjena)**" if p["synthetic"] else ""
+        if p["role"] == "outdated":
+            extra += " · **zastarjeli**"
+        st.markdown(f"**[{p['tag']}]** {lab}{extra} · `{p['passage_id']}` · vrijedi "
+                    f"{p['valid_from']} – {p['valid_to']} · str. {p['page']}")
+        if p.get("edit"):
+            st.caption(f"Izmjena: „{p['edit'].get('from')}” → „{p['edit'].get('to')}”")
+        st.text(p["text"] or "")
+
+
+# ---------------------------------------------------------------- 4. curves
+def page_curves() -> None:
+    st.title("Krivulje rizika i pokrivenosti")
+    run, judge = header()
+    try:
+        cv = D.curves(run, judge)
+    except D.MissingFile as e:
+        missing(e)
+        return
+    model = st.radio("Model", D.MODELS, horizontal=True, format_func=D.MODEL_NAME.get,
+                     key="cv_model")
+    meths = sorted({k[1] for k in cv if k[0] == model and k[1] != "A1"})
+    show = st.multiselect("Metode", meths, default=meths, key="cv_meth")
+    rows = [{"Pokrivenost": c, "Rizik": r, "Metoda": meth}
+            for meth in show for c, r in cv.get((model, meth), [])]
+    a1 = cv.get((model, "A1"))
+    layers = []
+    if rows:
+        layers.append(alt.Chart(pd.DataFrame(rows)).mark_line().encode(
+            x=alt.X("Pokrivenost:Q", scale=alt.Scale(domain=[0, 1])),
+            y=alt.Y("Rizik:Q", scale=alt.Scale(domain=[0, 1])),
+            color="Metoda:N", strokeDash="Metoda:N"))
+    if a1:
+        layers.append(alt.Chart(pd.DataFrame({"Rizik": [a1[-1][1]]})).mark_rule(
+            strokeDash=[2, 2], color="gray").encode(y="Rizik:Q"))
+    if layers:
+        st.altair_chart(alt.layer(*layers).properties(height=380), width="stretch")
+    st.caption("Siva isprekidana crta: nasumični poredak (A1, = odgovori sve). Rizik = udio "
+               f"pokrivenih odgovora s ocjenom < 0,5. Izvor: `{D.rel(D.curves_path(run, judge))}`.")
+    st.subheader("Poredak konteksta po metodi")
+    meth = st.selectbox("Metoda", [m for m in meths if m != "Oracle"] or meths, key="cv_rank",
+                        index=([m for m in meths if m != "Oracle"] or meths).index("XES")
+                        if "XES" in meths else 0)
+    try:
+        rk = D.ranking(run, judge, model, meth)
+    except D.MissingFile as e:
+        missing(e)
+        return
+    st.caption("Kontekst s najvišim rezultatom metode je prvi (njega metoda prvog pušta "
+               "odgovoriti). Pri jednakim rezultatima krivulja uzima prosjek; ovdje je poredak "
+               "unutar istih rezultata po scenario_id.")
+    c1, c2 = st.columns(2)
+    for col, part, title in ((c1, rk[:20], "Prvih 20"), (c2, rk[-20:], "Zadnjih 20")):
+        with col:
+            st.markdown(f"**{title}** (od {len(rk)})")
+            df = pd.DataFrame([{"Rang": r["rank"], "scenario_id": r["scenario_id"],
+                                "Rezultat": r["score"], "Ocjena": r["correct"],
+                                "Oznaka": r["label"]} for r in part])
+            if not df.empty:
+                clickable(df, f"rank_{title}_{model}_{meth}", run)
+
+
+# ---------------------------------------------------------------- 5. judge
+def page_judge() -> None:
+    st.title("Provjera suca")
+    header()
+    st.subheader("Krug 3: neovisni uzorak, 40 ocjena M.P. (bez prijedloga)")
+    try:
+        r3 = D.judge_round3()
+        df = pd.DataFrame([{
+            "scenario_id": r["scenario_id"], "Run": r["run"], "Model": D.MODEL_NAME.get(
+                r["model"], r["model"]),
+            "M.P. ukupno": r["mp_overall"], "M.P. krive tvrdnje": r["mp_wrong_claims"],
+            "Astra v3 correct": r["astra_correct"], "Sol v3 correct": r["sol_correct"],
+            "Astra krive": r["astra_wrong_claims"], "Sol krive": r["sol_wrong_claims"],
+            "Neslaganje Astra": _dis(r["mp_overall"], r["astra_correct"]),
+            "Neslaganje Sol": _dis(r["mp_overall"], r["sol_correct"])} for r in r3])
+        st.caption("Neslaganje = ukupna ocjena M.P. (1 / 0,5 / 0) i correct suca su na različitim "
+                   "stranama praga 0,5. κ iz izvještaja koristi činjenice M.P. kroz pravilo, pa "
+                   "se ovaj prikaz može razlikovati u rubnim slučajevima.")
+
+        def hl(r):
+            bad = r["Neslaganje Astra"] or r["Neslaganje Sol"]
+            return ["background-color: #fce5cd" if bad else ""] * len(r)
+        st.dataframe(df.style.apply(hl, axis=1).format(precision=2, decimal=",", na_rep="–"),
+                     hide_index=True, width="stretch")
+        sel = st.selectbox("Detalj stavke", [r["item_id"] for r in r3], key="j3_item",
+                           format_func=lambda i: next(f"{r['scenario_id']} · {r['model']}"
+                                                      for r in r3 if r["item_id"] == i))
+        r = next(x for x in r3 if x["item_id"] == sel)
+        st.text(r["system_answer"] or "")
+        st.markdown(f"Činjenice M.P.: {r['mp_facts']} · krive tvrdnje: {r['mp_wrong_claims']}")
+        if r["mp_wrong_text"]:
+            st.caption("Krive tvrdnje (M.P.): " + r["mp_wrong_text"])
+        if r["mp_note"]:
+            st.caption("Bilješka (M.P.): " + r["mp_note"])
+        if st.button("Otvori kontekst", key="j3_open"):
+            open_context(r["run"], r["scenario_id"])
+    except D.MissingFile as e:
+        missing(e)
+    st.subheader("Krugovi 1 i 2")
+    st.warning(PROVENANCE_R12)
+    try:
+        r12 = D.judge_rounds12()
+        for rnd in ("1", "2"):
+            st.markdown(f"**Krug {rnd}** ({len(r12[rnd])} stavki)" +
+                        (": originalne ocjene; stupac „Ispravljeno kasnije” označava 10 "
+                         "ispravaka iz `data/annotations/judge_check_corrections.jsonl`"
+                         if rnd == "1" else ": pod uvjetima suca"))
+            df = pd.DataFrame([{
+                "scenario_id": x["scenario_id"], "Run": x["run"], "Model": x["model"],
+                "Ukupno (prijedlog → M.P.)": x["overall"], "Krive tvrdnje": x["wrong_claims"],
+                "Astra v2 ocjena": x["astra_verdict_v2"],
+                **({"Ispravljeno kasnije": x["corrected_later"]} if rnd == "1" else {})}
+                for x in r12[rnd]])
+            st.dataframe(df, hide_index=True, width="stretch", height=300)
+    except D.MissingFile as e:
+        missing(e)
+
+
+def _dis(overall, correct):
+    if overall not in D.OVERALL_SCORE or correct is None:
+        return None
+    return (D.OVERALL_SCORE[overall] >= D.THRESHOLD) != (correct >= D.THRESHOLD)
+
+
+# ---------------------------------------------------------------- 6. groundedness
+def page_grounded() -> None:
+    st.title("Utemeljenost")
+    run, judge = header()
+    st.subheader("20 provjerenih tvrdnji (označenih kao nepodržane)")
+    try:
+        gc = D.grounded_check(run)
+        df = pd.DataFrame([{
+            "n": x["n"], "scenario_id": x["scenario_id"], "Model": x["model"],
+            "Tvrdnja": (x["claim"] or {}).get("tvrdnja") if isinstance(x["claim"], dict)
+            else x["claim"],
+            "Odluka": (x["manual_check"] or {}).get("label"),
+            "Bilješka": (x["manual_check"] or {}).get("note"),
+            "Prijedlog": (x["manual_check"] or {}).get("proposed_by"),
+            "Pregledala i prihvatila": (x["manual_check"] or {}).get("reviewed_and_accepted_by"),
+            "Neovisna ljudska provjera": (x["manual_check"] or {}).get(
+                "independent_human_check")} for x in gc])
+        st.caption("Porijeklo: odluke je predložio Claude, a pregledala i prihvatila M.P. "
+                   "(nije neovisna ljudska provjera). Klik na redak otvara kontekst.")
+        clickable(df, "gc_df", run)
+    except D.MissingFile as e:
+        missing(e)
+
+    st.subheader(f"Tablica 2×2 ({D.JUDGES[judge][1]}): klik na ćeliju otvara popis odgovora")
+    try:
+        g = D.read_json(D.groundedness_summary_path(run, judge))
+    except D.MissingFile as e:
+        missing(e)
+        return
+    model = st.radio("Model", D.MODELS + ["all"], horizontal=True, key="g2_model",
+                     format_func=lambda m: D.MODEL_NAME.get(m, "Svi"))
+    t = g["table_2x2"][model]
+    cells = [("correct_grounded", True, True, "Točan, podržan"),
+             ("correct_ungrounded", True, False, "Točan, nepodržan"),
+             ("wrong_grounded", False, True, "Netočan, podržan"),
+             ("wrong_ungrounded", False, False, "Netočan, nepodržan")]
+    cols = st.columns(4)
+    for col, (k, c, gg, lab) in zip(cols, cells):
+        if col.button(f"{lab}: {t[k]}", key=f"g2_{k}", width="stretch"):
+            st.session_state["g2_cell"] = k
+    k = st.session_state.get("g2_cell")
+    if k:
+        _, c, gg, lab = next(x for x in cells if x[0] == k)
+        try:
+            lst = D.grounded_cell(run, judge, model, c, gg)
+        except D.MissingFile as e:
+            missing(e)
+            return
+        st.markdown(f"**{lab}**: {len(lst)} odgovora")
+        if len(lst) != t[k]:
+            st.error(f"Popis ({len(lst)}) se ne slaže s brojem u datoteci ({t[k]}).")
+        if lst:
+            df = pd.DataFrame([{"scenario_id": x["scenario_id"],
+                                "Model": D.MODEL_NAME[x["model"]], "Correct": x["correct"],
+                                "Tvrdnji": x["n_claims"], "Nepodržanih": x["n_ungrounded"]}
+                               for x in lst])
+            clickable(df, f"g2_list_{k}_{model}", run, height=400)
+
+

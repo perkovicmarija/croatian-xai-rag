@@ -1,0 +1,22 @@
+"""Streamlit entry point of the read-only pilot explorer. Started by `python -m croer.explore`;
+pages are in croer.explore.views, data access in croer.explore.data (docs/explorer.md)."""
+
+from __future__ import annotations
+
+import streamlit as st
+
+from croer.explore import views as V
+
+st.set_page_config(page_title="Pregled pilota", layout="wide")
+
+V.PAGES.update({
+    "pregled": st.Page(V.page_overview, title="Pregled", url_path="pregled", default=True),
+    "konteksti": st.Page(V.page_contexts, title="Svi konteksti", url_path="konteksti"),
+    "pitanje": st.Page(V.page_question, title="Pitanje", url_path="pitanje"),
+    "krivulje": st.Page(V.page_curves, title="Krivulje", url_path="krivulje"),
+    "sudac": st.Page(V.page_judge, title="Sudac", url_path="sudac"),
+    "utemeljenost": st.Page(V.page_grounded, title="Utemeljenost", url_path="utemeljenost"),
+})
+
+V.check_token()
+st.navigation(list(V.PAGES.values()), position="top").run()
