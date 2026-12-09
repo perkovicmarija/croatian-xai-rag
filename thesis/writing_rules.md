@@ -25,7 +25,8 @@ repository assumed Croatian; the paper is in English.
 - If the thesis is written in **English**: abstract and keywords in English and Croatian (FER
   requirement to be confirmed). Croatian terms from the data (UzP, Prilog, Pitanja i odgovori)
   are given in Croatian with an English gloss at first mention.
-- Format: FER thesis template (LaTeX) if the supervisor confirms it.
+- Format: **Word**, official FER template (Marija, 9 Dec 2026); rules and page order in
+  `thesis/word_format.md`, template in `thesis/template/`. LaTeX only for the paper.
 
 ## Results and tables
 
