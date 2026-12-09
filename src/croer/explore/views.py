@@ -32,6 +32,34 @@ FILTERS = {"all": "Svi konteksti", "disagree": "Astra i Sol se ne slažu (≥ 0,
            "xes_confident_wrong": "XES siguran, a odgovor netočan",
            "a3_xes_gap": "A3 i XES se jako razilaze (razlika ranga)",
            "natural": "Prirodni slučajevi (docs/natural_cases.md)"}
+NATURAL_HR = {  # case types of docs/natural_cases.md (summary table), shown in Croatian
+    "Conflict between a valid document and the valid answer":
+        "sukob važećeg dokumenta i važećeg odgovora",
+    "Outdated text across document versions": "zastarjeli tekst među verzijama dokumenta",
+    "Answer corrected because it contradicted the documents":
+        "odgovor ispravljen jer je proturječio dokumentima",
+    "Answer states a rule that is not in the documents": "odgovor navodi pravilo kojeg nema u dokumentima",
+    "Documents partly answer; the authority declines to assess":
+        "dokumenti djelomično odgovaraju; tijelo ne želi procjenjivati",
+    "Authority declines a prior opinion but still answers concretely":
+        "tijelo odbija prethodno mišljenje, ali ipak konkretno odgovara",
+    "Answer found only through the answer text, not the question":
+        "dokaz se nalazi samo preko teksta odgovora, ne pitanja",
+    "Answer relies on sources outside the corpus (eNPOO form and user guide)":
+        "odgovor se oslanja na izvore izvan korpusa (eNPOO obrazac i upute)",
+    "Error in a document, corrected only in the answer":
+        "greška u dokumentu, ispravljena samo u odgovoru",
+    "Rule stated for one item, applied generally in the answer":
+        "pravilo navedeno za jednu stavku, u odgovoru primijenjeno općenito",
+    "Rule exists only as an Excel cell validation": "pravilo postoji samo kao provjera ćelije u Excelu",
+    "Temporal obsolescence (call suspended)": "vremenska zastarjelost (poziv obustavljen)",
+}
+
+
+def natural_hr(t: str | None) -> str:
+    return "" if not t else NATURAL_HR.get(t, t)
+
+
 PROVENANCE_R12 = ("Krugovi 1 i 2: **prijedloge ocjena izradio je model (Claude)**, a pregledala ih "
                   "je M.P. To je slaganje s drugim modelom, ne neovisna ljudska provjera.")
 
@@ -52,12 +80,46 @@ def check_token() -> None:
     st.stop()
 
 
+# Known gaps: why a file does not exist (shown once per page instead of one warning per file)
+NO_V1_ANALYSIS = ("**pilot-v1-c2 nema ovaj dio, i to namjerno.** U tom runu model je smio šutjeti, "
+                  "pa se njegov AURC ne uspoređuje s pilot-v2 (izvještaj, odjeljak 4b). Zato za "
+                  "v1-c2 nije rađena analiza sa sucima v3, pa nema ni AURC-a, ni XES-a, A2 i A3 "
+                  "po kontekstu. Za te brojke prebaci run na **pilot-v2**.")
+NO_V1_GROUNDED = ("**Provjera utemeljenosti rađena je samo za pilot-v2.** Za pilot-v1-c2 nije "
+                  "pokretana, pa ovdje nema tvrdnji ni tablice 2×2.")
+NO_SOL_CURVES = ("**Krivulje su izvezene samo za glavnog suca (Astra v3).** Sol je provjera; "
+                 "njegove AURC brojke su u tablicama na stranici Pregled.")
+REASONS = [("pilot-v1-c2/analysis_", NO_V1_ANALYSIS), ("pilot-v1-c2/grounded", NO_V1_GROUNDED),
+           ("grounded_check_pilot-v1-c2", NO_V1_GROUNDED), ("risk_coverage_sol_v3", NO_SOL_CURVES)]
+_shown: set[str] = set()  # reasons already shown in this page render (reset in header())
+
+
+def missing_group(paths) -> None:
+    """Explain missing files: one friendly note per known reason, a warning for anything else."""
+    by_reason: dict[str, list[str]] = {}
+    for p in paths:
+        p = p.rel if isinstance(p, D.MissingFile) else str(p)
+        reason = next((r for pat, r in REASONS if pat in p), None)
+        by_reason.setdefault(reason, []).append(p)
+    for reason, ps in by_reason.items():
+        if reason is None:
+            for p in sorted(set(ps)):
+                st.warning(f"Nedostaje datoteka: `{p}`. Ovaj dio se ne prikazuje.")
+            continue
+        if reason in _shown:
+            continue
+        _shown.add(reason)
+        st.info(reason)
+        with st.expander("Koje datoteke nedostaju"):
+            st.markdown("\n".join(f"- `{p}`" for p in sorted(set(ps))))
+
+
 def missing(e: D.MissingFile | str) -> None:
-    path = e.rel if isinstance(e, D.MissingFile) else e
-    st.warning(f"Nedostaje datoteka: `{path}`. Ovaj dio se ne prikazuje.")
+    missing_group([e])
 
 
 def header() -> tuple[str, str]:
+    _shown.clear()
     goto = st.session_state.pop("_goto", None)
     if goto:  # set before the widgets exist (a widget's value cannot change after it is drawn)
         st.session_state["run_sel"], st.session_state["q_sel"], st.session_state[
@@ -120,8 +182,7 @@ def aurc_table(run: str, key: str) -> None:
                        "Nasumično (A1)": x["A1"][key]}
                 row.update({k: x[k][key] for k in D.METHODS if k in x and k != "A1"})
                 rows.append(row)
-    for n in sorted(set(notes)):
-        missing(n)
+    missing_group(notes)
     if not rows:
         return
     df = pd.DataFrame(rows)
@@ -382,8 +443,7 @@ def page_contexts() -> None:
                 "Gotovi filtri vode ravno do zanimljivih slučajeva, npr. gdje je XES bio siguran, "
                 "a odgovor kriv. Klik na redak otvara sve detalje tog odgovora.")
     rows, notes = D.context_table(run, judge)
-    for n in notes:
-        missing(n)
+    missing_group(notes)
     c1, c2, c3, c4 = st.columns([3, 2, 2, 2])
     flt = c1.radio("Gotovi filtar", list(FILTERS), format_func=FILTERS.get, key="ctx_filter")
     xes_min = c2.slider("XES siguran: vjerojatnost ≥", 0.0, 1.0, 0.5, 0.05, key="ctx_xes")
@@ -409,7 +469,7 @@ def page_contexts() -> None:
         "Correct Astra": r["correct_astra"], "Correct Sol": r["correct_sol"],
         "Krive tvrdnje": r["wrong_claims"], "Nepodržane tvrdnje": r["n_ungrounded"],
         "Tvrdnji": r["n_claims"], "XES": r["xes"], "A2": r["a2"], "A3": r["a3"],
-        "U AURC-u": r["in_pooled"], "Prirodni slučaj": r["natural_case"] or "",
+        "U AURC-u": r["in_pooled"], "Prirodni slučaj": natural_hr(r["natural_case"]),
         **({"Razlika ranga": r["rank_gap"]} if "rank_gap" in r else {})} for r in out])
     clickable(df, f"ctx_df_{flt}", run, height=600)
 
@@ -487,7 +547,7 @@ def page_question() -> None:
     except D.MissingFile as e:
         missing(e)
     if qid in nat:
-        st.info(f"Prirodni slučaj: {nat[qid]} (docs/natural_cases.md)")
+        st.info(f"Prirodni slučaj: {natural_hr(nat[qid])} (docs/natural_cases.md)")
     st.markdown(f"**{qid}** · datum (as_of): **{q.get('as_of_date', '–')}** · datum odgovora: "
                 f"{q.get('answer_date', '–')}" + (" · **povučen**" if q.get("withdrawn") else ""))
     c1, c2 = st.columns(2)
@@ -516,8 +576,7 @@ def page_question() -> None:
             missing(e)
 
     res = D.contexts_for_question(run, qid)
-    for n in res["notes"]:
-        missing(n)
+    missing_group(res["notes"])
     cells = res["cells"]
     scens = [s for s in D.SCEN_ORDER if any(k[0] == s for k in cells)]
     if not scens:
