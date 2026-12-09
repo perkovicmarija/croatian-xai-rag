@@ -13,8 +13,8 @@ def test_glossary_header_is_a_data_row():
     assert header_is_data(["Administrativna provjera", DEF], 2)
     assert header_is_data(["Rok", "kontinuirano od 20. travnja 2022. do 14 dana prije isteka roka"], 2)
     assert not header_is_data(["Prihvatljive projektne aktivnosti",
-                               "Prihvatljive kategorije troškova (lista nije iscrpna i navodi "
-                               "moguće prihvatljive aktivnosti)"], 2)
+                               ("Prihvatljive kategorije troškova (lista nije iscrpna i navodi "
+                               "moguće prihvatljive aktivnosti)")], 2)
     assert not header_is_data(["Pojam", "Opis"], 2)
     assert not header_is_data(["a", DEF, "c"], 3)
     own = {"cells": [_cell(0, 0, "Administrativna provjera"), _cell(0, 1, DEF),
