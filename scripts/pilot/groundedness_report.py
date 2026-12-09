@@ -70,7 +70,8 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
 
 
 def precision_of_check(path) -> dict | None:
-    """Precision of the "not supported" label against the manual check (M.P.): unclear counted
+    """Precision of the "not supported" label against the check (decisions proposed by Claude,
+    reviewed and accepted by M.P.; not an independent human check): unclear counted
     as errors (strict) and left out (excluding unclear)."""
     if not path.exists():
         return None
@@ -82,7 +83,9 @@ def precision_of_check(path) -> dict | None:
     k = labs.count("unsupported")
     n_clear = k + labs.count("supported")
     return {"n": len(labs), "unsupported": k, "supported": labs.count("supported"),
-            "unclear": labs.count("unclear"), "by": "M.P.",
+            "unclear": labs.count("unclear"),
+            "provenance": "proposed by Claude, reviewed and accepted by M.P.; not an "
+                          "independent human check",
             "strict": {"p": k / len(labs), "ci95": wilson(k, len(labs))},
             "excluding_unclear": {"p": k / n_clear if n_clear else None,
                                   "ci95": wilson(k, n_clear), "n": n_clear}}
@@ -175,7 +178,9 @@ def main() -> None:
     if pc:
         st, ex = pc["strict"], pc["excluding_unclear"]
         md += ["", "## Precision of the check (manual check of random 'not supported' claims)", "",
-               (f"Decisions by M.P. on {pc['n']} claims: {pc['unsupported']} really not "
+               (f"Decisions on {pc['n']} claims (proposed by Claude, reviewed and accepted by "
+                f"M.P.; agreement with another model reviewed by a human, not an independent "
+                f"human check): {pc['unsupported']} really not "
                 f"supported, {pc['supported']} supported after all, {pc['unclear']} unclear."), "",
                (f"- unclear counted as errors: {st['p']:.2f} (95 % Wilson CI "
                 f"{st['ci95'][0]:.2f}–{st['ci95'][1]:.2f}, n = {pc['n']})"),

@@ -424,7 +424,9 @@ unsupported / contradicts a passage, with the tags of the passages. Prompt in ap
   wrong" is its own cell in the 2×2 table.
 - An outcome we report only, **never an input to XES**. The A3 support score (the generator
   judging itself, one probability per answer) is an XES baseline and cannot serve as this outcome.
-- 509 calls (one answer was empty); 508 answers have a valid output.
+- 510 context answers; 509 checked (Gemma 5.121 S2 produced an empty answer and was not sent);
+  508 have at least one checkable claim (Gemma 5.28 S1 only states that the documents do not
+  cover the question and recommends checking elsewhere, which the prompt excludes from claims).
 - Sources: `results/pilot/pilot-v2/grounded/`, `groundedness.{json,md}`,
   `groundedness_judged_sol_v3.md` (`scripts/pilot/groundedness.py`, `groundedness_report.py`).
 
@@ -483,15 +485,22 @@ unsupported or contradicting; correct = single rule, v3, ≥ 0.5):
 | Qwen | 5 | 23 | 14 | 127 | 5 | 37 | 14 | 113 |
 | All | 41 | 70 | 74 | 320 | 46 | 93 | 69 | 297 |
 
+*Note.* The cells sum to 505, not to the 508 answers with a valid groundedness output. The three
+missing answers are the E2E answers of all three models to question 1.4 (`npoo_ki:1.4|E2E`):
+question 1.4 has no key fact with corpus support, so the single `correct` rule gives no label
+(None) and the answer cannot be placed on the correct/wrong axis. The same three answers are
+missing under both judges. (Items without a supported fact are also left out of the judge-check
+κ.)
+
 - **Wrong but supported (74)**: answers that faithfully repeat what the passages say and are still
   wrong; this is where bad evidence (outdated, misleading, contradictory) does its damage, and
   where groundedness checks alone cannot help.
 - **Correct but not supported (70)**: correct answers that also carry claims from outside the
   passages; outside knowledge is not always wrong.
 
-**Precision of the check.** M.P. checked 20 random claims labelled not supported (seed 42, at
-most one per answer; `data/annotations/grounded_check_pilot-v2.md`). **The decisions are
-Marija's own**, made alone, without proposals: 17 really not supported, 1 supported after all
+**Precision of the check.** 20 random claims labelled not supported were checked (seed 42, at
+most one per answer; `data/annotations/grounded_check_pilot-v2.md`). The decisions were proposed by Claude and reviewed and accepted by M.P.; as in judge-check rounds 1–2, this is agreement with another model reviewed by a human, not an independent human check.
+Result: 17 really not supported, 1 supported after all
 (item 7: the condition "if applicable" does not change the meaning), 2 unclear (item 12: indirect
 support through GFI-POD and EBITDA, D2 and D5; item 19: the claim repeats a premise of the
 question).
@@ -556,7 +565,9 @@ or counting them as unsupported (current behaviour). To be decided before the ma
 - **pilot-v1-c2 was not re-judged with v3**: comparisons between the two runs use the v2 judgement
   (section 4b).
 - **Qwen3.5-27B is missing**: queued for two GPUs (jobs 2248307 and 2249808).
-- **Groundedness**: one judge model (Astra); precision 0.85–0.94 on 20 claims, recall unchecked;
+- **Groundedness**: one judge model (Astra); precision 0.85–0.94 on 20 claims, from decisions
+  proposed by Claude and reviewed and accepted by M.P. (agreement with another model reviewed by a
+  human, not an independent human check); recall unchecked;
   claims that repeat the question are counted as unsupported (open question, section 4d).
 - **Context size**: gold passages are not capped, so 8 of 170 contexts have 6–9 passages instead
   of 5. Their Shapley values are not comparable with k = 5. Open for M.P.

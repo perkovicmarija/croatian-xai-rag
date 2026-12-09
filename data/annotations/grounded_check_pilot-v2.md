@@ -1,6 +1,6 @@
 # Manual check: 20 random claims not supported by the passages (pilot-v2, seed 42)
 
-Decisions by Marija Perković (M.P.), 9 Dec 2026, alone and without proposals.
+Provenance: The decisions were proposed by Claude and reviewed and accepted by M.P.; as in judge-check rounds 1–2, this is agreement with another model reviewed by a human, not an independent human check. (9 Dec 2026)
 
 ## 1. gemma | npoo_ki:3.73|E2E
 
@@ -21,7 +21,7 @@ Decisions by Marija Perković (M.P.), 9 Dec 2026, alone and without proposals.
 - [D4] (npoo_ki_uzp_amend2) a. troškovi dobivanja, potvrđivanja i obrane patenata i ostale nematerijalne imovine, b. troškovi savjetodavnih i pomoćnih usluga za inovacije, D) Potpore za inovacije procesa i organizacije poslovanja (čl. 29. GBER)
 - [D5] (npoo_ki_annex6_amend2) - zadnji dokumentirani godišnji bruto (bruto 2) troškova plaća izračunat će se za osoblje zaposleno kod prijavitelja, koje će izravno raditi na aktivnostima inovacije procesa i 1 Godišnji bruto iznos plaće obuhvaća bruto plaću, uključujući obvezne doprinose iz plaće, porez i prirez te obvezne doprinose na plaću, ne uključuje prijevoz i stimulacije.
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 2. qwen | npoo_ki:5.141|S2
 
@@ -43,7 +43,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D5] (npoo_ki_form4_amend2) 2. 3. 4. 5. 6. 7. 8. 9. 10. … UKUPNO: | 0 | 0 | 0 (prema potrebi dodati redove) * | Udio se odnosi na kapital ili glasačka prava, a uzima se postotak koji je veći. U slučaju unakrsnog udjela između poduzeća Prijavitelja i drugog poduzeća, također se primjenjuje veći postotak. 4. Povezane osobe U Tablicu 3 unijeti sve povezane osobe koje su u odnosu s prijaviteljem. Za svaku od tih osoba potrebno je navesti 100%-tne vrijednosti koje se odnose na njihovo zadnje odobreno računovodstveno razdoblje: Tablica 3 RB | Naziv osobe u povezanom odnosu s poduzećem prijavitelja (uzlazno ili silazno, direktno ili indirektno) | OIB (fizičke osobe) | Naziv poduzeća s kojim je osoba (iz B) u povezanom odnosu | Datum zaključenja zadnjeg odobrenog računovodstvenog razdoblja (dan/mjesec/godina) | Postotni udio kapitala ili glasačkih prava u poduzeću iz stupca D (u %) | Broj zaposlenika (temeljem sati rada) | Ukupan godišnji promet (u HRK) | Ukupna godišnja bilanca (u HRK) A | B | C | D | E | F | G | H | I 1. 2. 3. 4. 5. 6. 7. 8. 9. 10. … UKUPNO: | 0 | 0 | 0 (prema potrebi dodati redove) 5. Partnerska poduzeća U Tablicu 4 unijeti sva poduzeća koja su (uzlazno ili silazno, direktno ili indirektno) u partnerskom odnosu sa poduzećem prijavitelja. Za svako od tih poduzeća potrebno je (u kolone G, H, I) navesti 100%-tne vrijednosti koje se odnose na njihovo zadnje odobreno računovodstveno razdoblje, a tablica sama izračunava razmjerne vrijednosti:
 - [D6] (npoo_ki_form3_amend2) * odnosi se na razdoblje tekuće i prethodne dvije godine za prijavitelja i povezana poduzeća (ako je primjenjivo). U istu je potrebno navesti potpore za sebe i sva svoja povezana poduzeća. Izjavu potpisuje odgovorna osoba prijavitelja koji se javljaju na natječaj.
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 3. eurollm | npoo_ki:2.34|E2E
 
@@ -64,7 +64,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_annex5_amend2) Br.: 5.; Nepravilnost: Ne primjenjuju se zahtjevi trajnosti - projekt koji uključuje ulaganje u infrastrukturu ili proizvodno ulaganje je doživjela značajne modifikacije, kao što su: (a) prestanak ili premještaj proizvodne aktivnosti izvan programskog područja, (b) promjena vlasništva nad predmetnom infrastrukturom čime se trgovačkom društvu ili javnom tijelu da je neopravdana prednost (c) značajne promjene koje utječu na njezinu prirodu, ciljeve ili provedbene uvjete zbog kojih bi se doveli u pitanje njezini prvotni ciljevi; Opis / Primjeri (ne predstavljaju zatvoren broj, već služe isključivo kao najučestaliji primjeri i orijentiri za procjenu sličnih nepravilnosti): Primjeri: Promjena vlasništva - proizvođač vozila je dobio potporu iz fondova za kupnju postrojenja i opreme za proizvodnju električnih automobila. Projektni prijedlog/ugovor predviđa udvostručenje prihoda kompanije. Iako se tijekom razdoblja nakon dovršetka provedbe projekta prihod udvostručio, proizvođač automobila se zbog financijskih poteškoća zadužio kod banke, založivši kupljeno postrojenje i opremu. Kredit rabi za pokrivanje operativnih troškova. Iako je cilj projekta ostvaren, prihod je udvostručen – uvjeti potpore su izmijenjeni. Financijska korekcija se ne primjenjuje u slučajevima prijenosa prava vlasništva nad postrojenjem i opremom, ako se prijenos obavlja s države na jedinicu lokalne/regionalne samouprave, bez drugih izmjena projekta Uslijed prestanka poslovanja, odnosno likvidacije iz razloga koji nisu posljedica socio-ekonomskih, ili vanjski faktora ili više sile. Financijske korekcije se ne primjenjuju u slučaju pokretanja stečajnog postupka. Prodaja infrastrukturnih dijelova –poduzeće je iskoristilo 1 milijun kuna iz fondova za nabavu proizvodne opreme. U skladu s projektnim prijedlogom, predviđeno je udvostručenje prihoda tvrtke tri godine nakon provedbe projekta. Naknadnom provjerom nadležnog tijela utvrđeno je da je dvije godine nakon završetka projekta poduzeće prodalo dio kupljene opreme koja je izvorno nabavljena za 300.000,00 kuna (od čega je 200.000,00 kuna bila potpora iz fondova - 67% potpora). Poduzeće je prodalo dio opreme za cijenu koja odgovara tržišnoj vrijednosti od 200.000,00 kuna.
 - [D5] (npoo_ki_annex1_amend2) Razdoblje provedbe projekta Članak 11. 11.1. Razdoblje provedbe projekta navedeno je u Ugovoru. Projekt mora biti završen, odnosno svi radovi i usluge moraju biti izvršeni i proizvodi isporučeni, a prihvatljivi troškovi nastati do kraja naznačenog razdoblja provedbe, osim ako pozivom na dodjelu bespovratnih sredstva, u pogledu točno određenih troškova, nije određeno drugačije, što se naznačuje i u Ugovoru. Navedeno podrazumijeva da je Korisnik/partner Korisnika ishodio i sve akte koje na temelju nacionalnog zakonodavstva mora ishoditi, u svrhu uporabe projektnih rezultata, kao npr. dozvole, suglasnosti i sl., ako je tako propisano pozivom na dodjelu bespovratnih sredstava.
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 4. qwen | npoo_ki:3.74|E2E
 
@@ -85,7 +85,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_uzp_amend2) 3) Potpore za inovacije za MSP-ove (članak 28. Uredbe GBER): a) Troškovi dobivanja, potvrđivanja i obrane patenata i ostale nematerijalne imovine; b) Troškovi upućivanja visokokvalificiranog osoblja iz organizacije za istraživanje i širenje znanja ili velikog poduzetnika na rad na novootvoreno radno mjesto kod poduzetnika
 - [D5] (npoo_ki_uzp_amend2) Ovim Pozivom potaknut će se komercijalizacija inovativnih proizvoda i usluga koji su nastali primjenom rezultata istraživanja, razvoja i inovacija (in-house ili pribavljenih od drugih strana po tržišnim uvjetima), čime će se povećati inovativni kapacitet MSP-ova te povećati izvoz inovativnih proizvoda, usluga ili tehnologija MSP-ova.
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 5. qwen | npoo_ki:5.142|S5
 
@@ -106,7 +106,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_uzp_amend2) Obavezni pokazatelji neposrednih rezultata specifičan za Poziv | Jedinica mjere | Opis i izvor provjere RCR01 - Stvorena radna mjesta u subjektima s primljenom potporom | Ekvivalent punom radnom vremenu (FTE) | Broj novostvorenih radnih mjesta koja su rezultat provedbe projekta i projektnih aktivnosti izražen u prosječnim godišnjim ekvivalentima punog radnog vremena (full time equivalents- FTE). Početna vrijednost: broj zaposlenih na temelju sati rada (FTE) u godini n - 1 Ciljana vrijednost: broj bruto novih radnih mjesta u godini m+1. Dokazi ostvarenja vrijednosti pokazatelja: GFI POD podaci za godinu m + 1 (odnosno poslovne knjige za obveznike poreza na dohodak) Povećanje prihoda od izvoza | EUR | Prihod od izvoza poduzeća predstavlja vrijednost proizvodnje i/ili pruženih usluga od prodaje u inozemstvu (uključujući zemlje EU). Početna vrijednost: vrijednost prihoda od prodaje u inozemstvu izražena u apsolutnom broju u godini n-1 Ciljana vrijednost: procijenjena vrijednost prihoda od prodaje u inozemstvu izražena u apsolutnom broju u godini m+2 Napomena: Izvor provjere - GFI POD (AOP AOP253) podaci za godinu n - 1 (odnosno DOH / poslovne knjige za obveznike poreza na dohodak) ili važeći jednakovrijedni dokumenti koje je izdalo nadležno tijelo u državi sjedišta prijavitelja; dokaz ostvarenja vrijednosti pokazatelja: GFI POD podaci za godinu m + 2 (odnosno DOH / poslovne knjige za obveznike poreza na dohodak), ostali dostupni izvori ili važeći jednakovrijedni dokumenti koje je izdalo nadležno tijelo u državi sjedišta prijavitelja
 - [D5] (npoo_ki_form5_amend2) List: RDG 2. IZMJENA UPUTE ZA POPUNJAVANJE: Tablicu popunjava samo obveznik poreza na dobit. Obveznik poreza na dohodak popunjava tablicu u sheet-u 'DOH'. 1. Podatke je potrebno (moguće) unijeti samo u žuto osjenčana polja. 2. Iz godišnjeg financijskog izvještaja (GFI-POD) za godinu koja prethodi godini projektne prijave (n-1), potrebno je prepisati podatke za tu godinu n-1 i za godinu n-2. U tablici su navedene iste AOP oznake kao i u GFI-POD obrascu (za godinu predaje 2021.) radi lakšeg pronalaska potrebnih podataka prilikom prepisivanja. 3. AOP Oznaka RefStr se odnosi na referentnu odnosno na prvu stranicu GFI-a. 4. Projekciju RDG-a je potrebno popuniti samo za razdoblje od godine predaje projektne prijave (n) pa do treće godine nakon godine završetka projekta (m+3). | LEGENDA: n = godina predaje projektne prijave m = godina završetka projekta n – 1 = godina koja prethodi godini predaje projektne prijave m + 1 = prva godina nakon godine završetka projekta m + 2 = druga godina nakon godine završetka projekta m + 3 = zadnja godina održivosti rezultata projekta n-2 | n-1 | n AOP OZNAKA | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2027 | 2028 | 2029 I. | POSLOVNI PRIHODI | / | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 a. | Prihodi od prodaje | AOP 128 + AOP 129 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 1. Prihodi od prodaje u zemlji | AOP 252 'dodatni podaci' | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 2.
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 6. gemma | npoo_ki:3.77|S5
 
@@ -127,7 +127,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_uzp_amend2) Sektor prijevoza: Zračni, pomorski, cestovni ili željeznički prijevoz putnika te kopneni prijevoz plovnim putovima ili usluge prijevoza tereta za najam ili naknadu te s tim povezana infrastruktura (u prvom redu infrastruktura zračnih luka); točnije, "sektor prijevoza" znači sljedeće djelatnosti prema klasifikaciji NACE Rev. 2: (a) oznaka NACE 49: Kopneni prijevoz i cjevovodni transport; isključujući NACE 49.32 Taksi službu, 49.42 Usluge preseljenja, 49.5 Cjevovodni transport; (b) oznaka NACE 50: Vodeni prijevoz; (c) oznaka NACE 51: Zračni prijevoz, isključujući NACE 51.22 Svemirski prijevoz
 - [D5] (npoo_ki_uzp_amend2) · Trošak povezan s ulaganjem u stambeni sektor; · Trošak povezan s proizvodnjom, preradom i stavljanjem na tržište duhana i duhanskih proizvoda; · Trošak povezan sa stavljanjem nuklearnih postrojenja izvan pogona ili izdatak njihove izgradnje; · Trošak stavljanja konačnog proizvoda/usluge/tehnologije na tržište; · Ostali troškovi koji ne spadaju u aktivnosti navedene u odjeljku "Prihvatljive kategorije troškova".
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 7. gemma | npoo_ki:3.76|S2
 
@@ -148,7 +148,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_annex6_amend2) · Iznosi troškova plaća za zadnjih 12 uzastopnih mjeseci, a koji se odnose na osoblje korisnika koji će izravno raditi na projektu. U obzir se mora uzeti sljedeće: · Troškovi osoblja korisnika koji će izravno raditi na projektu mogu uključivati plaće, poreze, doprinose za mirovinsko i obavezno zdravstveno osiguranje, materijalna prava ako je primjenjivo te ostale troškove koji su uključeni u naknade za navedeno osoblje, a proizlaze iz pravnog okvira kojim se uređuje područje radnih odnosa. Troškovi ugovora o djelu, ugovora o autorskom djelu i ugovora o uslugama ne uključuju se u izravne troškove osoblja (ugovori s vanjskim suradnicima nisu prihvatljivi za izračun). Navedeni zahtjevi vrijede za osoblje zaposleno na neodređeno vrijeme, kao i za osoblje zaposleno na određeno vrijeme.
 - [D5] (npoo_ki_annex6_amend2) · Pri tome, može se uzeti u obzir osoblje zaposleno na neodređeno radno vrijeme s punim radnim vremenom, a koje kod korisnika radi duže od 12 mjeseci u nizu. · U obzir se može uzeti i osoblje zaposleno na neodređeno radno vrijeme s punim radnim vremenom, a koje kod korisnika radi kraće od 12 mjeseci u nizu a izračun će se izvesti iz dostupnih zabilježenih bruto iznosa troškova zapošljavanja tog djelatnika za mjesece u kojima je djelatnik radio kod prijavitelja prije datuma podnošenja projektnog prijedloga, koji se onda propisno prilagođuju za razdoblje od 12 mjeseci (prijavitelj mora biti u mogućnosti dokazati najmanje jednom platnom listom za puni mjesec koji prethodi mjesecu podnošenja projektnog prijedloga trošak bruto iznosa plaće djelatnika). Tada se godišnji bruto iznos troškova plaća izračunava tako da se (1) stvarni bruto iznos (bruto 2) troškova plaća za mjesece za koje postoje dokumentirani podaci podijeli sa stvarnim brojem radnih dana/sati, (2) dobiveni rezultat pomnoži sa službenim brojem radnih dana/sati tijekom razdoblja od 12 mjeseci, kako je određeno propisima kojima se uređuje područje radnih odnosa. Godišnji bruto 2 iznos troškova plaće određenog zaposlenika tada se dijeli s 1720, a satnica, i po mogućnosti planirani broj sati za koji se predviđa da će zaposlenik raditi na projektu, trebaju biti uključeni u proračun ugovora o dodjeli bespovratnih sredstava, kao zasebna proračunska stavka u okviru kategorije "troškovi osoblja".
 
-Provjera (M.P., 9 Dec 2026): ipak podržana (uvjet „ako je primjenjivo” ne mijenja smisao)
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): ipak podržana (uvjet „ako je primjenjivo” ne mijenja smisao)
 
 ## 8. eurollm | npoo_ki:5.99|S1
 
@@ -169,7 +169,7 @@ Provjera (M.P., 9 Dec 2026): ipak podržana (uvjet „ako je primjenjivo” ne m
 - [D4] (npoo_ki_uzp_amend2) RCO05 - Nova poduzeća koja su primila potporu | Poduzeća | Broj poduzeća koja su osnovana najviše 5 godina prije dana predaje projektnog prijedloga i koja primaju financijsku potporu kao korisnici. Napomena: Prijavitelj ne unosi vrijednosti ovog pokazatelja niti izvještava o ovom pokazatelju već se ostvarenje istog unosi u sustav eNPOO po potpisu Ugovora o dodjeli
 - [D5] (npoo_ki_uzp_amend2) Poduzetnik u teškoćama: Poduzetnik za kojeg vrijedi najmanje jedna od sljedećih okolnosti: (a) U slučaju društva s ograničenom odgovornošću (osim MSP-a koji postoji manje od tri godine ili, za potrebe prihvatljivosti za potpore za rizično financiranje, MSP-a tijekom 7 godina od njegove prve komercijalne prodaje koji je primjeren za ulaganja u rizično financiranje na temelju dubinske analize koju je proveo odabrani financijski posrednik), ako je više od polovice njegova vlasničkog kapitala izgubljeno zbog prenesenih gubitaka. To se događa kada se odbijanjem prenesenih gubitaka od pričuva (i svih drugih elemenata koji se općenito smatraju dijelom vlastitog kapitala društva) dobije negativan kumulativni iznos koji premašuje polovicu temeljnog vlasničkog kapitala. Za potrebe ove odredbe "društvo s ograničenom odgovornosti" odnosi se posebno na dvije vrste društava navedene u Prilogu I. Direktivi 2013/34/EU (1), a "vlasnički kapital" obuhvaća, prema potrebi, sve premije na emitirane dionice; (b) U slučaju društva u kojem najmanje nekoliko članova snosi neograničenu odgovornost za dug društva (osim MSP-a koji postoji manje od tri godine ili, za potrebe prihvatljivosti za potpore za rizično financiranje, MSP-a tijekom 7 godina od njegove prve komercijalne prodaje koji je primjeren za ulaganja u rizično financiranje na temelju dubinske analize koju je proveo odabrani financijski posrednik), ako je više od polovice njegova kapitala navedenog u financijskom izvještaju društva izgubljeno zbog prenesenih gubitaka. Za potrebe ove odredbe "društvo u kojem najmanje nekoliko članova snosi neograničenu odgovornost za dug društva" odnosi se posebno na vrste društva navedene u Prilogu II. Direktivi Vijeća 2013/34/EU; (c) Ako se nad poduzetnikom provodi cjelokupni stečajni postupak ili on ispunjava kriterije u skladu s nacionalnim pravom da se nad njim provede cjelokupni stečajni postupak na zahtjev vjerovnika;
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 9. gemma | npoo_ki:3.77|S0
 
@@ -190,7 +190,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_uzp_amend2) 2) Potpore MSP-ovima za sudjelovanje na sajmovima (članak 19.Uredbe GBER) a) Troškovi nastali za najam, uređivanje i vođenje štanda pri sudjelovanju poduzetnika na određenom sajmu ili izložbi povezano s projektom.
 - [D5] (npoo_ki_uzp_amend2) · Plaćanja svih bonusa zaposlenima; · Troškovi putovanja u RH (troškovi prijevoza, smještaja, dnevnica); · Kazne, financijske globe, troškovi povezani s predstečajem, stečajem i likvidacijom; · Troškovi sudskih i izvan sudskih sporova;
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 10. eurollm | npoo_ki:5.129|S1
 
@@ -211,7 +211,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_uzp_amend2) Upravljanje intelektualnim vlasništvom: Postupak upravljanja intelektualnim vlasništvom započinje već od poslovne zamisli poduzetnika ili zamisli izuma odnosno tehničkog unaprjeđenja proizvoda ili proizvodnog postupka, odvija se kroz faze odabira najboljeg načina zaštite intelektualnog vlasništva, provođenje postupka zaštite i traje kroz cijeli proces komercijalizacije bilo kojeg oblika intelektualnog vlasništva što uključuje i licenciranje tehnologije ili potpuno ustupanje prava intelektualnog vlasništva. Upravljanje intelektualnim vlasništvom uključuje i održavanje ostvarene zaštite u važenju te praćenje povreda prava vlastitog intelektualnog vlasništva.
 - [D5] (npoo_ki_uzp_amend2) Pristup osobnim podacima je ograničen samo na osobe koje obavljaju poslove za koje je pristup osobnim podacima nužan. Prijavitelji odnosno korisnici imaju sljedeća prava u zaštiti osobnih podataka: - pravo na pristup svojim osobnim podacima, tj. pravo zahtijevati potvrdu obrađuju li se osobni podatci te ako se takvi podatci obrađuju, pravo zahtijevati pristup i informacije o obradi i kopiju osobnih podataka koji se obrađuju
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 11. eurollm | npoo_ki:5.86|S0
 
@@ -232,7 +232,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_form2_amend2) da se projekt provodi na teritoriju Republike Hrvatske; da je projekt u skladu sa predmetom i svrhom Poziva te doprinosi obaveznim pokazateljima Poziva; da se aktivnosti projekta odvijaju u prihvatljivom sektoru i u skladu su s prihvatljivim aktivnostima ovog Poziva;
 - [D5] (npoo_ki_uzp_amend2) Troškovi projekata koji uključuju nabavu mogu biti prihvatljivi samo pod uvjetom da je nabava provedena u skladu sa svim načelima i pravilima utvrđenima u Prilogu 4. Pravila o provedbi postupaka nabava za neobveznike Zakona o javnoj nabavi (NOJN).
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 12. gemma | npoo_ki:5.138|S1
 
@@ -253,7 +253,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_annex3_amend2) Kontrolna lista za ocjenjivanje kvalitete Kriteriji za odabir i dodjelu: 1.2. Doprinose li rezultati projekta povećanju prihoda od prodaje prijavitelja u godini m+2 u odnosu na godinu koja prethodi godini predaje projektne prijave (n-1) za: • do 4,99% - 0 bodova • 5 - 9,99% - 1 bod • 10 - 14,99% - 2 boda • 15 – 19,99% - 3 boda • 20 – 24,99% - 4 boda • 25% i više - 5 bodova Izračun pokazatelja: Prihod od prodaje u godini n-1 = X Prihod od prodaje u godini m+2 = Y 𝑌 − 𝑋 𝑃𝑟𝑜𝑚𝑗𝑒𝑛𝑎= ∗100 𝑋 Rezultat se računa na dvije decimale. Izvor provjere: Obrazac GFI-POD (AOP 128 i 129), odnosno Ukupni primici iz Obrasca P-PPI (+ poslovne knjige) za obveznike poreza na dohodak ili važeći jednakovrijedni dokumenti koje je izdalo nadležno tijelo u državi sjedišta prijavitelja.; Bodovi: 0-5; Izvor provjere: PO, PD
 - [D5] (npoo_ki_uzp_amend2) · Prijavitelju koji vodi poslovne knjige i evidencije sukladno Zakonu o porezu na dobit koji ima iskazan negativan EBITDA (poslovni prihod - poslovni rashod + amortizacija) u godini koja prethodi godini predaje projektnog prijedloga; dokazuje se: GFI-POD, ostalim dostupnim izvorima;
 
-Provjera (M.P., 9 Dec 2026): nejasno (posredno: GFI-POD za EBITDA koji uključuje poslovne prihode, D2 i D5)
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): nejasno (posredno: GFI-POD za EBITDA koji uključuje poslovne prihode, D2 i D5)
 
 ## 13. qwen | npoo_ki:5.121|S0
 
@@ -274,7 +274,7 @@ Provjera (M.P., 9 Dec 2026): nejasno (posredno: GFI-POD za EBITDA koji uključuj
 - [D4] (npoo_ki_form4_amend2) Tablica 4 RB | Naziv poduzeća koje je u partnerskom odnosu s poduzećem prijavitelja (uzlazno ili silazno, direktno ili indirektno) | OIB (pravne osobe) / MBO (obrti) | Datum zaključenja zadnjeg odobrenog računovodstvenog razdoblja (dan/mjesec/godina) | Trajanje zadnjeg odobrenog računovodstvenog razdoblja (u mjesecima) | Postotni udio kapitala ili glasačkih prava (u %) | Broj zaposlenika (u godišnjim jedinicama rada) | Ukupan godišnji promet (u HRK) | Ukupna godišnja bilanca (u HRK) A | B | C | D | E | F | G | H | I 1. 2. 3. 4. 5. 6. 7. 8. 9. 10. … UKUPNO RAZMJERNE VRIJEDNOSTI | 0 | 0 | 0 (prema potrebi dodati redove) 6. Agregirani podaci za utvrđivanje kategorije poduzeća U Tablici 5 nalaze se zbirne vrijednosti povezanih poduzeća, partnerskih poduzeća i poduzeća prijavitelja. Podatke nije potrebno ručno zbrajati, već je izračun definiran automatski, a temeljem podataka unesenih u Tablicama 1, 2 i 3. Tablica 5 Broj zaposlenika (u godišnjim jedinicama rada) | Ukupan godišnji promet (u HRK) | Ukupna godišnja bilanca (u HRK) PODUZEĆE Prijavitelja (podaci iz Tablice 1) | 0 | 0 | 0 POVEZANA PODUZEĆA (UKUPNO iz Tablice 2) | 0 | 0 | 0 POVEZANE OSOBE (UKUPNO iz Tablice 3) | 0 | 0 | 0 PARTNERSKA PODUZEĆA (UKUPNO iz Tablice 4) | 0 | 0 | 0 UKUPNO: | 0 | 0 | 0 7. Promjena kategorije poduzeća U odnosu na prethodno računovodstveno razdoblje došlo je do promjene pokazatelja koji bi mogli prouzročiti promjenu kategorije poduzeća (mikro, malo, srednje ili veliko poduzeće): | - Obrazac Skupne izjave ne smije se ni na koji način mijenjati, osim u Tablicama u kojima je moguće dodavati nove redove.
 - [D5] (npoo_ki_uzp_amend2) U okviru ovog Poziva, potpora se ne može dodijeliti: · Prijavitelju koji ne spadaju u skupinu MSP-ova kako je utvrđeno u Prilogu I. Definicija malih i srednjih poduzeća Uredbe GBER, dokazuje se: Izjavom prijavitelja (Obrazac 2.), Skupna izjava (Obrazac 4. ), ostalim dostupnim izvorima;
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 14. eurollm | npoo_ki:5.141|S2
 
@@ -296,7 +296,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D5] (npoo_ki_form4_amend2) 2. 3. 4. 5. 6. 7. 8. 9. 10. … UKUPNO: | 0 | 0 | 0 (prema potrebi dodati redove) * | Udio se odnosi na kapital ili glasačka prava, a uzima se postotak koji je veći. U slučaju unakrsnog udjela između poduzeća Prijavitelja i drugog poduzeća, također se primjenjuje veći postotak. 4. Povezane osobe U Tablicu 3 unijeti sve povezane osobe koje su u odnosu s prijaviteljem. Za svaku od tih osoba potrebno je navesti 100%-tne vrijednosti koje se odnose na njihovo zadnje odobreno računovodstveno razdoblje: Tablica 3 RB | Naziv osobe u povezanom odnosu s poduzećem prijavitelja (uzlazno ili silazno, direktno ili indirektno) | OIB (fizičke osobe) | Naziv poduzeća s kojim je osoba (iz B) u povezanom odnosu | Datum zaključenja zadnjeg odobrenog računovodstvenog razdoblja (dan/mjesec/godina) | Postotni udio kapitala ili glasačkih prava u poduzeću iz stupca D (u %) | Broj zaposlenika (temeljem sati rada) | Ukupan godišnji promet (u HRK) | Ukupna godišnja bilanca (u HRK) A | B | C | D | E | F | G | H | I 1. 2. 3. 4. 5. 6. 7. 8. 9. 10. … UKUPNO: | 0 | 0 | 0 (prema potrebi dodati redove) 5. Partnerska poduzeća U Tablicu 4 unijeti sva poduzeća koja su (uzlazno ili silazno, direktno ili indirektno) u partnerskom odnosu sa poduzećem prijavitelja. Za svako od tih poduzeća potrebno je (u kolone G, H, I) navesti 100%-tne vrijednosti koje se odnose na njihovo zadnje odobreno računovodstveno razdoblje, a tablica sama izračunava razmjerne vrijednosti:
 - [D6] (npoo_ki_form3_amend2) * odnosi se na razdoblje tekuće i prethodne dvije godine za prijavitelja i povezana poduzeća (ako je primjenjivo). U istu je potrebno navesti potpore za sebe i sva svoja povezana poduzeća. Izjavu potpisuje odgovorna osoba prijavitelja koji se javljaju na natječaj.
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 15. eurollm | npoo_ki:4.21|S5
 
@@ -317,7 +317,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_uzp_amend2) 2. Početno stanje inovacije koja je predmet projekta je jasno opisano i može se svrstati u TRL 7 - Demonstracija tehnologije u operativnom okruženju ili TRL 8 - Uspostavljen i kvalificiran tehnološki sustav; dokazuje se: Prijavnim obrascem, Izjavom prijavitelja (Obrazac 2.);
 - [D5] (npoo_ki_uzp_amend2) 3. Projektne aktivnosti moraju rezultirati inovacijom (proizvodom/uslugom/tehnologijom) koja je u fazi TRL 9 - Uspješno dokazana tehnologija - konkurentna proizvodnja; dokazuje se: Prijavni obrazac, Izjavom prijavitelja (Obrazac 2.); 4. Projekt se provodi na teritoriju RH; dokazuje se: Prijavnim obrascem, Izjavom prijavitelja (Obrazac 2.);
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 16. qwen | npoo_ki:3.77|S3
 
@@ -338,7 +338,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_uzp_amend2) 2) Potpore MSP-ovima za sudjelovanje na sajmovima (članak 19.Uredbe GBER) a) Troškovi nastali za najam, uređivanje i vođenje štanda pri sudjelovanju poduzetnika na određenom sajmu ili izložbi povezano s projektom.
 - [D5] (npoo_ki_uzp_amend2) 1) Prihvatljive kategorije troškova prijavitelja za Regionalne potpore za ulaganje (članak 14. Uredbe GBER): a) Troškovi ulaganja u materijalnu imovinu koja se koristi za aktivnosti Projekta. (npr. nabava novih strojeva, opreme, alata, mjernih uređaja i sl. neophodnih za aktivnosti projekta)
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 17. gemma | npoo_ki:5.141|E2E
 
@@ -359,7 +359,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_uzp_amend2) Jedinstveni poduzetnik: Pojmom su obuhvaćena sva poduzeća koja su u najmanje jednom od sljedećih međusobnih odnosa: (a) jedno poduzeće ima većinu glasačkih prava dioničara ili članova u drugom poduzeću; (b) jedno poduzeće ima pravo imenovati ili smijeniti većinu članova upravnog, upravljačkog ili nadzornog tijela drugog poduzeća; (c) jedno poduzeće ima pravo ostvarivati vladajući utjecaj na drugo poduzeće prema ugovoru sklopljenom s tim poduzećem ili prema odredbi statuta ili društvenog ugovora tog poduzeća; (d) jedno poduzeće koje je dioničar ili član u drugom poduzeću, kontrolira samo, u skladu s dogovorom s drugim dioničarima ili članovima tog poduzeća, većinu glasačkih prava dioničara ili glasačkih prava članova u tom poduzeću. Poduzeća koja su u bilo kojem od navedenih odnosa preko jednog ili više drugih poduzeća isto se tako smatraju jednim poduzetnikom. Ova se definicija primjenjuje na izračun visine de minimis potpora.
 - [D5] (npoo_ki_form3_amend2) * odnosi se na razdoblje tekuće i prethodne dvije godine za prijavitelja i povezana poduzeća (ako je primjenjivo). U istu je potrebno navesti potpore za sebe i sva svoja povezana poduzeća. Izjavu potpisuje odgovorna osoba prijavitelja koji se javljaju na natječaj.
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 
 ## 18. qwen | npoo_ki:2.34|S0
 
@@ -380,7 +380,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 - [D4] (npoo_ki_annex1_amend2) a) iznos odobrenih bespovratnih sredstava iz Ugovora se smanjuje zbog utvrđenih pogrešaka (primjerice u izračunu prihvatljivih troškova) b) iznos bespovratnih sredstva iz Ugovora se mora smanjiti zbog odbitka prihvatljivih troškova temeljem utvrđenja neto prihoda, kada PT donese odluku o potrebi financijskog ispravka Ugovora bez njegova mijenjanja
 - [D5] (npoo_ki_uzp_amend2) Neprihvatljive projektne aktivnosti su aktivnosti istraživanja i razvoja koje su tehnološki razvijene niže od dozvoljene razine TRL 7, kao i aktivnosti povezane uz povećanje proizvodnih i drugih kapaciteta prijavitelja u slučaju da se proizvod/usluga/tehnologija ne mogu smatrati inovativnom. Aktivnosti stavljanja konačnog proizvoda/usluge/tehnologije na tržište nisu prihvatljive. Neprihvatljive su i sve druge aktivnosti koje nisu navedene u odjeljku Prihvatljive aktivnosti projekta.
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima (odlomak govori o NT, a ne PT)
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima (odlomak govori o NT, a ne PT)
 
 ## 19. eurollm | npoo_ki:3.87|S1
 
@@ -401,7 +401,7 @@ Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima (odlomak govori o NT,
 - [D4] (npoo_ki_uzp_amend2) d) dodatni režijski troškovi i ostali troškovi poslovanja, uključujući troškove materijala, potrošne robe i sličnih proizvoda, nastali izravno uslijed projekta (po fiksnoj stopi do visine od 15 % prihvatljivih izravnih troškova osoblja).
 - [D5] (npoo_ki_uzp_amend2) a. troškovi dobivanja, potvrđivanja i obrane patenata i ostale nematerijalne imovine, b. troškovi savjetodavnih i pomoćnih usluga za inovacije, D) Potpore za inovacije procesa i organizacije poslovanja (čl. 29. GBER)
 
-Provjera (M.P., 9 Dec 2026): nejasno (tvrdnja ponavlja premisu iz pitanja)
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): nejasno (tvrdnja ponavlja premisu iz pitanja)
 
 ## 20. eurollm | npoo_ki:1.10|E2E
 
@@ -422,5 +422,5 @@ Provjera (M.P., 9 Dec 2026): nejasno (tvrdnja ponavlja premisu iz pitanja)
 - [D4] (npoo_ki_uzp_amend2) Prihvatljivi prijavitelji su MSP-ovi sa zrelim inovacijskim projektima (TRL 7 ili TRL 8 3 ). Prijavitelj mora biti pravna ili fizička osoba koja je mikro, mali ili srednji poduzetnik sukladno definiciji malih i srednjih poduzeća na način utvrđen u Prilogu I. Definicija malih i srednjih poduzeća Uredbe GBER.
 - [D5] (npoo_ki_uzp_amend2) 5. Aktivnosti projekta odvijaju se u prihvatljivom sektoru i u skladu su s prihvatljivim aktivnostima ovog Poziva; dokazuje se: Prijavnim obrascem, Izjavom prijavitelja (Obrazac 2.); 6. Provedba projekta ne smije započeti prije predaje projektnog prijedloga 6 ; dokazuje se: Prijavnim obrascem, Izjavom prijavitelja (Obrazac 2.);
 
-Provjera (M.P., 9 Dec 2026): stvarno nepodržana odlomcima
+Provjera (prijedlog: Claude; pregledala i prihvatila M.P., 9 Dec 2026): stvarno nepodržana odlomcima
 

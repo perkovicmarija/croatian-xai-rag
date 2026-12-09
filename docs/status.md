@@ -115,7 +115,8 @@ Last updated: **9 Dec 2026**.
    alone): Astra κ 0.78 [0.49, 1.00], Sol 0.86 [0.62, 1.00] on correct ≥ 0.5. Groundedness
    (`groundedness-v1`): Gemma 48 % of answers with a claim not supported by the passages,
    EuroLLM 94 %, Qwen 89 %; disputed claims concentrate in S2; precision of the check 0.85–0.94
-   (M.P.'s check of 20 claims).
+   (20 claims; decisions proposed by Claude, reviewed and accepted by M.P.: agreement with
+   another model reviewed by a human, not an independent human check).
 2. **Qwen3.5-27B**: smoke job 2248307 waits for 2 GPUs on one node (since 8 Dec 18:45); the full
    pilot-v2 run (job 2249808) is held with `depend=afterok:2248307`. Marija chose to wait for
    bf16 (no FP8). After generation: judge with v3 (Astra, Sol) and the groundedness check, then
