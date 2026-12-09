@@ -108,32 +108,37 @@ def fact_status(verdict: dict | None, n: int) -> list[str | None]:
     return out
 
 
+def correct_from_facts(statuses: list[str | None], wrong_claims: int) -> float | None:
+    """The single definition of `correct` (Marija, 9 Dec 2026), used for every question and for
+    judges and the rater alike, from the statuses of the corpus-supported facts and the number
+    of wrong claims: any wrong claim or any contradicted supported fact -> 0; all covered -> 1;
+    some covered (a rater's "partial" counts as partly covered) -> 0.5; none covered -> 0; no
+    supported fact -> None."""
+    if not statuses:
+        return None
+    if wrong_claims > 0 or "proturjecna" in statuses or "contradicted" in statuses:
+        return 0.0
+    covered = [s in ("pokrivena", "covered") for s in statuses]
+    if all(covered):
+        return 1.0
+    if any(covered) or any(s == "partial" for s in statuses):
+        return 0.5
+    return 0.0
+
+
 def corpus_scores(verdict: dict | None, facts: list[dict]) -> dict:
     """Completeness against the facts the corpus supports (decision 8 Dec 2026): facts marked
     `corpus_support` unsupported / contradicted are tracked separately as knowledge outside the
-    corpus. When every fact is supported, `correct_corpus` equals the judge's overall score;
-    otherwise it is derived from the per-fact statuses of the supported facts: any contradicted
-    supported fact or any wrong claim (`krive_tvrdnje`, judge v2) -> 0, all covered -> 1, some
-    covered -> 0.5, none -> 0; None without supported facts. (Fix of 9 Dec 2026, Marija: before,
-    wrong claims were ignored here, so e.g. 5.138, 4.2, 5.108, 5.143 and 3.77 got 1 although the
-    judge said "netocno".)"""
+    corpus. `correct_corpus` = correct_from_facts over the supported facts and the judge's wrong
+    claims, the same rule for every question (9 Dec 2026). The judge's own overall verdict is
+    kept apart (`correctness`, stored as judge.correct_judge). Judge v1 verdicts have no
+    wrong-claims list, so only contradictions count there."""
     if not verdict:
         return {"correct_corpus": None, "out_of_corpus": None}
     st = fact_status(verdict, len(facts))
     sup = [i for i, f in enumerate(facts) if f.get("corpus_support", "supported") == "supported"]
     other = [i for i in range(len(facts)) if i not in sup]
-    if not other:
-        cc = correctness(verdict)
-    elif not sup:
-        cc = None
-    else:
-        ss = [st[i] for i in sup]
-        if "proturjecna" in ss or (verdict.get("krive_tvrdnje") or []):
-            cc = 0.0
-        elif all(x == "pokrivena" for x in ss):
-            cc = 1.0
-        else:
-            cc = 0.5 if "pokrivena" in ss else 0.0
+    cc = correct_from_facts([st[i] for i in sup], len(verdict.get("krive_tvrdnje") or []))
     ooc = None
     if other:
         ooc = {"n": len(other),

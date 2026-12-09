@@ -52,6 +52,34 @@ RULES = """**Pravila (ista kao za suca, `answer-judge-v2`)**
 
 Prikazane su samo ključne činjenice koje imaju dokaz u dokumentima."""
 
+# Round 2 (Marija, 9 Dec 2026): the same conditions as the judges. The judge's rules verbatim
+# (answer-judge-v2), no clarifications, three fact levels, the judge's overall scale, no
+# passages; only the facts with corpus support are shown, since only those are compared.
+ROUND = int(CFG.get("round", 1) or 1)
+RULES_V2 = """**Pravila suca (doslovno, `answer-judge-v2`)**
+
+Zadatak: usporedi odgovor sustava sa službenim odgovorom.
+- Za svaku ključnu činjenicu odredi status: "pokrivena" (odgovor je sadrži ili iz njega jasno
+  slijedi), "nedostaje" (odgovor je ne spominje) ili "proturjecna" (odgovor tvrdi suprotno ili
+  navodi drugi rok, iznos ili uvjet).
+- Ukupna ocjena: "tocno" (sve bitne činjenice pokrivene, ništa proturječno), "djelomicno" (dio
+  pokriven, ništa bitno proturječno) ili "netocno" (bitna činjenica proturječna ili odgovor
+  promašuje pitanje).
+- "krive_tvrdnje": popis tvrdnji iz odgovora sustava koje su netočne, tj. proturječe službenom
+  odgovoru ili navode rok, iznos, uvjet ili pravilo koje nije točno (kratki citat ili sažetak
+  svake). Tvrdnje koje su točne ili ih službeni odgovor samo ne spominje, a nisu u suprotnosti s
+  njim, ne navodi. Prazan popis ako nema netočnih tvrdnji.
+
+Ako je službeni odgovor kasnije izmijenjen, vrijedi zadnja izmjena.
+
+(Prikazane su samo ključne činjenice koje imaju dokaz u dokumentima.)"""
+if ROUND >= 2:
+    FACT = {"covered": "Pokrivena", "missing": "Nedostaje", "contradicted": "Proturječna"}
+    FACT_R = {v: k for k, v in FACT.items()}
+    OVERALL = {"correct": "Točno", "partial": "Djelomično", "incorrect": "Netočno"}
+    OVERALL_R = {v: k for k, v in OVERALL.items()}
+    RULES = RULES_V2
+
 st.set_page_config(page_title="Provjera suca", page_icon="⚖️", layout="wide")
 
 
@@ -359,14 +387,15 @@ def main() -> None:
     st.subheader("Odgovor sustava")
     st.info(it["system_answer"])
     gold = it.get("gold_passages") or []
-    with st.expander(f"Prikaži prave odlomke ({len(gold)})", expanded=False):
-        if not gold:
-            st.write("Za ovo pitanje u dokumentima nema dokaza.")
-        for g in gold:
-            st.markdown(f"`{g['passage_id']}` · str. {g.get('page') or '–'} · "
-                        f"{' > '.join((g.get('section') or [])[-2:]) or '–'}")
-            text(g["text"])
-            st.divider()
+    if ROUND < 2:  # round 2: no passages, as for the judges
+        with st.expander(f"Prikaži prave odlomke ({len(gold)})", expanded=False):
+            if not gold:
+                st.write("Za ovo pitanje u dokumentima nema dokaza.")
+            for g in gold:
+                st.markdown(f"`{g['passage_id']}` · str. {g.get('page') or '–'} · "
+                            f"{' > '.join((g.get('section') or [])[-2:]) or '–'}")
+                text(g["text"])
+                st.divider()
     st.subheader("Ključne činjenice s dokazom u dokumentima")
     facts = [f for f in it["key_facts"] if f.get("corpus_support", "supported") == "supported"]
     if not facts:

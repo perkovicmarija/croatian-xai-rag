@@ -99,10 +99,10 @@ def test_corpus_scores_only_supported_facts():
     r = corpus_scores(v("nedostaje", "pokrivena", "pokrivena"), facts)
     assert r["correct_corpus"] == 0.0 and r["out_of_corpus"]["covered"] == 2
     assert corpus_scores(v("proturjecna", "pokrivena", "pokrivena"), facts)["correct_corpus"] == 0
-    # all facts supported: the judge's overall score is kept
+    # all facts supported: the same fact rule (not the judge's overall verdict)
     allsup = [{"cinjenica": "a"}, {"cinjenica": "b"}]
     r = corpus_scores(v("pokrivena", "nedostaje", ocjena="tocno"), allsup)
-    assert r["correct_corpus"] == 1.0 and r["out_of_corpus"] is None
+    assert r["correct_corpus"] == 0.5 and r["out_of_corpus"] is None
     # no supported fact: nothing to score
     assert corpus_scores(v("pokrivena"), [facts[1]])["correct_corpus"] is None
     assert corpus_scores(None, facts) == {"correct_corpus": None, "out_of_corpus": None}
@@ -112,3 +112,17 @@ def test_corpus_scores_only_supported_facts():
     assert corpus_scores(wrong, facts)["correct_corpus"] == 0.0
     wrong["krive_tvrdnje"] = []
     assert corpus_scores(wrong, facts)["correct_corpus"] == 1.0
+
+
+def test_correct_from_facts_single_rule():
+    from croer.evaluation.judge import correct_from_facts
+
+    assert correct_from_facts(["pokrivena", "pokrivena"], 0) == 1.0
+    assert correct_from_facts(["pokrivena", "nedostaje"], 0) == 0.5
+    assert correct_from_facts(["nedostaje"], 0) == 0.0
+    assert correct_from_facts(["pokrivena", "proturjecna"], 0) == 0.0
+    assert correct_from_facts(["pokrivena"], 1) == 0.0
+    assert correct_from_facts(["partial", "missing"], 0) == 0.5  # rater's 4-level scale
+    assert correct_from_facts(["covered", "contradicted"], 0) == 0.0
+    assert correct_from_facts([], 0) is None
+

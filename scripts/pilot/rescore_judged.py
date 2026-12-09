@@ -1,6 +1,7 @@
 """Recompute judge.correct and judge.out_of_corpus from the stored verdicts with the current
-croer.evaluation.judge.corpus_scores (no judge calls). Used after the fix of 9 Dec 2026 (wrong
-claims and contradicted facts set correct = 0 also for questions with unsupported facts).
+croer.evaluation.judge.corpus_scores (no judge calls). Used after the fixes of 9 Dec 2026: `correct` is
+correct_from_facts for every question (supported facts + wrong claims); the judge's own overall
+verdict is kept as correct_judge.
 
     PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/rescore_judged.py pilot-v1-c2 pilot-v2
 """
@@ -28,7 +29,8 @@ def main(runs: list[str]) -> None:
                     if cs["correct_corpus"] != j.get("correct"):
                         changed += 1
                     j["correct"], j["out_of_corpus"] = cs["correct_corpus"], cs["out_of_corpus"]
-                    j["correct_rule"] = "corpus_scores 2026-12-09 (wrong claims -> 0)"
+                    j["correct_judge"] = J.correctness(j["verdict"])
+                    j["correct_rule"] = "correct_from_facts 2026-12-09 (one rule for all questions)"
                 path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs),
                                 encoding="utf-8")
                 print(f"{run}/{folder.name}/{path.name}: {changed} correct values changed")

@@ -98,22 +98,13 @@ def supported(it):
     return [f for f in it["key_facts"] if f.get("corpus_support", "supported") == "supported"]
 
 
-def rater_correct(it, rating, mirror=False):
-    """The corpus_scores rule (fix of 9 Dec 2026) applied to the rater's ratings: any
-    contradicted supported fact or any wrong claim -> 0; all covered -> 1; some covered or
-    partial -> 0.5; none -> 0. mirror: when every fact of the question is supported, use the
-    rater's overall score, as corpus_scores uses the judge's overall verdict there."""
-    facts = supported(it)
-    if mirror and len(facts) == len(it["key_facts"]):
-        return HUMAN_SCORE[rating["overall"]]
-    if not facts:
-        return None
-    st = [(rating.get("facts") or {}).get(str(f["br"])) for f in facts]
-    if "contradicted" in st or (rating.get("wrong_claims") or 0) > 0:
-        return 0.0
-    if all(s == "covered" for s in st):
-        return 1.0
-    return 0.5 if any(s in ("covered", "partial") for s in st) else 0.0
+def rater_correct(it, rating):
+    """The rater's correct with the single rule croer.evaluation.judge.correct_from_facts
+    (supported facts + wrong claims), exactly as for the judges."""
+    from croer.evaluation.judge import correct_from_facts
+
+    st = [(rating.get("facts") or {}).get(str(f["br"])) for f in supported(it)]
+    return correct_from_facts(st, rating.get("wrong_claims") or 0)
 
 
 def wc_class(n):
@@ -143,9 +134,7 @@ def compare(J, items, rated) -> dict | None:
                     jf.append(st[f["br"]])
         res[name] = block(hf, jf, ["covered", "missing", "contradicted"])
     variants = {"overall_A": [(HUMAN_SCORE[rated[i]["overall"]], jcorrect(J[i])) for i in ids],
-                "overall_B": [(rater_correct(items[i], rated[i]), jcorrect(J[i])) for i in ids],
-                "overall_B_mirror": [(rater_correct(items[i], rated[i], mirror=True),
-                                      jcorrect(J[i])) for i in ids]}
+                "overall_B": [(rater_correct(items[i], rated[i]), jcorrect(J[i])) for i in ids]}
     for name, pairs in variants.items():
         pairs = [(h, j) for h, j in pairs if h is not None]
         h, j = [p[0] for p in pairs], [p[1] for p in pairs]
@@ -186,8 +175,7 @@ def tables(out) -> list[str]:
     row("Facts, partial = missing", lambda r: f"{pct(r['facts_partial_as_missing']['agreement'])}"
         f" / {k2(r['facts_partial_as_missing']['kappa'])}")
     for v, label in (("overall_A", "Overall A (rater overall vs correct)"),
-                     ("overall_B", "Overall B (rater facts → correct vs correct)"),
-                     ("overall_B_mirror", "Overall B-mirror")):
+                     ("overall_B", "Overall B (rater facts → correct vs correct)")):
         row(f"{label}: 3 levels", lambda r, v=v: f"{pct(r[v]['three_levels']['agreement'])} / "
             f"weighted {k2(r[v]['three_levels']['kappa_linear'])}")
         row(f"{label}: correct ≥ 0.5", lambda r, v=v: f"{pct(r[v]['correct_ge_0.5']['agreement'])}"
