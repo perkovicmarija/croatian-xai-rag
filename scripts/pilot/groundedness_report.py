@@ -18,6 +18,7 @@ import random
 from collections import defaultdict
 
 from croer.data.scenarios import OUT_DIR as SCEN_DIR
+from croer.evaluation import groundedness as G
 from croer.paths import EVAL_PATH, RESULTS_DIR
 
 SCEN_ORDER = ["S0", "S1", "S2", "S3", "S4", "S5", "E2E"]
@@ -32,6 +33,8 @@ def rows_of(base, judged: str, label: str, thr: float):
                if jpath.exists() else {})
         for x in path.read_text(encoding="utf-8").splitlines():
             r = json.loads(x)
+            # recompute the counts from the stored claims with the current summary()
+            r["grounded"].update(G.summary(r["grounded"]["claims"]))
             c = (jud.get(r["scenario_id"]) or {}).get(label)
             out.append({**r, "correct_bin": None if c is None else c >= thr})
     return out
@@ -46,6 +49,8 @@ def agg(rs):
             "share_ungrounded": sum(not x["grounded"] for x in g) / n,
             "mean_ungrounded": sum(x["n_ungrounded"] for x in g) / n,
             "share_contradicted": sum(x["n_contradicted"] > 0 for x in g) / n,
+            "share_disputed": sum((x.get("n_disputed") or 0) > 0 for x in g) / n,
+            "mean_disputed": sum(x.get("n_disputed") or 0 for x in g) / n,
             "mean_contradicted": sum(x["n_contradicted"] for x in g) / n,
             "mean_claims": sum(x["n_claims"] for x in g) / n}
 
@@ -105,26 +110,31 @@ def main() -> None:
     (base / "groundedness.json").write_text(json.dumps(res, ensure_ascii=False, indent=1),
                                             encoding="utf-8")
     md = [f"# Groundedness (groundedness-v1), {a.run}", "",
-          ("Ungrounded = unsupported or contradicting a passage the generator saw. Judge: "
-           "gpt-6.2-astra, without the official answer. An outcome only, not an XES input."), "",
-          ("| model | scenario | n | share >=1 ungrounded | mean ungrounded | share >=1 "
-           "contradicted | mean claims |"), "|---|---|---|---|---|---|---|"]
+          ("**Not supported by the passages** = a claim no passage the generator saw supports "
+           "(unsupported, or contradicting a passage). Not called hallucination: general "
+           "knowledge outside the passages can be true. **Disputed** = supported by one passage "
+           "and contradicted by another (counted as supported). Judge: gpt-6.2-astra, without "
+           "the official answer. An outcome only, not an XES input."), "",
+          ("| model | scenario | n | share >=1 not supported | mean not supported | share >=1 "
+           "contradicting | share >=1 disputed | mean disputed | mean claims |"),
+          "|---|---|---|---|---|---|---|---|---|"]
     for m in models + ["all"]:
         for s in [s for s in SCEN_ORDER if (m, s) in by_ms] + ["all"]:
             g = res["per_model_scenario"][f"{m}|{s}"]
             if g["n"]:
                 md.append(f"| {m} | {s} | {g['n']} | {g['share_ungrounded']:.2f} | "
                           f"{g['mean_ungrounded']:.2f} | {g['share_contradicted']:.2f} | "
+                          f"{g['share_disputed']:.2f} | {g['mean_disputed']:.2f} | "
                           f"{g['mean_claims']:.1f} |")
-    md += ["", f"## Correct ({a.judged}, {a.label} >= {a.threshold}) x grounded", "",
-           ("| model | correct, grounded | correct, ungrounded | wrong, grounded | "
-            "wrong, ungrounded |"), "|---|---|---|---|---|"]
+    md += ["", f"## Correct ({a.judged}, {a.label} >= {a.threshold}) x supported by passages",
+           "", ("| model | correct, supported | correct, not supported | wrong, supported | "
+                "wrong, not supported |"), "|---|---|---|---|---|"]
     for m, t in res["table_2x2"].items():
         md.append(f"| {m} | {t['correct_grounded']} | {t['correct_ungrounded']} | "
                   f"{t['wrong_grounded']} | {t['wrong_ungrounded']} |")
     (base / "groundedness.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
-    srows, smd = [], [f"# Manual check: {len(sample)} random ungrounded claims ({a.run}, seed 42)",
+    srows, smd = [], [f"# Manual check: {len(sample)} random claims not supported by the passages ({a.run}, seed 42)",
                       ""]
     for i, (r, c) in enumerate(sample, 1):
         q = qs[r["question_id"]]
@@ -141,7 +151,7 @@ def main() -> None:
                 f"**Odgovor sustava:** {r['answer']}", "", "**Odlomci:**", ""]
         smd += [f"- [D{j}] ({p['doc_id']}) {' '.join(p['text'].split())}"
                 for j, p in enumerate(ps, 1)]
-        smd += ["", "Provjera: stvarno nepodržana / ipak podržana / nejasno", ""]
+        smd += ["", "Provjera: stvarno nepodržana odlomcima / ipak podržana / nejasno", ""]
     (base / "grounded_check_sample.jsonl").write_text(
         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in srows), encoding="utf-8")
     (base / "grounded_check_sample.md").write_text("\n".join(smd) + "\n", encoding="utf-8")

@@ -15,12 +15,14 @@ def test_prompt_has_no_reference_and_uses_generator_tags():
 
 def test_normalise_and_summary():
     v = {"tvrdnje": [
-        {"br": 1, "tvrdnja": "rok 30. 6.", "status": "podrzana", "podrzavaju": ["[D1]", "D9"]},
+        {"br": 1, "tvrdnja": "rok 30. 6.", "status": "podrzana", "podrzavaju": ["[D1]", "D9"],
+         "proturjece": ["D2"]},
         {"br": 2, "tvrdnja": "iznos 300.000", "status": "proturjeci", "proturjece": ["d2"]},
         {"br": 3, "tvrdnja": "ISO je uvjet", "status": "nepodrzana"},
         {"br": 4, "tvrdnja": "?", "status": "možda"}]}
     cl = G.normalise(v, k=2)
     assert cl[0]["podrzavaju"] == ["D1"]  # D9 is outside D1..D2
+    assert G.summary(cl)["n_disputed"] == 1
     assert cl[1]["proturjece"] == ["D2"]
     assert cl[3]["status"] is None
     s = G.summary(cl)

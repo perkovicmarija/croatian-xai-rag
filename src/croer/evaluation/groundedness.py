@@ -89,17 +89,21 @@ def normalise(verdict: dict | None, k: int) -> list[dict] | None:
 
 
 def summary(claims: list[dict] | None) -> dict:
-    """Counts per answer. `n_ungrounded` = unsupported + contradicting claims; the answer is
-    `grounded` when it has at least one claim and none is ungrounded (None if the output is
+    """Counts per answer. `n_ungrounded` = unsupported + contradicting claims ("not supported by
+    the passages" in reports; not "hallucinated", since general knowledge can be true); the
+    answer is `grounded` when it has at least one claim and none is ungrounded (None if the output is
     missing, invalid, or the answer has no checkable claim)."""
     if claims is None:
-        return {"n_claims": None, "n_supported": None, "n_unsupported": None,
+        return {"n_claims": None, "n_supported": None, "n_disputed": None, "n_unsupported": None,
                 "n_contradicted": None, "n_invalid": None, "n_ungrounded": None,
                 "grounded": None}
     n = {s: sum(c["status"] == s for c in claims) for s in STATUSES}
     invalid = sum(c["status"] is None for c in claims)
     ungrounded = n["nepodrzana"] + n["proturjeci"]
-    return {"n_claims": len(claims), "n_supported": n["podrzana"],
+    # disputed (Marija, 9 Dec 2026): supported by one passage, contradicted by another; stays
+    # "supported" but is reported separately
+    disputed = sum(c["status"] == "podrzana" and bool(c["proturjece"]) for c in claims)
+    return {"n_claims": len(claims), "n_supported": n["podrzana"], "n_disputed": disputed,
             "n_unsupported": n["nepodrzana"], "n_contradicted": n["proturjeci"],
             "n_invalid": invalid, "n_ungrounded": ungrounded,
             "grounded": (None if not claims or (invalid and not ungrounded)
