@@ -49,3 +49,6 @@ thesis/**/*.fls
 # Literature PDFs (downloaded copies; the list with links is in docs/literature/pdfs.md)
 docs/literature/pdfs/
 logs/
+
+# generated Word drafts (scripts/thesis/build_docx.py)
+thesis/build/

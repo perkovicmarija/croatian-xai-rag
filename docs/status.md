@@ -162,6 +162,7 @@ Last updated: **9 Dec 2026**.
 
 ## Things Marija said that are not recorded elsewhere
 
+- **Thesis draft started (9 Dec)**: chapter 3 (Data) first draft in `thesis/draft/en/03_data.md` (master) and `thesis/draft/hr/03_data.md`; glossary `thesis/draft/glossary.md`; tables from `scripts/thesis/data_tables.py` (`thesis/tables/data/`); Word build on the FER template: `python scripts/thesis/build_docx.py` -> `thesis/build/thesis_{en,hr}.docx` (not in git). Introduction and Conclusion unnumbered as in the template, so Data is chapter 2. Marija: rough look only, text will be revised later.
 - 9 Dec: the thesis will be a **Word document** (not LaTeX); figures and tables must work in Word.
   FER template in `thesis/template/`, rules in `thesis/word_format.md`. She wants the thesis written in
   parallel with the work the whole time, aiming for the best possible thesis.

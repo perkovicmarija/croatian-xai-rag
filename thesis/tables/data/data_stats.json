@@ -1,0 +1,166 @@
+{
+ "calls": {
+  "npoo_ki": {
+   "docs": 32,
+   "passages": 2299,
+   "questions": 320,
+   "amended": 5,
+   "external_only": 6,
+   "withdrawn": 0,
+   "topics": 286,
+   "split": [
+    193,
+    64,
+    63
+   ],
+   "version_status": {
+    "reconstructed_probable": 189,
+    "exact": 130,
+    "no_date": 1
+   },
+   "categories": {
+    "Prihvatljivost prijavitelja": 12,
+    "Prihvatljivost projekta": 40,
+    "Prihvatljivost troškova": 89,
+    "Prihvatljivost aktivnosti": 22,
+    "Ostalo": 157
+   },
+   "answer_verbatim_in_docs": 0
+  },
+  "npoo_tranzicija_2022": {
+   "docs": 33,
+   "passages": 2393,
+   "questions": 622,
+   "amended": 9,
+   "external_only": 62,
+   "withdrawn": 0,
+   "topics": 614,
+   "split": [
+    371,
+    123,
+    128
+   ],
+   "version_status": {
+    "exact": 622
+   },
+   "categories": {
+    "Prihvatljivost prijavitelja": 137,
+    "Prihvatljivost projekta": 97,
+    "Prihvatljivost troškova": 109,
+    "Prihvatljivost aktivnosti": 54,
+    "Ostalo": 225
+   },
+   "answer_verbatim_in_docs": 1
+  },
+  "npoo_tranzicija_2024": {
+   "docs": 67,
+   "passages": 4284,
+   "questions": 406,
+   "amended": 13,
+   "external_only": 36,
+   "withdrawn": 3,
+   "topics": 401,
+   "split": [
+    243,
+    82,
+    81
+   ],
+   "version_status": {
+    "exact": 403,
+    "no_date": 3
+   },
+   "categories": {
+    "Prihvatljivost prijavitelja": 37,
+    "Prihvatljivost projekta": 58,
+    "Prihvatljivost troškova": 88,
+    "Prihvatljivost aktivnosti": 33,
+    "Ostalo": 190
+   },
+   "answer_verbatim_in_docs": 3
+  }
+ },
+ "doc_types": {
+  "annex": 46,
+  "guidelines": 8,
+  "form": 50,
+  "notice": 25,
+  "call_page": 3
+ },
+ "passage_kinds": {
+  "text": 6419,
+  "table": 453,
+  "table_row": 1954,
+  "sheet": 119,
+  "notice": 26,
+  "call_page": 5
+ },
+ "words_median": 48.0,
+ "n_docs": 132,
+ "n_passages": 8976,
+ "n_questions": 1348,
+ "annotation": {
+  "questions": 30,
+  "draft_facts": 102,
+  "correct": 93,
+  "fix": 2,
+  "drop": 7,
+  "added": 3,
+  "final_facts": 98,
+  "support": {
+   "unsupported": 20,
+   "supported": 77,
+   "contradicted": 1
+  },
+  "gold": 87,
+  "gold_median": 2.5,
+  "gold_max": 8,
+  "no_evidence": 1,
+  "gold_by_source": {
+   "candidate": 62,
+   "answer_match": 21,
+   "search": 4
+  },
+  "gold_by_draft_label": {
+   "djelomicna": 60,
+   "not_candidate": 25,
+   "potpuna": 2
+  }
+ },
+ "scenarios": {
+  "S0": {
+   "natural": 29,
+   "synthetic": 0,
+   "na": 1
+  },
+  "S1": {
+   "natural": 29,
+   "synthetic": 0,
+   "na": 1
+  },
+  "S2": {
+   "natural": 2,
+   "synthetic": 21,
+   "na": 7
+  },
+  "S3": {
+   "natural": 9,
+   "synthetic": 0,
+   "na": 21
+  },
+  "S4": {
+   "natural": 0,
+   "synthetic": 21,
+   "na": 9
+  },
+  "S5": {
+   "natural": 29,
+   "synthetic": 0,
+   "na": 1
+  },
+  "E2E": {
+   "natural": 30,
+   "synthetic": 0,
+   "na": 0
+  }
+ }
+}
