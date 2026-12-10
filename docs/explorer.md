@@ -1,4 +1,4 @@
-# Pilot explorer (read-only)
+# Pilot explorer (read-only, plus the Simulator page)
 
 A local Streamlit app that shows everything the pilot produced in one place: main tables and
 figures, every context, the full detail of a question, risk-coverage curves with the ranking
@@ -15,6 +15,8 @@ missing); the page tests (every page × both runs × both judges) use Streamlit'
 only in the review venv.
 
 ## Rules
+
+The rules below hold for every page except **Simulator** (see its section).
 
 - **Read only.** It opens files in `data/`, `results/`, `thesis/` and `docs/natural_cases.md` for
   reading and never writes to them (a test blocks every write mode while the loaders run).
@@ -110,6 +112,40 @@ them (`SCEN_HR`, `METHOD_HR` in `views.py`).
 6. **Utemeljenost**: the 20 checked claims with decisions and provenance (proposed by Claude,
    reviewed and accepted by M.P.); a click on a 2×2 cell lists those answers (and warns if the
    list does not match the count in the file).
+
+7. **Simulator** (10 Dec 2026, Marija's request): see the next section.
+
+## Simulator page
+
+Pick a pilot question and a generator, build a context, generate, and see how XES decides.
+Code: `src/croer/explore/simulator_view.py` (UI), `src/croer/simulator/core.py` (queue, PBS
+control, scoring, judge), `src/croer/simulator/worker.py` (GPU), `scripts/supek/simulator_worker.pbs`.
+
+- **Context**: load a pilot situation (S0–S5, E2E, B0), retrieve with a method
+  (`croer.retrieval.hybrid`: RRF, RRF raw, BM25 lemma/raw, BGE-M3, RRF + reranker where scores
+  exist; k ≤ 6), or add/remove passages by hand (gold, top-20 of a method, BM25 search in the valid
+  documents, passages from versions not valid on the question date for a manual S3). A passage
+  text can be edited (e.g. a wrong number); it is then marked synthetic with `edited_from` and its
+  relevance uses the source vector, as in the pilot. At most 6 passages (Shapley needs 2^k calls).
+- **Generation**: pilot-v2 settings (always answer, max 512 tokens, temperature 0, seed 42). If
+  the context is identical to a pilot-v2 context (same passage ids and texts), the stored pilot
+  record (with its Astra v3 verdict) is shown and no GPU is used. Otherwise the request goes to a
+  file queue (`results/simulator/queue/<model>/`) and the GPU worker runs
+  `croer.generation.runner.run_model` on it (answer, sufficiency over all subsets, contradiction,
+  support, answer log-probs; same LLM cache as the pilot). Results: `results/simulator/out/<id>/`.
+- **GPU worker**: started by the "Pokreni GPU" button (qsub, 1 GPU, walltime 2 h), one model per
+  job; stops after 30 idle minutes, on "Ugasi GPU" (stop file + qdel) or at walltime. Worker
+  state: `results/simulator/workers/<model>.json`; log: `results/simulator/logs/`.
+- **XES**: `croer.decision.features` on the new record, then the pilot XES (M6, Astra v3,
+  correct ≥ 0.5) exported as plain numbers by `scripts/pilot/export_xes_folds.py`
+  (`results/simulator/xes_models.json`; checked against the stored pilot scores, max difference
+  2e-16). A pilot question is scored by the fold that left it out, as in the pilot. The page shows
+  the probability, a threshold slider (no threshold has been chosen; default 0.5), the
+  per-feature contribution (coefficient × standardised value, in log-odds), Shapley/LOO per
+  passage, A2/A3/A4, and percentiles against the pilot contexts of that model.
+- **Judge**: only on a click ("Ocijeni Astrom"), Astra v3 with the judge-of-record settings,
+  cached. Paid (about 0.01 USD per answer).
+- **Never** offers validation or test questions (only the 30 pilot questions, all train).
 
 ## Files it reads
 

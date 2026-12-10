@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import streamlit as st
 
+from croer.explore import simulator_view as SV
 from croer.explore import views as V
 
 st.set_page_config(page_title="Pregled pilota", layout="wide")
@@ -18,6 +19,7 @@ V.PAGES.update({
     "krivulje": st.Page(V.page_curves, title="Krivulje", url_path="krivulje"),
     "sudac": st.Page(V.page_judge, title="Sudac", url_path="sudac"),
     "utemeljenost": st.Page(V.page_grounded, title="Utemeljenost", url_path="utemeljenost"),
+    "simulator": st.Page(SV.page_simulator, title="Simulator", url_path="simulator"),
 })
 
 V.check_token()

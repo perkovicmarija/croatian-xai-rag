@@ -1,0 +1,21 @@
+#!/bin/bash
+#PBS -N sim_worker
+#PBS -q gpu
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64GB
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Simulator GPU worker (pilot explorer, page "Simulator"): one generator, answers the queued
+# requests in results/simulator/queue/<MODEL>/, stops after 30 idle minutes or on a stop file.
+# Started by the app: qsub -v MODEL=qwen scripts/supek/simulator_worker.pbs
+cd "$PBS_O_WORKDIR"
+export WORK=/lustre/scratch/mperkovi2
+export HF_HOME=$WORK/hf_cache
+export HF_HUB_OFFLINE=1
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+MODEL=${MODEL:?set MODEL}
+mkdir -p results/simulator/logs
+apptainer exec --nv -B /lustre --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" \
+  --env HF_HOME=$HF_HOME --env HF_HUB_OFFLINE=1 --env PBS_JOBID="$PBS_JOBID" \
+  "$SIF" python3 -m croer.simulator.worker --model "$MODEL" \
+  > "results/simulator/logs/worker_${MODEL}_${PBS_JOBID%%.*}.log" 2>&1
