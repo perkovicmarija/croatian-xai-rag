@@ -1,7 +1,7 @@
 # Project status
 
 Read this at the start of every session; update it at the end of every task (CLAUDE.md).
-Last updated: **9 Dec 2026**.
+Last updated: **10 Dec 2026**.
 
 ## Current state
 
@@ -148,6 +148,16 @@ Last updated: **9 Dec 2026**.
 2d. **Pilot figures for Marija** (9 Dec): `thesis/figures/pilot/hr/` (decimal comma) and
    `thesis/figures/pilot/en/`; regenerated from results, identical. Pilot PDF and presentation are
    Marija's (maintained elsewhere), not touched here.
+2e. **Draft model for the full annotation, Luna vs Astra** (9–10 Dec, Marija's request):
+   `scripts/pilot/draft_compare.py`; table in `thesis/notes/2026-12-09-draft-luna-vs-astra.md`;
+   criterion fixed before the results in `docs/decisions.md` (commit 193d912). New candidate pool
+   with BM25 on the official answer text (84/87 gold in the pool, was 62). **Waiting for
+   Marija**: check `data/annotations/draft_compare_fact_match_check.md` (Sol's fact matchings);
+   decision after the supervisor meeting. Nothing decided.
+2f. **Simulator page in the explorer** (10 Dec, Marija's request): own context for a pilot
+   question, GPU worker started from the app (`scripts/supek/simulator_worker.pbs`, file queue in
+   `results/simulator/`), pilot XES folds (`scripts/pilot/export_xes_folds.py`, exact), Astra
+   judge on click. Docs in `docs/explorer.md`. First GPU test: job 2252074.
 3. **Meeting with the supervisor around 15 Dec**: workshop decision (SlavicNLP 9 Jan 2027),
    open points in `docs/decisions.md` ("Open after the pilot": 3 and 7 still open). Update the
    pilot PDF and presentation from `pilot_report.md` (not yet done for the 9 Dec changes).
@@ -157,6 +167,7 @@ Last updated: **9 Dec 2026**.
 
 ## Jobs in progress
 
+- **10 Dec**: 2252074 (simulator worker, Qwen, test request `20261210-133822-db6618`).
 - **Queued (9 Dec)**: 2248307 (Qwen3.5-27B smoke, 2 GPUs), 2249808 (27B full pilot-v2 run,
   held until 2248307 succeeds).
 - 8 Dec: 2248034 (pilot-v1 generation), 2248118 (lemmas), 2248119 (embeddings,
