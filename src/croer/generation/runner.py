@@ -65,10 +65,14 @@ class Backend:
         s = cfg["serving"]
         self.key, self.hf_id = model_key, g["hf_id"]
         self.kw = g.get("chat_template_kwargs") or {}
-        path = os.path.dirname(hf_hub_download(self.hf_id, "config.json", local_files_only=True))
+        # pinned revision (configs/models.yaml) for models downloaded at a fixed commit, whose
+        # cache has no refs/main; None = the default branch as before
+        rev = g.get("revision")
+        path = os.path.dirname(hf_hub_download(self.hf_id, "config.json", revision=rev,
+                                               local_files_only=True))
         self.revision = path.rstrip("/").split("/")[-1]
         self.max_model_len = g.get("max_model_len", s["max_model_len"])
-        self.llm = LLM(model=self.hf_id, dtype=s["dtype"], max_model_len=self.max_model_len,
+        self.llm = LLM(model=self.hf_id, revision=rev, tokenizer_revision=rev, dtype=s["dtype"], max_model_len=self.max_model_len,
                        gpu_memory_utilization=s["gpu_memory_utilization"],
                        enable_prefix_caching=s["enable_prefix_caching"],
                        tensor_parallel_size=g.get("tensor_parallel_size", 1),

@@ -18,7 +18,9 @@ generators:
     # Larger model for pilot-v2 (8 Dec 2026): same family as qwen, so the comparison isolates
     # model size. bf16 weights about 55.6 GB -> 2 x A100 40 GB with tensor parallelism.
     hf_id: Qwen/Qwen3.5-27B
-    # downloaded revision 81a287ca (the runner records the snapshot actually loaded)
+    # downloaded at a fixed revision (the cache has no refs/main, so it must be pinned;
+    # jobs 2248307 and 2249808 failed on 13 Dec 2026 without it)
+    revision: 81a287ca484a5e71148f5beb7f367bb5286d70f9
     chat_template_kwargs: {enable_thinking: false}
     tensor_parallel_size: 2
 
