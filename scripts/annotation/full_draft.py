@@ -14,8 +14,9 @@ Steps:
 2. estimate (dev venv): exact prompt sizes of every call, tokens calibrated on the pilot Astra
    calls (prompt tokens per character; mean completion tokens per call type), provisional prices
    from configs/azure.yaml -> results/annotation/full_draft_estimate.json. NOTHING is sent.
-3. draft (container Python, login node, network): ONLY after Marija's OK
-   -> data/annotations/full_evidence_draft_astra.jsonl
+3. draft (container Python, login node, network): ONLY after Marija's OK. Decision 14 Dec 2026:
+   Luna, top 20, budget 15 USD (the run stops at the budget)
+   -> data/annotations/full_evidence_draft_{luna,astra}.jsonl
 4. sample (dev venv): 100 random questions for Marija's check, proportional to call x split
    -> data/annotations/full_draft_check_sample.json
 """
@@ -31,13 +32,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pilot"))
 
-from draft_compare import REASONING_PARAMS, valid_answer
+from draft_compare import LUNA_PARAMS, REASONING_PARAMS, valid_answer
 from evidence_draft import TOP_K, candidates_for, load_jsonl, parse_json
 
 from croer.paths import ANNOTATIONS_DIR, CORPUS_PATH, DATA_DIR, EVAL_PATH, PROJECT_ROOT, RESULTS_DIR
 
 CANDS = DATA_DIR / "interim" / "full_candidates_v2.jsonl"
-DRAFT = ANNOTATIONS_DIR / "full_evidence_draft_astra.jsonl"
+DRAFTS = {"astra": ANNOTATIONS_DIR / "full_evidence_draft_astra.jsonl",
+          "luna": ANNOTATIONS_DIR / "full_evidence_draft_luna.jsonl"}
+DEPLOY = {"astra": "judge_astra", "luna": "judge"}
+PARAMS = {"astra": REASONING_PARAMS, "luna": LUNA_PARAMS}
+MAX_REPEATS = 3  # a malformed JSON answer is asked again up to 3 more times (Marija, 14 Dec)
 EST = RESULTS_DIR / "annotation" / "full_draft_estimate.json"
 SAMPLE = ANNOTATIONS_DIR / "full_draft_check_sample.json"
 SPLITS = DATA_DIR / "splits" / "splits.json"
@@ -193,7 +198,13 @@ def estimate() -> None:
 
 
 # ---------------------------------------------------------------- 3. draft (needs Marija's OK)
-def draft(confirmed: bool) -> None:
+def draft(model: str, confirmed: bool, budget_usd: float) -> None:
+    """Decision 14 Dec 2026: Luna, top 20, budget 15 USD. Every candidate's rating is stored.
+    A malformed JSON answer is asked again with `repeat` = 1..MAX_REPEATS (a new cache entry; the
+    request sent is identical). The run stops before a network call once the cost of the network
+    calls made in this run reaches the budget (cache hits cost nothing)."""
+    import threading
+
     if not confirmed:
         sys.exit("refusing: run with --confirmed only after Marija's OK on the cost estimate")
     from croer.annotation import prompts as P
@@ -201,16 +212,42 @@ def draft(confirmed: bool) -> None:
     from croer.azure.core import RetryPolicy
     from croer.provenance import git_hash
 
-    chat = AzureChat(deployment="judge_astra")
+    chat = AzureChat(deployment=DEPLOY[model])
     chat.policy = RetryPolicy(max_attempts=10, base_delay=5.0, max_delay=120.0)
+    params = PARAMS[model]
     js = jobs()
-    print(f"{len(js)} calls", flush=True)
+    print(f"{model}: {len(js)} calls, budget {budget_usd} USD", flush=True)
+    spent = {"usd": 0.0, "n": 0}
+    lock = threading.Lock()
+
+    class BudgetExceeded(RuntimeError):
+        pass
+
+    def call(user: str, repeat: int | None):
+        with lock:
+            if spent["usd"] >= budget_usd:
+                raise BudgetExceeded(f"budget {budget_usd} USD reached")
+        rec = chat.complete([{"role": "system", "content": P.SYSTEM},
+                             {"role": "user", "content": user}], repeat=repeat, **params)
+        if not rec.get("cached"):
+            with lock:
+                spent["usd"] += (rec.get("usage") or {}).get("cost_usd") or 0
+                spent["n"] += 1
+                if spent["n"] % 1000 == 0:
+                    print(f"{spent['n']} network calls, {spent['usd']:.2f} USD", flush=True)
+        return rec
 
     def ask(j):
-        rec = chat.complete([{"role": "system", "content": P.SYSTEM},
-                             {"role": "user", "content": j[3]}], **REASONING_PARAMS)
-        text = message_text(rec)
-        return {"parsed": parse_json(text), "raw": text, "key": rec["key"]}
+        tries = []
+        for rep in (None, *range(1, MAX_REPEATS + 1)):
+            rec = call(j[3], rep)
+            text = message_text(rec)
+            parsed = parse_json(text)
+            tries.append(rec["key"])
+            if parsed is not None:
+                break
+        return {"parsed": parsed, "raw": text, "key": rec["key"], "attempts": len(tries),
+                "keys": tries}
 
     t0 = time.monotonic()
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
@@ -229,25 +266,36 @@ def draft(confirmed: bool) -> None:
         r = by_q[q["question_id"]]
         lines.append({
             "question_id": q["question_id"], "call": q["call"],
-            "split": split.get(q["question_id"]), "status": "draft", "draft_model": "astra",
+            "split": split.get(q["question_id"]), "status": "draft", "draft_model": model,
             "key_facts": (r["facts"]["parsed"] or {}).get("kljucne_cinjenice", []),
             "key_facts_parse_error": None if r["facts"]["parsed"] else r["facts"]["raw"],
             "key_facts_cache_key": r["facts"]["key"],
+            "key_facts_attempts": r["facts"]["attempts"],
             "key_facts_prompt_version": (P.KEY_FACTS_AMENDED_VERSION
                                          if q.get("answer_amendments") else P.PROMPT_VERSION),
             "support_reference": "valid answer (latest amendment if amended)",
+            "evidence_rule": "not applied: every candidate's rating is stored; the rule "
+                             "(all full+partial, or top 3) is chosen later",
             "candidates": [{**c, "support": (s["parsed"] or {}).get("podrska"),
                             "rationale": (s["parsed"] or {}).get("obrazlozenje"),
                             "parse_error": None if s["parsed"] else s["raw"],
-                            "judge_cache_key": s["key"]}
+                            "attempts": s["attempts"], "judge_cache_key": s["key"]}
                            for c in cands[q["question_id"]]["candidates"]
                            for s in [r["support"][c["passage_id"]]]],
             "judge": {"model": chat.dep_cfg["model"],
-                      "model_version": chat.dep_cfg["model_version"],
-                      "params": REASONING_PARAMS, "prompt_version": P.PROMPT_VERSION},
+                      "model_version": chat.dep_cfg["model_version"], "params": params,
+                      "prompt_version": P.PROMPT_VERSION, "max_repeats": MAX_REPEATS},
             "created_at": time.strftime("%Y-%m-%d"), "git_hash": gh})
-    write_jsonl(DRAFT, lines)
-    print("stats", chat.stats, "hours", round((time.monotonic() - t0) / 3600, 2), "->", DRAFT)
+    write_jsonl(DRAFTS[model], lines)
+    n_err = sum(bool(x["key_facts_parse_error"]) for x in lines) + sum(
+        bool(c["parse_error"]) for x in lines for c in x["candidates"])
+    run = {"model": model, "calls": len(js), "stats": chat.stats, "network_usd": spent["usd"],
+           "budget_usd": budget_usd, "hours": round((time.monotonic() - t0) / 3600, 2),
+           "parse_errors_after_repeats": n_err,
+           "repeated_calls": sum(r["attempts"] > 1 for r in res)}
+    (RESULTS_DIR / "annotation" / f"full_draft_run_{model}.json").write_text(
+        json.dumps(run, indent=1))
+    print(run, "->", DRAFTS[model])
 
 
 # ---------------------------------------------------------------- 4. sample for Marija
@@ -277,9 +325,11 @@ def sample(n: int = 100) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("step", choices=["candidates", "estimate", "draft", "sample"])
+    ap.add_argument("--model", choices=sorted(DRAFTS), default="luna")
     ap.add_argument("--confirmed", action="store_true")
+    ap.add_argument("--budget-usd", type=float, default=15.0)
     a = ap.parse_args()
     if a.step == "draft":
-        draft(a.confirmed)
+        draft(a.model, a.confirmed, a.budget_usd)
     else:
         {"candidates": candidates, "estimate": estimate, "sample": sample}[a.step]()
