@@ -12,7 +12,7 @@
 Steps run where their resources are: `candidates` in the dev venv (needs the embeddings from
 scripts/supek/embed_bge_m3.pbs), `judge` with the container's Python on the login node (network).
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/evidence_draft.py candidates
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/evidence_draft.py candidates
     apptainer exec -B /lustre --env PYTHONPATH=$PWD/src $SIF python3 scripts/pilot/evidence_draft.py judge
 """
 

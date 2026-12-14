@@ -3,7 +3,7 @@ croer.evaluation.judge.corpus_scores (no judge calls). Used after the fixes of 9
 correct_from_facts for every question (supported facts + wrong claims); the judge's own overall
 verdict is kept as correct_judge.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/rescore_judged.py pilot-v1-c2 pilot-v2
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/rescore_judged.py pilot-v1-c2 pilot-v2
 """
 
 import json

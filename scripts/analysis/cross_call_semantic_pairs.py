@@ -6,7 +6,7 @@ For every Tranzicija 2024 question: its nearest Tranzicija 2022 question; kept w
 THRESHOLD, also mutual nearest neighbours are marked. Output:
 data/processed/analysis/cross_call_semantic_pairs.jsonl (not in git) and a summary on stdout.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/analysis/cross_call_semantic_pairs.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/analysis/cross_call_semantic_pairs.py
 """
 
 from __future__ import annotations

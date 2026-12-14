@@ -25,7 +25,7 @@ Decision 2026-11-18 (docs/decisions.md). Pipeline per PDF:
    record says which source was used, and every fallback is logged.
 
 Run (login node, dev venv; Azure misses are fetched through the container):
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python -m croer.ingestion.pdf_layout \
+    PYTHONPATH=src $WORK/venvs/dev/bin/python -m croer.ingestion.pdf_layout \
         --docling-json <docling.json> --pdf <file.pdf> --out-dir <dir>
 """
 
@@ -549,7 +549,7 @@ def azure_page_tables(pdf: Path, page_no: int) -> list[dict]:
     try:
         rec = rec or AzureLayout().analyze(pdf, pages=str(page_no))
     except (OSError, ValueError):  # dev venv has no SSL (URLError): send from the container
-        sif = "/lustre/scratch/mperkovi2/containers/vllm-0.32.0-cu129.sif"
+        sif = os.path.expandvars("${WORK}/containers/vllm-0.32.0-cu129.sif")
         code = ("import sys; from pathlib import Path; from croer.azure import AzureLayout; "
                 "AzureLayout().analyze(Path(sys.argv[1]), pages=sys.argv[2])")
         subprocess.run(["apptainer", "exec", "-B", "/lustre", "--env",

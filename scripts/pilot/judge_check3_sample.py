@@ -8,7 +8,7 @@ seed 42: 14 / 13 / 13 answers for Qwen / Gemma / EuroLLM, alternating the runs, 
 scenarios (S0–S5, E2E, B0), at most 2 items per question in the whole sample. Random order.
 Model, run and scenario are in the key file only.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/judge_check3_sample.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/judge_check3_sample.py
 """
 
 from __future__ import annotations

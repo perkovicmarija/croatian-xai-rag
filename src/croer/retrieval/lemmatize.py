@@ -22,7 +22,8 @@ from croer.provenance import git_hash
 from croer.retrieval.embed import passage_text
 
 OUT = RESULTS_DIR / "lemmas" / "classla-hr"
-CLASSLA_DIR = os.environ.get("CLASSLA_RESOURCES_DIR", "/lustre/scratch/mperkovi2/classla_resources")
+CLASSLA_DIR = os.environ.get("CLASSLA_RESOURCES_DIR",
+                             os.path.expandvars("${WORK}/classla_resources"))
 
 
 def pipeline():

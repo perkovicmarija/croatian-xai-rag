@@ -6,7 +6,7 @@ the PDF text layer inside each cell box (exact characters, struck text included;
 marks struck and highlighted text again from the page). The draft is then compared with the page
 image (source.png) and corrected by hand before it is copied to data/annotations/table_fixes/.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/parsing/table_fix_draft.py \
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/parsing/table_fix_draft.py \
         npoo_ki npoo_ki_annex5_amend2 7 [--table 0]
 
 Output: data/interim/table_fix_drafts/<doc_id>_p<page>_t<k>.json and .md (rendered table).

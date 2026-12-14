@@ -6,7 +6,7 @@
               heading levels, table checks, Azure fallback -> data/interim/layout_check/<id>/
               (blocks.jsonl, clean.md, review.md, summary.json, source.png) and index.tsv
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/parsing/layout_check.py select
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/parsing/layout_check.py select
 """
 
 from __future__ import annotations

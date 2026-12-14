@@ -4,7 +4,7 @@ number = position in judge_check_sample.jsonl, fact numbers = the app's (`br`). 
 official answer, the key facts with corpus support and the system answer; no model, scenario,
 run, judge verdicts or passages.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/export_judge_check_blind.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/export_judge_check_blind.py
 """
 
 import json

@@ -2,7 +2,7 @@
 review decisions): fact decisions, gold passages per question, questions without evidence, and
 gold passages that were not among the draft candidates.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/review_stats.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/review_stats.py
 Output: results/pilot/review_stats.json (+ summary on stdout).
 """
 

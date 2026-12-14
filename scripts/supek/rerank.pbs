@@ -6,7 +6,7 @@
 #PBS -l walltime=02:00:00
 #PBS -j oe
 cd "$PBS_O_WORKDIR"
-export WORK=/lustre/scratch/mperkovi2
+export WORK=${WORK:-/lustre/scratch/$USER}
 SIF=$WORK/containers/vllm-0.32.0-cu129.sif
 SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
 apptainer exec -B /lustre --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" --env OMP_NUM_THREADS=16 \

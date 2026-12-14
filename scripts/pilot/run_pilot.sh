@@ -11,7 +11,7 @@ set -euo pipefail
 RUN=${1:?usage: run_pilot.sh RUN [question ids...]}
 shift || true
 QS="$*"
-WORK=/lustre/scratch/mperkovi2
+WORK=${WORK:-/lustre/scratch/$USER}
 SIF=$WORK/containers/vllm-0.32.0-cu129.sif
 DEV=$WORK/venvs/dev/bin/python
 PILOT_PY="apptainer exec -B /lustre --env PYTHONPATH=$PWD/src $SIF $WORK/venvs/pilot/bin/python"

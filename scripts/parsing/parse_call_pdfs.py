@@ -12,7 +12,7 @@
 
 Legal acts are not parsed here (they will be parsed from HTML by article).
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/parsing/parse_call_pdfs.py list
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/parsing/parse_call_pdfs.py list
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ def assemble(calls: list[str]) -> None:
 def fetch_azure(calls: list[str]) -> None:
     import subprocess
 
-    sif = "/lustre/scratch/mperkovi2/containers/vllm-0.32.0-cu129.sif"
+    sif = "$WORK/containers/vllm-0.32.0-cu129.sif"
     code = ("import sys; from pathlib import Path; from croer.azure import AzureLayout; "
             "a = AzureLayout(); pdf = Path(sys.argv[1]); "
             "[print(pdf.name, p, a.analyze(pdf, pages=p)['cached']) for p in sys.argv[2:]]")

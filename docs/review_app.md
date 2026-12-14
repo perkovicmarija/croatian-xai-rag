@@ -19,7 +19,7 @@ The app runs on the login node. It is light: no model, no GPU, only BM25 over th
 memory. From `~/croatian-xai-rag`:
 
 ```
-PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.review data/annotations/pilot_evidence_draft.jsonl
+PYTHONPATH=src $WORK/venvs/review/bin/python -m croer.review data/annotations/pilot_evidence_draft.jsonl
 ```
 
 The command prints a URL of the form `http://127.0.0.1:<port>/?token=<random>`.
@@ -33,7 +33,7 @@ To open the app:
 - **VS Code Remote-SSH**: VS Code forwards the port automatically ("Ports" tab). Open the printed
   URL, keeping the token. If VS Code chose another local port, change the port in the URL.
 - **Plain SSH from Windows PowerShell** (alternative):
-  `ssh -L 8501:127.0.0.1:<port> mperkovi2@<supek login host>`, then open
+  `ssh -L 8501:127.0.0.1:<port> <user>@<supek login host>`, then open
   `http://127.0.0.1:8501/?token=...` locally.
 
 Stop the app with Ctrl+C in the terminal. Nothing is lost: see "Saving".
@@ -138,7 +138,7 @@ Decisions record (`review-decisions-v1`):
 When every question is done, build the final file:
 
 ```
-PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/finalize_review.py
+PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/finalize_review.py
 ```
 
 This writes `data/annotations/pilot_evidence.jsonl` (`reviewed-evidence-v1`), which the pilot
@@ -161,14 +161,14 @@ Commit and push the output immediately (CLAUDE.md rule 14).
 
 ## Environment
 
-The review venv is `/lustre/scratch/mperkovi2/venvs/review` (19 Nov 2026). It uses the login
+The review venv is `$WORK/venvs/review` (19 Nov 2026). It uses the login
 node's `/usr/bin/python3.11`, which has SSL, and has streamlit 1.67.0, numpy, pyyaml and pytest.
 It was installed with uv from the dev venv. It runs outside the container, so `git` is available
 for the commits.
 
 ```
-/usr/bin/python3.11 -m venv --without-pip /lustre/scratch/mperkovi2/venvs/review
-/lustre/scratch/mperkovi2/venvs/dev/bin/uv pip install --python /lustre/scratch/mperkovi2/venvs/review/bin/python streamlit numpy pyyaml pytest
+/usr/bin/python3.11 -m venv --without-pip $WORK/venvs/review
+$WORK/venvs/dev/bin/uv pip install --python $WORK/venvs/review/bin/python streamlit numpy pyyaml pytest
 ```
 
 ## Judge check (blind)
@@ -176,7 +176,7 @@ for the commits.
 The second mode of the app is the manual check of the LLM answer judge (plan §8). Start it with:
 
 ```
-PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.review --judge data/annotations/judge_check_sample.jsonl
+PYTHONPATH=src $WORK/venvs/review/bin/python -m croer.review --judge data/annotations/judge_check_sample.jsonl
 ```
 
 - **Sample**: `data/annotations/judge_check_sample.jsonl`, 150 answers, frozen (seed 42) and built

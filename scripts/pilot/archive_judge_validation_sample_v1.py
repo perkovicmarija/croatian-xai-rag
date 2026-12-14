@@ -11,7 +11,7 @@ The sample file holds only what the rater needs (question, official answer, key 
 model, scenario and Luna's verdict are NOT in it, so the review app cannot show them. The link
 to the run is kept in a separate key file used only by scripts/pilot/judge_agreement.py.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/judge_validation_sample.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/judge_validation_sample.py
 """
 
 from __future__ import annotations

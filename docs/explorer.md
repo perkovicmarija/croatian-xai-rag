@@ -39,7 +39,7 @@ numbers for all four pilot-v2 variants). The explorer only reads them.
 On the Supek login node, from `~/croatian-xai-rag`:
 
 ```
-PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/review/bin/python -m croer.explore
+PYTHONPATH=src $WORK/venvs/review/bin/python -m croer.explore
 ```
 
 It prints `Open: http://127.0.0.1:<port>/?token=<token>`. The port is the first free one from
@@ -59,11 +59,11 @@ printed URL with the port changed to 18601). A local port above 10000 avoids the
 "bind … Permission denied" error seen with 8501.
 
 The tunnel must reach the same login node the app runs on. The app prints nothing about the
-node; check with `hostname` in the Supek terminal (on 9 Dec 2026: `x3000c0s27b0n0`). If the
+node; check with `hostname` in the Supek terminal. If the
 `supek` alias lands on another node, go through it explicitly:
 
 ```
-ssh -L 18601:127.0.0.1:8601 -J supek mperkovi2@x3000c0s27b0n0.hsn.hpc.srce.hr
+ssh -L 18601:127.0.0.1:8601 -J supek <user>@<login node>
 ```
 
 In VS Code Remote-SSH the port can also be forwarded from the "Ports" tab.

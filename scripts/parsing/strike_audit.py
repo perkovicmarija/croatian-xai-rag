@@ -5,7 +5,7 @@ For each such segment: page, coverage, the characters it crosses and how far it 
 Output: data/interim/strike_audit.tsv (one row per rejected candidate). Runs as part of a PBS
 job or on the login node (PyMuPDF only).
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/parsing/strike_audit.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/parsing/strike_audit.py
 """
 
 from __future__ import annotations

@@ -8,7 +8,7 @@
 # requests in results/simulator/queue/<MODEL>/, stops after 30 idle minutes or on a stop file.
 # Started by the app: qsub -v MODEL=qwen scripts/supek/simulator_worker.pbs
 cd "$PBS_O_WORKDIR"
-export WORK=/lustre/scratch/mperkovi2
+export WORK=${WORK:-/lustre/scratch/$USER}
 export HF_HOME=$WORK/hf_cache
 export HF_HUB_OFFLINE=1
 SIF=$WORK/containers/vllm-0.32.0-cu129.sif

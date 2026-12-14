@@ -7,7 +7,7 @@
 # Run from the repository root:  qsub scripts/supek/smoke_test.pbs
 cd "$PBS_O_WORKDIR"
 
-export WORK=/lustre/scratch/mperkovi2
+export WORK=${WORK:-/lustre/scratch/$USER}
 export HF_HOME=$WORK/hf_cache
 export HF_HUB_OFFLINE=1            # compute nodes use already downloaded models only
 SIF=$WORK/containers/vllm-0.32.0-cu129.sif

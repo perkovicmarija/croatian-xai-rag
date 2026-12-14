@@ -12,7 +12,7 @@ Steps (all LLM calls cached; temperature 0, seed 42):
             -> results/hyde/eval.json (+ table)
 
     qsub scripts/supek/hyde.pbs
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/hyde.py eval
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/hyde.py eval
 """
 
 from __future__ import annotations

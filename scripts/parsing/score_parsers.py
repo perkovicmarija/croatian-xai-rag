@@ -11,7 +11,7 @@ Per page and engine:
               words such as "veličinipoduzeća" lower both)
 Writes data/interim/parsing_comparison/scores.tsv.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/parsing/score_parsers.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/parsing/score_parsers.py
 """
 
 from __future__ import annotations

@@ -9,7 +9,7 @@ evidence passages (text + source), each with a checkbox. Passages judged "potpun
 still be ticked). After Marija's review the ticks are read back into the final annotations
 (`read` step, later).
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/review_file.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/review_file.py
 """
 
 from __future__ import annotations

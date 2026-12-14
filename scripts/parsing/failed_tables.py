@@ -14,7 +14,7 @@ Priority: KI (pilot) first, then by the number of referring answers.
 Output: data/interim/failed_tables/groups.tsv and one folder per group
 (<rank>_<id>/: table.md from each version, source.png of the first version, refs.txt).
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/parsing/failed_tables.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/parsing/failed_tables.py
 """
 
 from __future__ import annotations

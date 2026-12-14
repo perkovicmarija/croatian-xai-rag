@@ -1,6 +1,6 @@
 """Final pilot annotations from the review decisions (see croer/review/finalize.py).
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/finalize_review.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/finalize_review.py
 """
 
 import sys

@@ -7,7 +7,7 @@
 # HyDE on the pilot: hypothetical answers from the three generators, then BGE-M3 vectors and
 # CLASSLA lemmas of them (scripts/pilot/hyde.py). Pilot venv: vLLM (container) + classla.
 cd "$PBS_O_WORKDIR"
-export WORK=/lustre/scratch/mperkovi2
+export WORK=${WORK:-/lustre/scratch/$USER}
 SIF=$WORK/containers/vllm-0.32.0-cu129.sif
 SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
 PY="$WORK/venvs/pilot/bin/python"

@@ -18,7 +18,7 @@ The sample file has only what the rater sees: the question, the official answers
 behind "prikaži") and the system answer. Model, run, scenario and every judge's verdict are in
 the key file, which the review app never reads.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/judge_check_sample.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/judge_check_sample.py
 """
 
 from __future__ import annotations

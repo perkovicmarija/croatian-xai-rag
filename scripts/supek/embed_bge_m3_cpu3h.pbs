@@ -6,7 +6,7 @@
 #PBS -l walltime=03:00:00
 #PBS -j oe
 cd "$PBS_O_WORKDIR"
-export WORK=/lustre/scratch/mperkovi2
+export WORK=${WORK:-/lustre/scratch/$USER}
 export HF_HOME=$WORK/hf_cache
 export HF_HUB_OFFLINE=1
 SIF=$WORK/containers/vllm-0.32.0-cu129.sif

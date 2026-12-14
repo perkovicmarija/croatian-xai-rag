@@ -8,7 +8,7 @@ proportionally to the categories.
 
 Output: data/interim/pilot_proposal.tsv and .json.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/propose_pilot.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/propose_pilot.py
 """
 
 from __future__ import annotations

@@ -380,7 +380,7 @@ def main() -> None:
     for o in outs:
         print(o.relative_to(ROOT))
     if a.pdf:
-        sif = Path(os.environ.get("WORK", "/lustre/scratch/mperkovi2")) / "containers" / \
+        sif = Path(os.environ["WORK"]) / "containers" / \
             "libreoffice.sif"
         subprocess.run(["apptainer", "exec", "-B", "/lustre", str(sif), "python3",
                         str(ROOT / "scripts" / "thesis" / "docx_to_pdf.py"),

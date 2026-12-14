@@ -2,7 +2,7 @@
 (croer.data.scenarios.REVIEWED, scripts/pilot/judge_answers.py, scripts/pilot/retrieval_eval.py):
 one record per question with `gold_passage_ids`, `key_facts` and the draft candidates.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/finalize_review.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/finalize_review.py
 
 Strict by default: every question must be done and pass the same checks as the app's "Gotovo"
 button, every draft fact must be unchanged since it was reviewed, and every evidence passage must

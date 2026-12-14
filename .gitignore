@@ -52,3 +52,23 @@ logs/
 
 # generated Word drafts (scripts/thesis/build_docx.py)
 thesis/build/
+
+# Private (kept on disk, not published; repository made public 14 Dec 2026):
+# assistant settings, annotations and splits, internal notes and plans, cluster details,
+# unpublished thesis material and results
+.claude/
+CLAUDE.md
+data/annotations/
+data/splits/
+data/raw/npoo_ki/
+docs/status.md
+docs/decisions.md
+docs/mentor_plan_hr.md
+docs/supek.md
+docs/thesis_task.md
+docs/merge_old_repo.md
+docs/natural_cases.md
+docs/qa_document_dependencies.md
+docs/literature/*.pdf
+thesis/
+docs/plan.md

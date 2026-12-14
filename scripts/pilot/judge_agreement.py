@@ -25,7 +25,7 @@ Analyses (percent agreement and Cohen's kappa everywhere):
    "correct >= 0.5". The largest disagreements are listed with question, answer, the rater's and
    every judge's ratings.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/pilot/judge_agreement.py
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/pilot/judge_agreement.py
 Output: results/pilot/judge_agreement.json, results/pilot/judge_agreement.md (tables) and
 results/pilot/judge_disagreements.md
 """

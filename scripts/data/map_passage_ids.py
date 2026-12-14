@@ -3,7 +3,7 @@ a rebuild that changes text shifts them). Per old passage, within the same docum
 passage with identical text ("exact"), else the one with the highest token Jaccard ("fuzzy",
 with the score), else none. Used after the P1/P3 rebuild of 8 Dec 2026.
 
-    PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/data/map_passage_ids.py \
+    PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/data/map_passage_ids.py \
         --old data/processed/archive/corpus-2026-11-18/corpus.jsonl \
         --out data/annotations/passage_id_map_corpus-2026-12-08.jsonl
 Only passages whose id or text changed are written.

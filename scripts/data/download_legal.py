@@ -15,8 +15,8 @@ NN act (entry into force; "osmoga dana od dana objave" = publication + 8 days). 
 30.06.2025). Run (login node, CPU, ~3 minutes):
 
     module load utils/python/3.12.2   # provides libssl for the venv Python
-    /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/data/download_legal.py
-    /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/data/download_legal.py --manifest
+    $WORK/venvs/dev/bin/python scripts/data/download_legal.py
+    $WORK/venvs/dev/bin/python scripts/data/download_legal.py --manifest
 """
 
 from __future__ import annotations

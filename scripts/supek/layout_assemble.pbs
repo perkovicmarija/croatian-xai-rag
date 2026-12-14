@@ -10,5 +10,5 @@
 cd "$PBS_O_WORKDIR"
 export CROER_AZURE_OFFLINE=1
 echo "call: $CALL"
-PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/parsing/parse_call_pdfs.py \
+PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/parsing/parse_call_pdfs.py \
   assemble --call "$CALL"

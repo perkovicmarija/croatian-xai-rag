@@ -5,7 +5,7 @@ Output: data/interim/parsing_comparison/<page_id>/<engine>.{md,txt,json} plus me
 
 Each engine runs in the environment that has it:
   pymupdf  dev venv, login node (CPU, seconds):
-      PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python \
+      PYTHONPATH=src $WORK/venvs/dev/bin/python \
           scripts/parsing/compare_parsers.py --engine pymupdf
   azure    container on the login node (network only; the dev venv has no SSL):
       apptainer exec -B /lustre --env PYTHONPATH=$PWD/src $SIF \
