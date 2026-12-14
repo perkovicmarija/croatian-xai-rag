@@ -15,6 +15,15 @@ decision:
   classifier: logistic_regression
   calibration: isotonic
   target_coverage: 0.80                # pre-specified; never change after looking at test
+  # Evaluation protocol (14 Dec 2026): fit every combiner (XES and its variants) ONCE on the
+  # train questions, freeze it, and evaluate the frozen model on held-out questions
+  # (validation for all decisions, test once at the end). No AURC is computed over a ranking
+  # that pools the scores of several fitted models (cross-validation folds): in the pilot,
+  # leave-one-question-out pooling biased every learned combiner (fold intercept vs held-out
+  # positive rate r = -0.93..-0.97). Single raw signals (A2-A4) need no fitting.
+  fit_on: train
+  evaluate_on: validation
+  pooled_cv_aurc: false
 
 statistics:
   bootstrap_samples: 10000
