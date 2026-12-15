@@ -12,6 +12,7 @@ import json
 import os
 import secrets
 import socket
+import subprocess
 import sys
 from pathlib import Path
 
@@ -71,9 +72,16 @@ def main(argv: list[str] | None = None) -> None:
         dec = ANNOTATIONS_DIR / f"judge_check_ratings{rnd}{slug}.jsonl"
     else:
         dec = default_decisions_path(inp, a.annotator, ANNOTATIONS_DIR)
+    use_git = not a.no_git
+    if use_git and subprocess.run(["git", "check-ignore", "-q", str(dec)], check=False,
+                                  cwd=dec.parent).returncode == 0:
+        # annotations are private since the repository became public (14 Dec 2026): never
+        # commit them; the decisions file is saved on disk only (back it up separately)
+        use_git = False
+        print(f"git: {dec.name} is ignored (private), saved on disk only, not committed")
     cfg = {"input": str(inp), "decisions": str(dec), "annotator": a.annotator,
            "eval": str(Path(a.eval).resolve()), "corpus": str(Path(a.corpus).resolve()),
-           "notes": a.notes, "git": not a.no_git}
+           "notes": a.notes, "git": use_git}
     if a.judge:
         rnd = "" if a.round == 1 else f"_v{a.round}"
         cfg["proposals"] = ("" if a.round >= 3 else
