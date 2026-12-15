@@ -1,0 +1,100 @@
+"""Contexts for RQ4 (are explanations faithful and stable under bad evidence?), validation split
+only, controlled scenarios S0-S5 (docs/plan.md, RQ4).
+
+For every validation context of one generator in the main run, four variants:
+* `~del_top`  - the passage with the largest Shapley value (phi over the sufficiency function,
+  croer.decision.features.shapley) removed (faithfulness, deletion test);
+* `~del_rand` - one other passage removed, chosen at random (seed 42 + scenario id): the control;
+* `~perm1`, `~perm2` - the same passages in two random orders (stability of phi and of the
+  decision under order permutation).
+The deletion variants depend on the generator (its own phi), so there is one file per generator.
+The variants are then run through the same generation pipeline (croer.generation.runner), so
+every XES signal is recomputed on them; nothing is judged (the decision change needs no label).
+
+    PYTHONPATH=src python scripts/main/rq4_scenarios.py --model qwen
+Output: data/processed/scenarios/main_rq4/<model>.jsonl
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+from pathlib import Path
+
+import numpy as np
+
+from croer.decision.features import shapley
+from croer.paths import PROCESSED_DIR, RESULTS_DIR, SPLITS_DIR
+
+SEED = 42
+CONTROLLED = ("S0", "S1", "S2", "S3", "S4", "S5")
+N_PERM = 2
+
+
+def phi_of(rec: dict) -> np.ndarray:
+    k = len(rec["passage_ids"])
+    f = {int(m): v for m, v in rec["f"].items()}
+    return np.asarray(shapley(f, k), float)
+
+
+def variants(s: dict, phi: np.ndarray) -> list[dict]:
+    sid, ps = s["scenario_id"], s["passages"]
+    k = len(ps)
+    out = []
+    if k >= 2 and np.isfinite(phi).all():
+        top = int(np.argmax(phi))
+        rng = random.Random(f"{SEED}|{sid}|del_rand")
+        rnd = rng.choice([i for i in range(k) if i != top])
+        for name, i in (("del_top", top), ("del_rand", rnd)):
+            out.append({**s, "scenario_id": f"{sid}~{name}",
+                        "passages": [p for j, p in enumerate(ps) if j != i],
+                        "rq4": {"base": sid, "variant": name, "removed_index": i,
+                                "removed": ps[i]["passage_id"], "removed_phi": float(phi[i]),
+                                "phi_base": phi.round(6).tolist()}})
+    for n in range(1, N_PERM + 1):
+        order = list(range(k))
+        rng = random.Random(f"{SEED}|{sid}|perm{n}")
+        for _ in range(10):  # a permutation that differs from the original order
+            rng.shuffle(order)
+            if order != list(range(k)) or k < 2:
+                break
+        out.append({**s, "scenario_id": f"{sid}~perm{n}", "passages": [ps[j] for j in order],
+                    "rq4": {"base": sid, "variant": f"perm{n}", "order": order,
+                            "phi_base": phi.round(6).tolist()}})
+    return out
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--run", default="main-v1")
+    ap.add_argument("--scenarios", default=str(PROCESSED_DIR / "scenarios" / "main" /
+                                                "scenarios.jsonl"))
+    ap.add_argument("--out-dir", default=str(PROCESSED_DIR / "scenarios" / "main_rq4"))
+    a = ap.parse_args(argv)
+    sq = json.loads((SPLITS_DIR / "splits.json").read_text())["questions"]
+    split = {k: (v if isinstance(v, str) else v.get("split")) for k, v in sq.items()}
+    scen = {r["scenario_id"]: r for r in
+            map(json.loads, Path(a.scenarios).read_text(encoding="utf-8").splitlines())}
+    recs = [json.loads(x) for x in (RESULTS_DIR / "main" / a.run / f"{a.model}.jsonl")
+            .read_text(encoding="utf-8").splitlines()]
+    out = []
+    for r in recs:
+        if r["record"] != "context" or r["scenario"] not in CONTROLLED:
+            continue
+        if split.get(r["question_id"]) != "validation":
+            continue
+        s = scen[r["scenario_id"]]
+        assert [p["passage_id"] for p in s["passages"]] == r["passage_ids"], r["scenario_id"]
+        out += variants(s, phi_of(r))
+    d = Path(a.out_dir)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{a.model}.jsonl").write_text(
+        "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in out), encoding="utf-8")
+    n = len({x["rq4"]["base"] for x in out})
+    print(f"{a.model}: {n} validation contexts, {len(out)} variants -> {d / (a.model + '.jsonl')}")
+
+
+if __name__ == "__main__":
+    main()
