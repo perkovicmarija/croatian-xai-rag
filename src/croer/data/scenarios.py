@@ -25,7 +25,9 @@ Synthetic passages never enter the corpus: they live only in the scenario files,
 `synthetic = true` and ids ending in "~syn".
 
     PYTHONPATH=src python -m croer.data.scenarios --pilot [--questions ...]
-Output: data/processed/scenarios/pilot/{scenarios.jsonl, synthetic_passages.jsonl, meta.json}
+    PYTHONPATH=src python -m croer.data.scenarios --split train validation \
+        --annotations data/annotations/full_evidence_draft_luna.jsonl --out data/processed/scenarios/main
+Output: <out>/{scenarios.jsonl, synthetic_passages.jsonl, meta.json}
 """
 
 from __future__ import annotations
@@ -392,11 +394,36 @@ class Builder:
         return out
 
 
-def load_annotations(qids: list[str]) -> dict[str, dict]:
-    path = REVIEWED if REVIEWED.exists() else DRAFT
-    anns = {json.loads(x)["question_id"]: json.loads(x)
-            for x in path.read_text(encoding="utf-8").splitlines()}
+def _read_jsonl(path) -> dict[str, dict]:
+    return {r["question_id"]: r for r in
+            (json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip())}
+
+
+def load_annotations(qids: list[str], draft=None) -> dict[str, dict]:
+    """Gold evidence per question. Without `draft` (pilot): the reviewed pilot annotation if it
+    exists, else the pilot draft. With `draft` (full set): the reviewed pilot annotation for the
+    questions it covers, the given draft file (e.g. the Luna full-set draft) for the rest."""
+    if draft is None:
+        path = REVIEWED if REVIEWED.exists() else DRAFT
+        anns = _read_jsonl(path)
+        return {q: anns[q] for q in qids}
+    anns = _read_jsonl(draft)
+    if REVIEWED.exists():
+        anns.update(_read_jsonl(REVIEWED))
+    missing = [q for q in qids if q not in anns]
+    if missing:
+        raise SystemExit(f"{len(missing)} questions have no annotation, e.g. {missing[:3]}")
     return {q: anns[q] for q in qids}
+
+
+def split_questions(splits: list[str]) -> list[str]:
+    """Question ids of the given frozen splits (data/splits/splits.json), in id order. The test
+    split is refused: it is not touched until methods and thresholds are frozen."""
+    if "test" in splits:
+        raise SystemExit("the test split is not used before methods and thresholds are frozen")
+    q = json.loads((SPLITS_DIR / "splits.json").read_text())["questions"]
+    of = {k: (v if isinstance(v, str) else v.get("split")) for k, v in q.items()}
+    return sorted(k for k, v in of.items() if v in splits)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -407,19 +434,28 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--pilot", action="store_true")
     ap.add_argument("--questions", nargs="*", default=[])
     ap.add_argument("--method", default="rrf")
+    ap.add_argument("--split", nargs="*", default=[], choices=("train", "validation"),
+                    help="all questions of these frozen splits (needs --annotations)")
+    ap.add_argument("--annotations", default=None,
+                    help="draft evidence file for questions without a reviewed annotation")
     ap.add_argument("--out", default=str(OUT_DIR))
     a = ap.parse_args(argv)
     qids = list(a.questions)
     if a.pilot:
         qids += json.loads((SPLITS_DIR / "pilot.json").read_text())["questions"]
+    if a.split:
+        if not a.annotations:
+            raise SystemExit("--split needs --annotations (draft evidence for the full set)")
+        qids += split_questions(a.split)
+    qids = list(dict.fromkeys(qids))
     ret = HybridRetriever()
     docs = {json.loads(x)["doc_id"]: json.loads(x) for x in
             (PROCESSED_DIR / "corpus_docs.jsonl").read_text(encoding="utf-8").splitlines()}
     b = Builder(ret.passages, docs, ret.questions, ret, a.method)
-    anns = load_annotations(qids)
-    recs = [r for q in qids for r in b.build(q, anns[q])]
     from pathlib import Path
 
+    anns = load_annotations(qids, Path(a.annotations) if a.annotations else None)
+    recs = [r for q in qids for r in b.build(q, anns[q])]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     def atomic_write(path: Path, text: str) -> None:
@@ -434,7 +470,10 @@ def main(argv: list[str] | None = None) -> None:
                  "".join(json.dumps(s, ensure_ascii=False) + "\n" for s in b.synthetic))
     stats = Counter((r["scenario"], r["status"], r["natural"]) for r in recs)
     meta = {"questions": len(qids), "scenarios": len(recs), "k": K, "seed": SEED,
+            "splits": a.split, "annotations": a.annotations,
             "gold_source": sorted({r["gold_source"] for r in recs}),
+            "gold_source_counts": dict(Counter(r["gold_source"] for r in recs
+                                               if r["scenario"] == "E2E")),
             "retrieval": ret.provenance(), "method": a.method, "git_hash": git_hash(),
             "counts": {f"{s}|{st}|{'natural' if n else 'synthetic' if n is False else '-'}": c
                        for (s, st, n), c in sorted(stats.items(), key=str)}}

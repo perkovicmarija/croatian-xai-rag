@@ -254,6 +254,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--questions", nargs="*", default=None, help="subset (dry run)")
     ap.add_argument("--prompt-version", default=P.PROMPT_VERSION, choices=sorted(P.ANSWER_PROMPTS))
     ap.add_argument("--max-tokens", type=int, default=ANSWER_MAX_TOKENS)
+    ap.add_argument("--area", default="pilot", help="results/<area>/<run> (pilot | main)")
+    ap.add_argument("--chunk", type=int, default=0,
+                    help="questions per chunk (0 = one pass, as in the pilot)")
     a = ap.parse_args(argv)
     cfg = yaml.safe_load((CONFIGS_DIR / "models.yaml").read_text())
     scen = [json.loads(x) for x in Path(a.scenarios).read_text(encoding="utf-8").splitlines()]
@@ -262,8 +265,45 @@ def main(argv: list[str] | None = None) -> None:
     questions = {json.loads(x)["question_id"]: json.loads(x)
                  for x in EVAL_PATH.read_text(encoding="utf-8").splitlines()}
     be = Backend(a.model, cfg)
-    run_model(be, scen, questions, RESULTS_DIR / "pilot" / a.run, a.run, a.prompt_version,
-              a.max_tokens)
+    out = RESULTS_DIR / a.area / a.run
+    if not a.chunk:
+        run_model(be, scen, questions, out, a.run, a.prompt_version, a.max_tokens)
+        return
+    run_chunked(be, scen, questions, out, a.run, a.prompt_version, a.max_tokens, a.chunk)
+
+
+def run_chunked(be: Backend, scen: list[dict], questions: dict[str, dict], out: Path, run: str,
+                prompt_version: str, max_tokens: int, chunk: int) -> None:
+    """run_model over chunks of `chunk` questions (bounded memory; a job stopped by walltime
+    resumes at the first unfinished chunk, and every finished call is in the cache anyway).
+    Chunk outputs go to <out>/chunks/<model>/NNN/; the merged file is <out>/<model>.jsonl."""
+    qids = sorted({s["question_id"] for s in scen})
+    parts = [qids[i:i + chunk] for i in range(0, len(qids), chunk)]
+    root = out / "chunks" / be.key
+    metas = []
+    for n, part in enumerate(parts):
+        d = root / f"{n:03d}"
+        done = d / f"{be.key}.meta.json"
+        if not done.exists():
+            keep = set(part)
+            be.n_calls, be.cache.hits = 0, 0
+            run_model(be, [s for s in scen if s["question_id"] in keep], questions, d, run,
+                      prompt_version, max_tokens)
+            print(f"chunk {n + 1}/{len(parts)} done", flush=True)
+        metas.append(json.loads(done.read_text()))
+    out.mkdir(parents=True, exist_ok=True)
+    with (out / f"{be.key}.jsonl").open("w", encoding="utf-8") as f:
+        for n in range(len(parts)):
+            f.write((root / f"{n:03d}" / f"{be.key}.jsonl").read_text(encoding="utf-8"))
+    meta = {k: v for k, v in metas[-1].items() if k not in ("seconds", "calls_new",
+                                                            "cache_hits")}
+    meta.update(chunks=len(parts), chunk_size=chunk, questions=len(qids),
+                git_hashes=sorted({m["git_hash"] for m in metas}),
+                seconds=round(sum(m["seconds"] for m in metas), 1),
+                calls_new=sum(m["calls_new"] for m in metas),
+                cache_hits=sum(m["cache_hits"] for m in metas))
+    (out / f"{be.key}.meta.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False))
+    print(json.dumps(meta, ensure_ascii=False))
 
 
 if __name__ == "__main__":
