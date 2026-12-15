@@ -123,6 +123,7 @@ def main() -> None:
     spent = {"usd": 0.0, "n": 0}
     lock = threading.Lock()
     repeats = MAX_REPEATS if a.area == "main" else 0  # pilot results stay as they were
+    data = {}
     for path in generator_files(base):
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         for r in recs:  # re-derive with the current parser (abstention rule of 19 Nov)
@@ -132,34 +133,42 @@ def main() -> None:
         todo = [r for r in recs if r.get("answer")
                 and (not r["abstain"] or r.get("prompt_version") == "pilot-v2")
                 and (sample is None or (path.stem, r["scenario_id"]) in sample)]
+        data[path] = (recs, todo)
+    items = [(path.stem, r) for path, (_, todo) in data.items() for r in todo]
+    if a.area == "main":
+        items = main_order(items)
 
-        def ask(r):
-            q = qs[r["question_id"]]
-            build = J.judge_messages_v3 if a.prompt == "v3" else J.judge_messages
-            msgs = build(q, facts.get(r["question_id"], []), r["answer"])
-            for rep in (None, *range(1, repeats + 1)):
-                with lock:
-                    if a.budget_usd is not None and spent["usd"] >= a.budget_usd:
-                        raise RuntimeError(f"budget {a.budget_usd} USD reached "
-                                           "(finished calls are cached; rerun resumes)")
+    def ask(item):
+        r = item[1]
+        q = qs[r["question_id"]]
+        build = J.judge_messages_v3 if a.prompt == "v3" else J.judge_messages
+        msgs = build(q, facts.get(r["question_id"], []), r["answer"])
+        for rep in (None, *range(1, repeats + 1)):
+            with lock:
+                over = a.budget_usd is not None and spent["usd"] >= a.budget_usd
+            if over:  # budget reached: only answers already in the cache are returned
+                rec = chat.complete(msgs, repeat=rep, cache_only=True, **params)
+                if rec is None:
+                    return None, None
+            else:
                 rec = chat.complete(msgs, repeat=rep, **params)
-                if not rec.get("cached"):
-                    with lock:
-                        spent["usd"] += (rec.get("usage") or {}).get("cost_usd") or 0
-                        spent["n"] += 1
-                        if spent["n"] % 500 == 0:
-                            print(f"{spent['n']} network calls, {spent['usd']:.2f} USD",
-                                  flush=True)
-                v = parse_json(message_text(rec))
-                if v is not None:
-                    break
-            return v, rec["key"]
+            if not rec.get("cached"):
+                with lock:
+                    spent["usd"] += (rec.get("usage") or {}).get("cost_usd") or 0
+                    spent["n"] += 1
+                    if spent["n"] % 500 == 0:
+                        print(f"{spent['n']} network calls, {spent['usd']:.2f} USD", flush=True)
+            v = parse_json(message_text(rec))
+            if v is not None:
+                break
+        return v, rec["key"]
 
-        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-            res = dict(zip([r["scenario_id"] for r in todo], pool.map(ask, todo)))
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        res = dict(zip([(m, r["scenario_id"]) for m, r in items], pool.map(ask, items)))
+    for path, (recs, todo) in data.items():
         for r in recs:
             f = facts.get(r["question_id"], [])
-            v, key = res.get(r["scenario_id"], (None, None))
+            v, key = res.get((path.stem, r["scenario_id"]), (None, None))
             cs = J.corpus_scores(v, f)
             r["judge"] = {"verdict": v, "cache_key": key,
                           # primary target: completeness against corpus-supported facts
@@ -174,10 +183,39 @@ def main() -> None:
                           "model_version": chat.dep_cfg["model_version"],
                           "prompt_version": (J.PROMPT_VERSION_V3 if a.prompt == "v3"
                                              else J.PROMPT_VERSION), "params": params,
-                          "judged": r["scenario_id"] in res}
+                          # False: not asked (budget reached before this item)
+                          "judged": key is not None}
         (base / a.out / path.name).write_text(
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")
-        print(path.name, len(todo), "judged", chat.stats, f"{spent['usd']:.2f} USD", flush=True)
+        n_done = sum(res.get((path.stem, r["scenario_id"]), (None, None))[1] is not None
+                     for r in todo)
+        print(path.name, f"{n_done}/{len(todo)} judged", chat.stats, f"{spent['usd']:.2f} USD",
+              flush=True)
+
+
+def main_order(items: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
+    """Judging order of the main run, so that a run stopped by the budget leaves a usable set:
+    1. every validation item (contexts and B0; the frozen evaluation needs all of them),
+    2. train contexts, question by question in a random order (seed 42), all generators of a
+       question together (a stop leaves a random subset of train questions, equal for every
+       generator), 3. train B0 (not needed to fit XES). Test items are refused."""
+    import random
+
+    from croer.paths import SPLITS_DIR
+
+    sq = json.loads((SPLITS_DIR / "splits.json").read_text())["questions"]
+    split = {k: (v if isinstance(v, str) else v.get("split")) for k, v in sq.items()}
+    if any(split.get(r["question_id"]) == "test" for _, r in items):
+        raise SystemExit("test items in the run: the test split is judged only at the end")
+    qids = sorted({r["question_id"] for _, r in items})
+    rank = {q: i for i, q in enumerate(random.Random(42).sample(qids, len(qids)))}
+
+    def key(it):
+        m, r = it
+        sp = split.get(r["question_id"])
+        tier = 0 if sp == "validation" else (2 if r["scenario"] == "B0" else 1)
+        return (tier, rank[r["question_id"]], r["scenario_id"], m)
+    return sorted(items, key=key)
 
 
 def generator_files(base) -> list:

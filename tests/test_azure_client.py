@@ -151,3 +151,12 @@ def test_repeat_index_is_in_key_but_not_sent(tmp_path):
     chat.complete(MSG, seed=42, repeat=1)
     assert len(t.calls) == 2
     assert all(b"repeat" not in call[3] for call in t.calls)
+
+
+def test_cache_only_never_sends(tmp_path):
+    chat, t = make_chat(tmp_path, [(200, ok_body("a"), {})])
+    assert chat.complete(MSG, cache_only=True, temperature=0) is None
+    assert t.calls == []
+    chat.complete(MSG, temperature=0)
+    rec = chat.complete(MSG, cache_only=True, temperature=0)
+    assert rec["cached"] and len(t.calls) == 1

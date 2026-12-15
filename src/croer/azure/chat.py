@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from croer.azure.core import AzureBase, send_with_retry
+from croer.azure.core import AzureBase, cache_key, send_with_retry
 
 
 @dataclass
@@ -66,15 +66,23 @@ class AzureChat(AzureBase):
             ) / 1e6
         return out
 
-    def complete(self, messages: list[dict], repeat: int | None = None, **params) -> dict:
+    def complete(self, messages: list[dict], repeat: int | None = None,
+                 cache_only: bool = False, **params) -> dict | None:
         """One cached chat completion. `params` go into the request body unchanged.
 
         `repeat` (e.g. 0..4) is part of the cache key only and is never sent: it allows a
-        deliberate repeatability test of an otherwise identical call.
+        deliberate repeatability test of an otherwise identical call. `cache_only`: return the
+        cached record, or None without any request (e.g. once a run's budget is spent).
         """
         spec = self.spec(messages, params)
         if repeat is not None:
             spec["repeat"] = repeat
+        if cache_only:
+            hit = self.cache.get("openai.chat", cache_key(spec))
+            if hit is None:
+                return None
+            self.stats["cache_hits"] += 1
+            return self._check({**hit, "cached": True})
         key = self.secret(self.config["openai"]["key_env"])
         deployment = self.secret(self.dep_cfg["deployment_env"])
 
