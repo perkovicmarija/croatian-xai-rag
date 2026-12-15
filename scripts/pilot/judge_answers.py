@@ -7,6 +7,12 @@ unsupported / contradicted facts.
 
     apptainer exec -B /lustre --env PYTHONPATH=$PWD/src $SIF python3 scripts/pilot/judge_answers.py --run dryrun
 Output: results/pilot/<run>/judged/<model>.jsonl (records + "judge" field).
+
+Main experiment (`--area main`): key facts from the reviewed pilot annotation where it exists,
+else from `--facts` (the Luna full-set draft); `--estimate` counts the items and prices them from
+the pilot's measured cost per item without any call; a real run needs `--confirmed` (Marija's OK
+on the estimate) and stops before a network call once `--budget-usd` is spent. A malformed JSON
+verdict is asked again (`repeat` = 1..MAX_REPEATS, a new cache entry, identical request).
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ from croer.generation.parsing import parse_answer
 from croer.paths import ANNOTATIONS_DIR, EVAL_PATH, RESULTS_DIR
 
 WORKERS = 2
+MAX_REPEATS = 3
 
 
 def parse_json(text: str):
@@ -36,12 +43,26 @@ def parse_json(text: str):
     return None
 
 
-def key_facts() -> tuple[dict[str, list[dict]], str]:
+def key_facts(draft=None) -> tuple[dict[str, list[dict]], dict[str, str]]:
+    """question_id -> key facts, and question_id -> source (reviewed | draft). Pilot: the
+    reviewed pilot annotation (else the pilot draft). Main (`draft` given): the draft file,
+    overridden by the reviewed pilot annotation for the questions it covers."""
+    def read(path):
+        return {r["question_id"]: r["key_facts"] for r in
+                map(json.loads, path.read_text(encoding="utf-8").splitlines())}
     rev = ANNOTATIONS_DIR / "pilot_evidence.jsonl"
-    path, src = (rev, "reviewed") if rev.exists() else (
-        ANNOTATIONS_DIR / "pilot_evidence_draft.jsonl", "draft")
-    return {json.loads(x)["question_id"]: json.loads(x)["key_facts"]
-            for x in path.read_text(encoding="utf-8").splitlines()}, src
+    facts, src = {}, {}
+    if draft is not None:
+        facts = read(draft)
+        src = dict.fromkeys(facts, "draft")
+    elif not rev.exists():
+        facts = read(ANNOTATIONS_DIR / "pilot_evidence_draft.jsonl")
+        src = dict.fromkeys(facts, "draft")
+    if rev.exists():
+        r = read(rev)
+        facts.update(r)
+        src.update(dict.fromkeys(r, "reviewed"))
+    return facts, src
 
 
 def main() -> None:
@@ -61,11 +82,29 @@ def main() -> None:
     ap.add_argument("--sample-key", default="judge_check_key.jsonl",
                     help="key file of the sample under data/annotations (round 3: "
                          "judge_check3_key.jsonl)")
+    ap.add_argument("--area", default="pilot", choices=["pilot", "main"])
+    ap.add_argument("--facts", default=None,
+                    help="draft key facts for questions without a reviewed annotation (main)")
+    ap.add_argument("--estimate", action="store_true",
+                    help="count the items and price them; no call is made")
+    ap.add_argument("--confirmed", action="store_true",
+                    help="main: run only after Marija's OK on the estimate")
+    ap.add_argument("--budget-usd", type=float, default=None,
+                    help="hard stop: no network call once this much is spent in this run")
     a = ap.parse_args()
-    base = RESULTS_DIR / "pilot" / a.run
+    base = RESULTS_DIR / a.area / a.run
+    if a.area == "main" and not a.facts:
+        ap.error("--area main needs --facts")
+    if a.area == "main" and not (a.estimate or (a.confirmed and a.budget_usd)):
+        ap.error("--area main runs only with --confirmed and --budget-usd (or --estimate)")
     qs = {json.loads(x)["question_id"]: json.loads(x)
           for x in EVAL_PATH.read_text(encoding="utf-8").splitlines()}
-    facts, fact_src = key_facts()
+    from pathlib import Path
+
+    facts, fact_src = key_facts(Path(a.facts) if a.facts else None)
+    if a.estimate:
+        estimate(base, a)
+        return
     chat = AzureChat(deployment=a.judge)
     params = dict(J.PARAMS)
     if a.judge != "judge":  # Sol/Astra: no temperature 0, reasoning always on
@@ -79,7 +118,12 @@ def main() -> None:
             .splitlines()) if k["run"] == a.run}
     chat.policy = RetryPolicy(max_attempts=10, base_delay=5.0, max_delay=120.0)
     (base / a.out).mkdir(exist_ok=True)
-    for path in sorted(base.glob("*.jsonl")):
+    import threading
+
+    spent = {"usd": 0.0, "n": 0}
+    lock = threading.Lock()
+    repeats = MAX_REPEATS if a.area == "main" else 0  # pilot results stay as they were
+    for path in generator_files(base):
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         for r in recs:  # re-derive with the current parser (abstention rule of 19 Nov)
             r.update(parse_answer(r["raw"].get("text", "")))
@@ -92,9 +136,24 @@ def main() -> None:
         def ask(r):
             q = qs[r["question_id"]]
             build = J.judge_messages_v3 if a.prompt == "v3" else J.judge_messages
-            rec = chat.complete(build(q, facts.get(r["question_id"], []),
-                                                 r["answer"]), **params)
-            return parse_json(message_text(rec)), rec["key"]
+            msgs = build(q, facts.get(r["question_id"], []), r["answer"])
+            for rep in (None, *range(1, repeats + 1)):
+                with lock:
+                    if a.budget_usd is not None and spent["usd"] >= a.budget_usd:
+                        raise RuntimeError(f"budget {a.budget_usd} USD reached "
+                                           "(finished calls are cached; rerun resumes)")
+                rec = chat.complete(msgs, repeat=rep, **params)
+                if not rec.get("cached"):
+                    with lock:
+                        spent["usd"] += (rec.get("usage") or {}).get("cost_usd") or 0
+                        spent["n"] += 1
+                        if spent["n"] % 500 == 0:
+                            print(f"{spent['n']} network calls, {spent['usd']:.2f} USD",
+                                  flush=True)
+                v = parse_json(message_text(rec))
+                if v is not None:
+                    break
+            return v, rec["key"]
 
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             res = dict(zip([r["scenario_id"] for r in todo], pool.map(ask, todo)))
@@ -110,14 +169,43 @@ def main() -> None:
                           "wrong_claims": (len(v.get("krive_tvrdnje") or [])
                                            if v and "krive_tvrdnje" in v else None),
                           "numeric_fact_match": J.numeric_fact_match(f, r.get("answer", "")),
-                          "key_facts_source": fact_src, "model": chat.dep_cfg["model"],
+                          "key_facts_source": fact_src.get(r["question_id"]),
+                          "model": chat.dep_cfg["model"],
                           "model_version": chat.dep_cfg["model_version"],
                           "prompt_version": (J.PROMPT_VERSION_V3 if a.prompt == "v3"
                                              else J.PROMPT_VERSION), "params": params,
                           "judged": r["scenario_id"] in res}
         (base / a.out / path.name).write_text(
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")
-        print(path.name, len(todo), "judged", chat.stats)
+        print(path.name, len(todo), "judged", chat.stats, f"{spent['usd']:.2f} USD", flush=True)
+
+
+def generator_files(base) -> list:
+    """<model>.jsonl files of a run (those with a <model>.meta.json), not other result files."""
+    return [p for p in sorted(base.glob("*.jsonl")) if p.with_suffix(".meta.json").exists()]
+
+
+# measured on pilot-v2 with judge prompt v3, 599 items per judge (cache/azure/usage.jsonl)
+PILOT_COST_PER_ITEM = {"judge_astra": 0.01883, "judge_sol": 0.00512}
+PILOT_SECONDS_PER_ITEM = {"judge_astra": 4.8, "judge_sol": 3.9}
+
+
+def estimate(base, a) -> None:
+    """Items to judge per generator file and their price from the pilot's cost per item."""
+    out = {"run": str(base), "judge": a.judge, "prompt": a.prompt, "files": {}}
+    n_all = 0
+    for path in generator_files(base):
+        recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+        n = sum(1 for r in recs if parse_answer(r["raw"].get("text", "")).get("answer"))
+        b0 = sum(1 for r in recs if r["scenario"] == "B0"
+                 and parse_answer(r["raw"].get("text", "")).get("answer"))
+        out["files"][path.stem] = {"items": n, "B0": b0, "contexts": n - b0}
+        n_all += n
+    c, s = PILOT_COST_PER_ITEM.get(a.judge), PILOT_SECONDS_PER_ITEM.get(a.judge)
+    out.update(items=n_all, usd_per_item=c, usd=round(n_all * c, 2) if c else None,
+               hours_at_workers=round(n_all * s / WORKERS / 3600, 1) if s else None,
+               workers=WORKERS)
+    print(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":
