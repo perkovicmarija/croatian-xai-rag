@@ -3,7 +3,8 @@
 # answer log-probs) for ONE generator over the scenario file, in chunks of questions; every call
 # cached, so a job stopped by walltime is resubmitted and resumes at the first unfinished chunk.
 # Variables (qsub -v): MODEL (key in configs/models.yaml), RUN (results/main/<RUN>),
-# SCENARIOS (file), PROMPT (pilot-v2), MAX_TOKENS (512), CHUNK (50 questions).
+# SCENARIOS (file), PROMPT (pilot-v2), MAX_TOKENS (512), CHUNK (50 questions; 0 = one pass),
+# MAX_MODEL_LEN (optional context-window override, e.g. 8192 for Gemma's too-long prompts).
 #   qsub -v MODEL=qwen,RUN=main-v1,SCENARIOS=data/processed/scenarios/main/scenarios.jsonl \
 #     scripts/supek/main_generate.pbs
 #PBS -N main_gen
@@ -27,5 +28,6 @@ apptainer exec --nv -B /lustre --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" \
   --env HF_HOME=$HF_HOME --env HF_HUB_OFFLINE=1 \
   "$SIF" python3 -m croer.generation.runner --model "$MODEL" --run "$RUN" --area main \
   --scenarios "$SCENARIOS" --prompt-version "${PROMPT:-pilot-v2}" \
-  --max-tokens "${MAX_TOKENS:-512}" --chunk "${CHUNK:-50}" || echo "FAILED $MODEL"
+  --max-tokens "${MAX_TOKENS:-512}" --chunk "${CHUNK:-50}" \
+  ${MAX_MODEL_LEN:+--max-model-len $MAX_MODEL_LEN} || echo "FAILED $MODEL"
 echo "done $(date)"

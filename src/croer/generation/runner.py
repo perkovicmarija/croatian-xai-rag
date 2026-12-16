@@ -57,7 +57,7 @@ def yes_no_prob(top: dict) -> dict:
 class Backend:
     """vLLM model with cached calls. Only constructed inside the GPU job."""
 
-    def __init__(self, model_key: str, cfg: dict):
+    def __init__(self, model_key: str, cfg: dict, max_model_len: int | None = None):
         from huggingface_hub import hf_hub_download
         from vllm import LLM
 
@@ -71,7 +71,7 @@ class Backend:
         path = os.path.dirname(hf_hub_download(self.hf_id, "config.json", revision=rev,
                                                local_files_only=True))
         self.revision = path.rstrip("/").split("/")[-1]
-        self.max_model_len = g.get("max_model_len", s["max_model_len"])
+        self.max_model_len = max_model_len or g.get("max_model_len", s["max_model_len"])
         self.llm = LLM(model=self.hf_id, revision=rev, tokenizer_revision=rev, dtype=s["dtype"], max_model_len=self.max_model_len,
                        gpu_memory_utilization=s["gpu_memory_utilization"],
                        enable_prefix_caching=s["enable_prefix_caching"],
@@ -108,6 +108,11 @@ class Backend:
         keys = [cache_key(model=self.hf_id, revision=self.revision, kind=kind, prompt=p,
                           params=params) for p in prompts]
         have = self.cache.get_many(keys)
+        # a prompt cached as too long for a smaller window is retried when it fits this one
+        for k, p in zip(keys, prompts):
+            if (have.get(k) or {}).get("error") == "prompt too long" and \
+                    len(p) + params.get("max_tokens", 1) <= self.max_model_len:
+                del have[k]
         todo = sorted({k: p for k, p in zip(keys, prompts) if k not in have}.items())
         if todo:
             too_long = [k for k, p in todo if len(p) + params.get("max_tokens", 1)
@@ -255,6 +260,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--prompt-version", default=P.PROMPT_VERSION, choices=sorted(P.ANSWER_PROMPTS))
     ap.add_argument("--max-tokens", type=int, default=ANSWER_MAX_TOKENS)
     ap.add_argument("--area", default="pilot", help="results/<area>/<run> (pilot | main)")
+    ap.add_argument("--max-model-len", type=int, default=None,
+                    help="override the context window of configs/models.yaml (e.g. Gemma 8192 "
+                         "for the prompts too long for 4096)")
     ap.add_argument("--chunk", type=int, default=0,
                     help="questions per chunk (0 = one pass, as in the pilot)")
     a = ap.parse_args(argv)
@@ -264,7 +272,7 @@ def main(argv: list[str] | None = None) -> None:
         scen = [s for s in scen if s["question_id"] in set(a.questions)]
     questions = {json.loads(x)["question_id"]: json.loads(x)
                  for x in EVAL_PATH.read_text(encoding="utf-8").splitlines()}
-    be = Backend(a.model, cfg)
+    be = Backend(a.model, cfg, max_model_len=a.max_model_len)
     out = RESULTS_DIR / a.area / a.run
     if not a.chunk:
         run_model(be, scen, questions, out, a.run, a.prompt_version, a.max_tokens)
