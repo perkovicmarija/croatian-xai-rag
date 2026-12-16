@@ -24,6 +24,14 @@ RUN=${RUN:?set RUN}
 SCENARIOS=${SCENARIOS:?set SCENARIOS}
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 echo "===== $MODEL $(date) ====="
+# parameters of this job (the effective ones, with the model revision, are printed again by the
+# runner at the end and stored in results/main/$RUN/$MODEL.meta.json)
+echo "params: MODEL=$MODEL RUN=$RUN SCENARIOS=$SCENARIOS PROMPT=${PROMPT:-pilot-v2}" \
+  "MAX_TOKENS=${MAX_TOKENS:-512} CHUNK=${CHUNK:-50} MAX_MODEL_LEN=${MAX_MODEL_LEN:-config default}" \
+  "git=$(git -C "$PBS_O_WORKDIR" rev-parse HEAD) container=$(basename "$SIF")"
+sed -n "/^  $MODEL:/,/^  [a-z0-9]*:$/p;/^serving:/,/^$/p;/^sampling:/,/^$/p" \
+  "$PBS_O_WORKDIR/configs/models.yaml" | sed 's/^/config: /'
+echo "scenarios sha256: $(sha256sum "$SCENARIOS" | cut -d' ' -f1)"
 apptainer exec --nv -B /lustre --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" \
   --env HF_HOME=$HF_HOME --env HF_HUB_OFFLINE=1 \
   "$SIF" python3 -m croer.generation.runner --model "$MODEL" --run "$RUN" --area main \

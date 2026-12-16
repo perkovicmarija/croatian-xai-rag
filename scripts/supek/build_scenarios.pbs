@@ -1,0 +1,20 @@
+#!/bin/bash
+# Build evidence scenarios (croer.data.scenarios) on a CPU node (multi-threaded retrieval and
+# similarity; too heavy for the login node). The test split needs ALLOW_TEST=1 and is refused by
+# the builder without the committed pre-registration lock.
+#   qsub -v SPLIT=test,ALLOW_TEST=1,OUT=data/processed/scenarios/main_test scripts/supek/build_scenarios.pbs
+#PBS -N build_scen
+#PBS -q cpu-test
+#PBS -l select=1:ncpus=8:mem=32GB
+#PBS -l walltime=01:00:00
+#PBS -j oe
+set -e
+cd "$PBS_O_WORKDIR"
+export WORK=${WORK:-/lustre/scratch/$USER}
+SPLIT=${SPLIT:?set SPLIT}
+OUT=${OUT:?set OUT}
+ANN=${ANN:-data/annotations/full_evidence_draft_luna.jsonl}
+echo "params: SPLIT=$SPLIT OUT=$OUT ANN=$ANN git=$(git rev-parse HEAD) $(date)"
+PYTHONPATH=src $WORK/venvs/dev/bin/python -m croer.data.scenarios --split ${SPLIT//+/ } \
+  --annotations "$ANN" --out "$OUT" ${ALLOW_TEST:+--allow-test}
+echo "done $(date)"

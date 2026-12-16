@@ -43,7 +43,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from croer.data.near_dup import NearDuplicates
-from croer.paths import ANNOTATIONS_DIR, PROCESSED_DIR, SPLITS_DIR
+from croer.paths import ANNOTATIONS_DIR, PROCESSED_DIR, PROJECT_ROOT, SPLITS_DIR
 
 K = 5
 SEED = 42
@@ -416,11 +416,15 @@ def load_annotations(qids: list[str], draft=None) -> dict[str, dict]:
     return {q: anns[q] for q in qids}
 
 
-def split_questions(splits: list[str]) -> list[str]:
+def split_questions(splits: list[str], allow_test: bool = False) -> list[str]:
     """Question ids of the given frozen splits (data/splits/splits.json), in id order. The test
-    split is refused: it is not touched until methods and thresholds are frozen."""
-    if "test" in splits:
-        raise SystemExit("the test split is not used before methods and thresholds are frozen")
+    split is refused unless allow_test (only after methods and thresholds are frozen and the
+    pre-registration is locked, configs/final_test_preregistration.sha256)."""
+    if "test" in splits and not allow_test:
+        raise SystemExit("the test split is not used before methods and thresholds are frozen "
+                         "(--allow-test after the pre-registration lock)")
+    if "test" in splits and len(splits) > 1:
+        raise SystemExit("build the test split on its own (separate output directory)")
     q = json.loads((SPLITS_DIR / "splits.json").read_text())["questions"]
     of = {k: (v if isinstance(v, str) else v.get("split")) for k, v in q.items()}
     return sorted(k for k, v in of.items() if v in splits)
@@ -434,8 +438,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--pilot", action="store_true")
     ap.add_argument("--questions", nargs="*", default=[])
     ap.add_argument("--method", default="rrf")
-    ap.add_argument("--split", nargs="*", default=[], choices=("train", "validation"),
-                    help="all questions of these frozen splits (needs --annotations)")
+    ap.add_argument("--split", nargs="*", default=[], choices=("train", "validation", "test"),
+                    help="all questions of these frozen splits (needs --annotations); test "
+                         "only with --allow-test, on its own")
+    ap.add_argument("--allow-test", action="store_true",
+                    help="allow --split test (after the pre-registration lock)")
     ap.add_argument("--annotations", default=None,
                     help="draft evidence file for questions without a reviewed annotation")
     ap.add_argument("--out", default=str(OUT_DIR))
@@ -446,7 +453,10 @@ def main(argv: list[str] | None = None) -> None:
     if a.split:
         if not a.annotations:
             raise SystemExit("--split needs --annotations (draft evidence for the full set)")
-        qids += split_questions(a.split)
+        if "test" in a.split and not (PROJECT_ROOT / "configs" /
+                                      "final_test_preregistration.sha256").exists():
+            raise SystemExit("no pre-registration lock: the test split stays closed")
+        qids += split_questions(a.split, allow_test=a.allow_test)
     qids = list(dict.fromkeys(qids))
     ret = HybridRetriever()
     docs = {json.loads(x)["doc_id"]: json.loads(x) for x in
