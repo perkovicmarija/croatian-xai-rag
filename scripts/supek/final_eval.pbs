@@ -1,0 +1,17 @@
+#!/bin/bash
+# Final XES vs A3 comparison with the frozen models (scripts/main/final_test_eval.py) on a CPU
+# node; validation by default. The test needs SPLIT=test and CONFIRM=1, and only after Marija's
+# explicit go-ahead and the locked pre-registration (the script checks it).
+#   qsub -v SPLIT=validation scripts/supek/final_eval.pbs
+#PBS -N final_eval
+#PBS -q cpu-test
+#PBS -l select=1:ncpus=2:mem=16GB
+#PBS -l walltime=01:00:00
+#PBS -j oe
+cd "$PBS_O_WORKDIR"
+export WORK=${WORK:-/lustre/scratch/$USER}
+SPLIT=${SPLIT:-validation}
+EXTRA=""
+[ "$SPLIT" = "test" ] && [ "$CONFIRM" = "1" ] && EXTRA="--confirm-test"
+PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/main/final_test_eval.py --split "$SPLIT" $EXTRA \
+  ${RUN:+--run $RUN} ${SCENARIOS:+--scenarios $SCENARIOS} ${METHODS:+--methods ${METHODS//+/ }}  # aliases, e.g. METHODS=us_c+us_s

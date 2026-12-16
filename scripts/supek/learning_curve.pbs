@@ -1,0 +1,18 @@
+#!/bin/bash
+# EXPLORATORY XES learning curve (scripts/main/xes_learning_curve.py) on a CPU node; validation
+# only, never the test split. Fits run in the pilot venv (scikit-learn, layered on the
+# container); the figure is drawn afterwards in the dev venv (matplotlib).
+#   qsub scripts/supek/learning_curve.pbs
+#PBS -N xes_lcurve
+#PBS -q cpu-test
+#PBS -l select=1:ncpus=2:mem=16GB
+#PBS -l walltime=01:00:00
+#PBS -j oe
+set -e
+cd "$PBS_O_WORKDIR"
+export WORK=${WORK:-/lustre/scratch/$USER}
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+apptainer exec -B /lustre --env PYTHONPATH=$PBS_O_WORKDIR/src:$PBS_O_WORKDIR/scripts/supek/shims \
+  "$SIF" $WORK/venvs/pilot/bin/python scripts/main/xes_learning_curve.py ${RUN:+--run $RUN}
+PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/main/xes_learning_curve.py --plot-only \
+  ${RUN:+--run $RUN}

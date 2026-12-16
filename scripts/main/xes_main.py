@@ -214,8 +214,10 @@ def analyse(name: str, rows: list[dict], split: dict[str, str]) -> tuple[dict, d
             "by_scenario": per}
     res["random_risk_validation"] = float(1 - y[va].mean()) if va.any() else None
     for k, tau in thresholds.items():
-        frozen.setdefault(k, {"features": [k.split()[1]] if k.startswith("A3") else None,
-                              "raw_signal": k.startswith("A3")})["tau"] = tau
+        if k.startswith("A3"):  # raw signal; direction fixed in advance (+1: higher = answer)
+            col = k.split()[1]
+            frozen[k] = {"features": [col], "raw_signal": True, "direction": DIRECTION[col]}
+        frozen[k]["tau"] = tau
     return res, frozen, sorted(set(g[va]))
 
 
