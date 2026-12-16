@@ -72,3 +72,6 @@ docs/qa_document_dependencies.md
 docs/literature/*.pdf
 thesis/
 docs/plan.md
+
+# Literature notes (private since 16 Dec 2026; kept locally)
+docs/literature/notes/
