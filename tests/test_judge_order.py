@@ -41,3 +41,26 @@ def test_main_order_refuses_test(tmp_path, monkeypatch):
     monkeypatch.setattr(croer.paths, "SPLITS_DIR", tmp_path)
     with pytest.raises(SystemExit):
         JA.main_order(_items())
+
+
+def test_main_order_test_only_with_flag(tmp_path, monkeypatch):
+    (tmp_path / "splits.json").write_text(json.dumps({"questions": {
+        "a:1": "test", "a:2": "test", "a:3": "test", "a:4": "test"}}))
+    import croer.paths
+    monkeypatch.setattr(croer.paths, "SPLITS_DIR", tmp_path)
+    with pytest.raises(SystemExit):
+        JA.main_order(_items())
+    order = JA.main_order(_items(), allow_test=True)
+    assert len(order) == len(_items())
+    # all generators of a question stay together
+    qs = [r["question_id"] for _, r in order]
+    assert all(qs.index(q) + qs.count(q) - 1 == len(qs) - 1 - qs[::-1].index(q) for q in set(qs))
+
+
+def test_main_order_refuses_mixed_test_run(tmp_path, monkeypatch):
+    (tmp_path / "splits.json").write_text(json.dumps({"questions": {
+        "a:1": "test", "a:2": "validation", "a:3": "train", "a:4": "train"}}))
+    import croer.paths
+    monkeypatch.setattr(croer.paths, "SPLITS_DIR", tmp_path)
+    with pytest.raises(SystemExit):
+        JA.main_order(_items(), allow_test=True)

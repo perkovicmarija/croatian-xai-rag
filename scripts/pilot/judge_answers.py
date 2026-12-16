@@ -25,7 +25,7 @@ from croer.azure import AzureChat, message_text
 from croer.azure.core import RetryPolicy
 from croer.evaluation import judge as J
 from croer.generation.parsing import parse_answer
-from croer.paths import ANNOTATIONS_DIR, EVAL_PATH, RESULTS_DIR
+from croer.paths import ANNOTATIONS_DIR, EVAL_PATH, PROJECT_ROOT, RESULTS_DIR
 
 WORKERS = 2
 MAX_REPEATS = 3
@@ -83,6 +83,8 @@ def main() -> None:
                     help="key file of the sample under data/annotations (round 3: "
                          "judge_check3_key.jsonl)")
     ap.add_argument("--area", default="pilot", choices=["pilot", "main"])
+    ap.add_argument("--test", action="store_true",
+                    help="judge a test-only run (refused without the pre-registration lock)")
     ap.add_argument("--facts", default=None,
                     help="draft key facts for questions without a reviewed annotation (main)")
     ap.add_argument("--estimate", action="store_true",
@@ -93,6 +95,9 @@ def main() -> None:
                     help="hard stop: no network call once this much is spent in this run")
     a = ap.parse_args()
     base = RESULTS_DIR / a.area / a.run
+    if a.test and not (PROJECT_ROOT / "configs" /
+                       "final_test_preregistration.sha256").exists():
+        ap.error("--test needs the committed pre-registration lock")
     if a.area == "main" and not a.facts:
         ap.error("--area main needs --facts")
     if a.area == "main" and not (a.estimate or (a.confirmed and a.budget_usd)):
@@ -136,7 +141,7 @@ def main() -> None:
         data[path] = (recs, todo)
     items = [(path.stem, r) for path, (_, todo) in data.items() for r in todo]
     if a.area == "main":
-        items = main_order(items)
+        items = main_order(items, allow_test=a.test)
 
     def ask(item):
         r = item[1]
@@ -193,27 +198,33 @@ def main() -> None:
               flush=True)
 
 
-def main_order(items: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
+def main_order(items: list[tuple[str, dict]], allow_test: bool = False
+               ) -> list[tuple[str, dict]]:
     """Judging order of the main run, so that a run stopped by the budget leaves a usable set:
     1. every validation item (contexts and B0; the frozen evaluation needs all of them),
     2. train contexts, question by question in a random order (seed 42), all generators of a
        question together (a stop leaves a random subset of train questions, equal for every
-       generator), 3. train B0 (not needed to fit XES). Test items are refused."""
+       generator), 3. train B0 (not needed to fit XES). Test items are refused unless
+    allow_test (after the pre-registration lock): then the run must hold test items only, ordered
+    like validation."""
     import random
 
     from croer.paths import SPLITS_DIR
 
     sq = json.loads((SPLITS_DIR / "splits.json").read_text())["questions"]
     split = {k: (v if isinstance(v, str) else v.get("split")) for k, v in sq.items()}
-    if any(split.get(r["question_id"]) == "test" for _, r in items):
+    n_test = sum(split.get(r["question_id"]) == "test" for _, r in items)
+    if n_test and not allow_test:
         raise SystemExit("test items in the run: the test split is judged only at the end")
+    if allow_test and n_test != len(items):
+        raise SystemExit("--test: the run must contain test items only")
     qids = sorted({r["question_id"] for _, r in items})
     rank = {q: i for i, q in enumerate(random.Random(42).sample(qids, len(qids)))}
 
     def key(it):
         m, r = it
         sp = split.get(r["question_id"])
-        tier = 0 if sp == "validation" else (2 if r["scenario"] == "B0" else 1)
+        tier = 0 if sp in ("validation", "test") else (2 if r["scenario"] == "B0" else 1)
         return (tier, rank[r["question_id"]], r["scenario_id"], m)
     return sorted(items, key=key)
 
