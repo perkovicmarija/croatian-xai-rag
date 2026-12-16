@@ -11,8 +11,11 @@ corpus-supported fact):
 * fitted combiners: M1-M6 (XES = M6), compact variants, M6 without one signal group, C = 0.1;
 * bootstrap 95 % CIs over validation questions for the AURC difference to A3 and to XES;
 * natural and synthetic contexts separately (S2 synthetic and S4 are synthetic), and E2E apart;
-* the abstention threshold tau is the train score quantile giving 80 % coverage on train
-  (frozen), and its validation coverage, risk and abstention by scenario are reported.
+* the abstention threshold tau of the frozen (train-only) model is chosen on validation: the
+  score quantile giving the pre-specified 80 % coverage (configs/experiments.yaml,
+  target_coverage) on the pooled validation contexts; it is frozen with the model for the test
+  (Marija, 16 Dec 2026: no refit on train + validation). The train-quantile tau is kept as a
+  diagnostic.
 The fitted pipelines are exported as plain numbers (imputer medians, scaler, coefficients) for
 the test run and the simulator.
 
@@ -186,10 +189,14 @@ def analyse(name: str, rows: list[dict], split: dict[str, str]) -> tuple[dict, d
             m["diff_vs_XES"] = m["aurc"] - aurc(xes[va], y[va])
             m["ci_vs_XES"] = boot_ci(s[va], xes[va], y[va], g[va], rng)
         res["methods"][k] = m
-    # frozen decision threshold: 80 % coverage on train, applied to validation
-    for k in ("XES (M6)", "A3 u_support", "u_support + c"):
+    # decision threshold, chosen on validation (80 % coverage) for the train-only model, frozen
+    # for the test; the train-quantile tau only as a diagnostic
+    thresholds = {}
+    for k in ("XES (M6)", "A3 u_support", "u_support + c", "u_support + s", "u group"):
         s = scores[k]
-        tau = float(np.quantile(s[tr_pooled], 1 - COVERAGE))
+        tau_tr = float(np.quantile(s[tr_pooled], 1 - COVERAGE))
+        tau = float(np.quantile(s[va], 1 - COVERAGE))
+        thresholds[k] = tau
         ans = s >= tau
         per = {}
         for scn in ("S0", "S1", "S2", "S3", "S4", "S5", "E2E"):
@@ -201,10 +208,14 @@ def analyse(name: str, rows: list[dict], split: dict[str, str]) -> tuple[dict, d
                         "accuracy_answered": (float(y[jud & ans].mean())
                                               if (jud & ans).any() else None)}
         res.setdefault("threshold", {})[k] = {
-            "tau_from_train": tau, "coverage_validation": float(ans[va].mean()),
+            "tau": tau, "tau_from_train_diagnostic": tau_tr,
+            "coverage_validation": float(ans[va].mean()),
             "risk_validation": (float(1 - y[va & ans].mean()) if (va & ans).any() else None),
             "by_scenario": per}
     res["random_risk_validation"] = float(1 - y[va].mean()) if va.any() else None
+    for k, tau in thresholds.items():
+        frozen.setdefault(k, {"features": [k.split()[1]] if k.startswith("A3") else None,
+                              "raw_signal": k.startswith("A3")})["tau"] = tau
     return res, frozen, sorted(set(g[va]))
 
 
@@ -237,13 +248,13 @@ def markdown(out: dict) -> str:
             md.append(f"| {k} | {fmt(m['aurc'])} | {dv} | {dx} | {fmt(m['aurc_natural'])} | "
                       f"{fmt(m['aurc_synthetic'])} | {fmt(m['aurc_e2e'])} | "
                       f"{fmt(m['selective@80'])} | {fmt(m['aurc_train'])} |")
-        md += ["", "Threshold frozen at 80 % train coverage:", "",
+        md += ["", "Threshold chosen on validation (80 % coverage), frozen for the test:", "",
                "| Method | tau | val coverage | val risk | abstain S0 / S1 / S2 / S3 / S5 |",
                "| --- | --- | --- | --- | --- |"]
         for k, t in r["threshold"].items():
             ab = " / ".join(fmt(t["by_scenario"].get(s, {}).get("abstain_rate"), 2)
                             for s in ("S0", "S1", "S2", "S3", "S5"))
-            md.append(f"| {k} | {fmt(t['tau_from_train'])} | "
+            md.append(f"| {k} | {fmt(t['tau'])} | "
                       f"{fmt(t['coverage_validation'], 2)} | {fmt(t['risk_validation'])} | "
                       f"{ab} |")
         md.append("")

@@ -24,6 +24,11 @@ decision:
   fit_on: train
   evaluate_on: validation
   pooled_cv_aurc: false
+  # Marija, 16 Dec 2026: the model frozen for the test is the train-only fit evaluated on
+  # validation (no refit on train + validation); its threshold is chosen on validation at
+  # target_coverage and frozen with it.
+  refit_on_train_plus_validation: false
+  threshold_on: validation
 
 statistics:
   bootstrap_samples: 10000
