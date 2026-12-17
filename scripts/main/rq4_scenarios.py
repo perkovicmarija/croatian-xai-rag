@@ -7,6 +7,9 @@ For every validation context of one generator in the main run, four variants:
 * `~del_rand` - one other passage removed, chosen at random (seed 42 + scenario id): the control;
 * `~perm1`, `~perm2` - the same passages in two random orders (stability of phi and of the
   decision under order permutation).
+* `~del_loo` (option `--loo`, separate output directory) - the passage whose removal lowers the
+  log-probability of the original answer the most (P2 in croer.xai.explain), only where it
+  differs from the top-phi passage (otherwise `~del_top` already deletes it).
 The deletion variants depend on the generator (its own phi), so there is one file per generator.
 The variants are then run through the same generation pipeline (croer.generation.runner), so
 every XES signal is recomputed on them; nothing is judged (the decision change needs no label).
@@ -26,6 +29,7 @@ import numpy as np
 
 from croer.decision.features import shapley
 from croer.paths import PROCESSED_DIR, RESULTS_DIR, SPLITS_DIR
+from croer.xai.explain import passage_loo_answer, passage_phi
 
 SEED = 42
 CONTROLLED = ("S0", "S1", "S2", "S3", "S4", "S5")
@@ -65,14 +69,34 @@ def variants(s: dict, phi: np.ndarray) -> list[dict]:
     return out
 
 
+def loo_variant(s: dict, rec: dict, phi: np.ndarray) -> list[dict]:
+    """`~del_loo`: delete P2 (largest drop of the original answer's log-probability) where it
+    differs from P1 (argmax phi); empty list otherwise."""
+    ps = s["passages"]
+    p2 = passage_loo_answer(rec.get("answer_logprob") or {}, len(ps))
+    p1 = passage_phi(phi) if np.isfinite(phi).all() else None
+    top = int(np.argmax(phi)) if np.isfinite(phi).all() else None
+    if p2 is None or p2 == top or len(ps) < 2:
+        return []
+    return [{**s, "scenario_id": f"{s['scenario_id']}~del_loo",
+             "passages": [p for j, p in enumerate(ps) if j != p2],
+             "rq4": {"base": s["scenario_id"], "variant": "del_loo", "removed_index": p2,
+                     "removed": ps[p2]["passage_id"], "p1": p1,
+                     "phi_base": phi.round(6).tolist()}}]
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--run", default="main-v1")
     ap.add_argument("--scenarios", default=str(PROCESSED_DIR / "scenarios" / "main" /
                                                 "scenarios.jsonl"))
-    ap.add_argument("--out-dir", default=str(PROCESSED_DIR / "scenarios" / "main_rq4"))
+    ap.add_argument("--out-dir", default=None)
+    ap.add_argument("--loo", action="store_true",
+                    help="only `~del_loo` variants (P2 != P1), into scenarios/main_rq4_loo")
     a = ap.parse_args(argv)
+    if a.out_dir is None:
+        a.out_dir = str(PROCESSED_DIR / "scenarios" / ("main_rq4_loo" if a.loo else "main_rq4"))
     sq = json.loads((SPLITS_DIR / "splits.json").read_text())["questions"]
     split = {k: (v if isinstance(v, str) else v.get("split")) for k, v in sq.items()}
     scen = {r["scenario_id"]: r for r in
@@ -87,7 +111,10 @@ def main(argv: list[str] | None = None) -> None:
             continue
         s = scen[r["scenario_id"]]
         assert [p["passage_id"] for p in s["passages"]] == r["passage_ids"], r["scenario_id"]
-        out += variants(s, phi_of(r))
+        if a.loo:
+            out += loo_variant(s, r, phi_of(r))
+        else:
+            out += variants(s, phi_of(r))
     d = Path(a.out_dir)
     d.mkdir(parents=True, exist_ok=True)
     (d / f"{a.model}.jsonl").write_text(
