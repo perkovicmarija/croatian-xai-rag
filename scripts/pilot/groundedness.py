@@ -30,7 +30,7 @@ WORKERS = 2
 PARAMS = {"seed": 42, "reasoning_effort": "medium", "max_completion_tokens": 8000}
 
 
-def load(run: str):
+def load(run: str, only=None):
     base = RESULTS_DIR / "pilot" / run
     qs = {json.loads(x)["question_id"]: json.loads(x)
           for x in EVAL_PATH.read_text(encoding="utf-8").splitlines()}
@@ -38,7 +38,8 @@ def load(run: str):
             for x in (SCEN_DIR / "scenarios.jsonl").read_text(encoding="utf-8").splitlines()}
     files = {}
     # generator outputs only (<model>.jsonl with a .meta.json), not other result files
-    for path in [p for p in sorted(base.glob("*.jsonl")) if p.with_suffix(".meta.json").exists()]:
+    for path in [p for p in sorted(base.glob("*.jsonl")) if p.with_suffix(".meta.json").exists()
+                 and (not only or p.stem in only)]:
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         for r in recs:
             r.update(parse_answer(r["raw"].get("text", "")))
@@ -81,9 +82,13 @@ def main() -> None:
     ap.add_argument("--run", required=True)
     ap.add_argument("--out", default="grounded")
     ap.add_argument("--estimate", action="store_true", help="token and cost estimate, no calls")
+    ap.add_argument("--budget-usd", type=float, default=None,
+                    help="hard stop: no network call once this much is spent in this run")
+    ap.add_argument("--only", nargs="+", default=None,
+                    help="check only these generator files (e.g. qwen27); others untouched")
     ap.add_argument("--show-prompt", action="store_true", help="print the first prompt, no calls")
     a = ap.parse_args()
-    base, qs, scen, files = load(a.run)
+    base, qs, scen, files = load(a.run, a.only)
     if a.show_prompt:
         r = todo_of(next(iter(files.values())))[0]
         for m in messages(r, qs, scen):
@@ -98,11 +103,22 @@ def main() -> None:
     chat = AzureChat(deployment="judge_astra")
     chat.policy = RetryPolicy(max_attempts=10, base_delay=5.0, max_delay=120.0)
     (base / a.out).mkdir(exist_ok=True)
+    import threading
+
+    spent = {"usd": 0.0}
+    lock = threading.Lock()
     for path, recs in files.items():
         todo = todo_of(recs)
 
         def ask(r):
-            rec = chat.complete(messages(r, qs, scen), **PARAMS)
+            with lock:
+                over = a.budget_usd is not None and spent["usd"] >= a.budget_usd
+            rec = chat.complete(messages(r, qs, scen), cache_only=over, **PARAMS)
+            if rec is None:  # budget reached and not cached: not checked
+                return None, None
+            if not rec.get("cached"):
+                with lock:
+                    spent["usd"] += (rec.get("usage") or {}).get("cost_usd") or 0
             return parse_json(message_text(rec)), rec["key"]
 
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
@@ -110,6 +126,8 @@ def main() -> None:
         out = []
         for r in todo:
             v, key = res[r["scenario_id"]]
+            if key is None:
+                continue
             claims = G.normalise(v, len(r["passage_ids"]))
             r["grounded"] = {"claims": claims, **G.summary(claims), "raw_verdict": v,
                              "cache_key": key, "model": chat.dep_cfg["model"],
@@ -118,7 +136,8 @@ def main() -> None:
             out.append(r)
         (base / a.out / path.name).write_text(
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in out), encoding="utf-8")
-        print(path.name, len(todo), "checked", chat.stats)
+        print(path.name, f"{len(out)}/{len(todo)} checked", chat.stats, f"{spent['usd']:.2f} USD",
+              flush=True)
 
 
 if __name__ == "__main__":

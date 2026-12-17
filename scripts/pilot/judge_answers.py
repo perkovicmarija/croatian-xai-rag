@@ -87,6 +87,8 @@ def main() -> None:
                     help="judge a test-only run (refused without the pre-registration lock)")
     ap.add_argument("--facts", default=None,
                     help="draft key facts for questions without a reviewed annotation (main)")
+    ap.add_argument("--only", nargs="+", default=None,
+                    help="judge only these generator files (e.g. qwen27); others untouched")
     ap.add_argument("--estimate", action="store_true",
                     help="count the items and price them; no call is made")
     ap.add_argument("--confirmed", action="store_true",
@@ -129,7 +131,7 @@ def main() -> None:
     lock = threading.Lock()
     repeats = MAX_REPEATS if a.area == "main" else 0  # pilot results stay as they were
     data = {}
-    for path in generator_files(base):
+    for path in generator_files(base, a.only):
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         for r in recs:  # re-derive with the current parser (abstention rule of 19 Nov)
             r.update(parse_answer(r["raw"].get("text", "")))
@@ -229,9 +231,11 @@ def main_order(items: list[tuple[str, dict]], allow_test: bool = False
     return sorted(items, key=key)
 
 
-def generator_files(base) -> list:
-    """<model>.jsonl files of a run (those with a <model>.meta.json), not other result files."""
-    return [p for p in sorted(base.glob("*.jsonl")) if p.with_suffix(".meta.json").exists()]
+def generator_files(base, only=None) -> list:
+    """<model>.jsonl files of a run (those with a <model>.meta.json), not other result files;
+    `only`: restrict to these model stems."""
+    return [p for p in sorted(base.glob("*.jsonl")) if p.with_suffix(".meta.json").exists()
+            and (not only or p.stem in only)]
 
 
 # measured on pilot-v2 with judge prompt v3, 599 items per judge (cache/azure/usage.jsonl)
@@ -243,7 +247,7 @@ def estimate(base, a) -> None:
     """Items to judge per generator file and their price from the pilot's cost per item."""
     out = {"run": str(base), "judge": a.judge, "prompt": a.prompt, "files": {}}
     n_all = 0
-    for path in generator_files(base):
+    for path in generator_files(base, a.only):
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         n = sum(1 for r in recs if parse_answer(r["raw"].get("text", "")).get("answer"))
         b0 = sum(1 for r in recs if r["scenario"] == "B0"
