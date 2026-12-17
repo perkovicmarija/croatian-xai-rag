@@ -16,6 +16,7 @@ Sources, cached in docs/literature/metadata/ (the evidence of each check, and of
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import subprocess
@@ -37,6 +38,7 @@ ACL = {  # key: anthology id
     "ljubesic2021bertic": "2021.bsnlp-1.5", "obadic2023cxnli": "2023.findings-acl.142",
     "lin2025dynaquest": "2025.findings-acl.1380", "radenovic2026serbianqa": "2026.lrec-1.267",
     "jain2026missing": "2026.findings-eacl.217", "ljubesic2024diet": "2024.sigul-1.23",
+    "deyoung2020eraser": "2020.acl-main.408",
 }
 DOI = {  # key: doi
     "topic2026soil": "10.3390/info17090859", "hitl2026embedding": "10.1108/DTA-07-2025-0609",
@@ -51,7 +53,19 @@ DOI = {  # key: doi
     "kuzman2024pandachat": "10.70314/is.2024.scai.538",
     "markovic2026jurisgraph": "10.62036/ISD.2026.63",
     "orynbek2026veritas": "10.20944/preprints202610.0085.v1",
+    "parker2007stratification": "10.1186/1471-2105-8-326",
+    "airola2011auc": "10.1016/j.csda.2010.11.018",
+    "field2007bootstrapping": "10.1111/j.1467-9868.2007.00593.x",
+    "efron1993bootstrap": "10.1007/978-1-4899-4541-9",
+    "shapley1953value": "10.1515/9781400881970-018",
 }
+# statistics and evaluation references requested by Marija (17 Dec 2026); she checks each by DOI
+# or on the publisher's page, and the "to verify" note stays until she has done so
+TO_VERIFY = {"parker2007stratification", "airola2011auc", "holm1979simple", "efron1993bootstrap",
+             "field2007bootstrapping", "geifman2017selective", "geifman2019biasreduced",
+             "shapley1953value", "deyoung2020eraser"}
+# arXiv ids fetched into a separate cache file, so the main arxiv.xml is not refetched
+ARXIV_EXTRA = {"geifman2017selective": "1705.08500", "geifman2019biasreduced": "1805.08206"}
 ARXIV_ID = {  # arXiv id for every key that has one (url/eprint; authors for ARXIV_ONLY)
     "chen2024rgb": "2309.01431", "es2024ragas": "2309.15217", "vu2024freshllms": "2310.03214",
     "asai2024selfrag": "2310.11511", "parcalabescu2024faithfulness": "2311.07466",
@@ -92,6 +106,12 @@ VENUES = {
                          "https://arxiv.org/abs/2504.13079",
                          "Venue from the paper's own header (\"Published as a conference paper "
                          "at COLM 2025\")"),
+    "geifman2017selective": ("inproceedings", ("Advances in Neural Information Processing "
+                             "Systems 30 (NIPS 2017)"), 2017, "https://arxiv.org/abs/1705.08500",
+                             ""),
+    "geifman2019biasreduced": ("inproceedings", ("International Conference on Learning "
+                               "Representations (ICLR 2019)"), 2019,
+                               "https://arxiv.org/abs/1805.08206", ""),
     "tang2024multihoprag": ("inproceedings", "Conference on Language Modeling (COLM 2024)", 2024,
                             "https://arxiv.org/abs/2401.15391",
                             "Venue stated by the authors (GitHub README); the COLM version may "
@@ -111,6 +131,16 @@ NOTES = {
     "orynbek2026veritas": "Preprint, not peer reviewed (Preprints.org)",
 }
 MANUAL = {
+    "holm1979simple": """@article{holm1979simple,
+  title = {A Simple Sequentially Rejective Multiple Test Procedure},
+  author = {Holm, Sture},
+  journal = {Scandinavian Journal of Statistics},
+  volume = {6},
+  number = {2},
+  pages = {65--70},
+  year = {1979},
+  note = {No DOI (JSTOR)}
+}""",
     "thakkar2024hrgpt": """@inproceedings{thakkar2024hrgpt,
   title = {Building a Large Language Model for Moderately Resourced Language: A Case of Croatian},
   author = {Thakkar, Gaurish and {\\v{S}}tefanec, Vanja and Farka{\\v{s}}, Da{\\v{s}}a and Tadi{\\'c}, Marko},
@@ -158,6 +188,10 @@ def fetch(offline: bool) -> None:
         if not p.exists():
             p.write_bytes(curl(f"https://api.crossref.org/works/{doi}"))
             time.sleep(1)
+    p = META / "arxiv_extra.xml"
+    if not p.exists():
+        ids = ",".join(sorted(ARXIV_EXTRA.values()))
+        p.write_bytes(curl(f"https://export.arxiv.org/api/query?id_list={ids}&max_results=100"))
     p = META / "arxiv.xml"
     if not p.exists():
         ids = ",".join(sorted(set(ARXIV_ID.values())))
@@ -171,7 +205,9 @@ def tex(s: str) -> str:
 def arxiv_meta() -> dict[str, dict]:
     ns = {"a": "http://www.w3.org/2005/Atom"}
     out = {}
-    for e in ET.parse(META / "arxiv.xml").getroot().findall("a:entry", ns):
+    entries = [e for f in ("arxiv.xml", "arxiv_extra.xml")
+               for e in ET.parse(META / f).getroot().findall("a:entry", ns)]
+    for e in entries:
         aid = re.sub(r"v\d+$", "", e.find("a:id", ns).text.split("/abs/")[-1])
         out[aid] = {"title": " ".join(e.find("a:title", ns).text.split()),
                     "authors": [a.find("a:name", ns).text for a in e.findall("a:author", ns)],
@@ -197,12 +233,19 @@ def from_crossref(key: str, doi: str, arx: dict) -> str:
                            for a in m.get("author", []))
     if not authors and key in ARXIV_ID:  # Crossref record without authors: arXiv list
         authors = " and ".join(name(a) for a in arx[ARXIV_ID[key]]["authors"])
-    ct = (m.get("container-title") or [""])[0]
+    ct = html.unescape((m.get("container-title") or [""])[0])
+    if key in TO_VERIFY:  # Crossref chapter titles carry the chapter number ("17. A Value ...")
+        title = re.sub(r"^\d+\.\s+", "", title)
     year = (m.get("issued", {}).get("date-parts") or [[None]])[0][0]
     t = m.get("type")
     if t == "journal-article":
         etype, f = "article", {"journal": ct, "volume": m.get("volume"), "number": m.get("issue"),
                                "pages": m.get("page") or m.get("article-number")}
+    elif t in ("book", "monograph"):
+        etype, f = "book", {"publisher": m.get("publisher")}
+    elif t == "book-chapter" and key in TO_VERIFY:  # older chapter entries stay as they were
+        etype, f = "incollection", {"booktitle": ct, "publisher": m.get("publisher"),
+                                    "pages": m.get("page")}
     elif t == "posted-content":
         etype, f = "misc", {"howpublished": "Preprints.org"}
     else:
@@ -213,6 +256,14 @@ def from_crossref(key: str, doi: str, arx: dict) -> str:
     if key in NOTES:
         f["note"] = NOTES[key]
     return fields(etype, key, f)
+
+
+def to_verify(bib: str) -> str:
+    """Add "to verify" to the note field (or add the field)."""
+    m = re.search(r"note = [{\"](.*)[}\"]", bib)
+    if m:
+        return bib[:m.start(1)] + "to verify; " + bib[m.start(1):]
+    return re.sub(r"\s*\}\s*$", ",\n  note = {to verify}\n}", bib.rstrip())
 
 
 def main() -> None:
@@ -228,10 +279,11 @@ def main() -> None:
     for key, doi in DOI.items():
         entries.append((key, from_crossref(key, doi, arx)))
     for key, (etype, venue, year, url, note) in VENUES.items():
-        a = arx[ARXIV_ID[key]]
+        a = arx[ARXIV_ID.get(key) or ARXIV_EXTRA[key]]
         entries.append((key, fields(etype, key, {
             "title": tex(a["title"]), "author": " and ".join(name(x) for x in a["authors"]),
-            "booktitle": venue, "year": year, "url": url, "eprint": ARXIV_ID[key],
+            "booktitle": venue, "year": year, "url": url,
+            "eprint": ARXIV_ID.get(key) or ARXIV_EXTRA[key],
             "archivePrefix": "arXiv", "note": note})))
     for key in ARXIV_ONLY:
         a = arx[ARXIV_ID[key]]
@@ -240,6 +292,7 @@ def main() -> None:
             "year": a["year"], "eprint": ARXIV_ID[key], "archivePrefix": "arXiv",
             "url": f"https://arxiv.org/abs/{ARXIV_ID[key]}", "note": NOTES.get(key, "")})))
     entries += list(MANUAL.items())
+    entries = [(k, to_verify(b) if k in TO_VERIFY else b) for k, b in entries]
     entries.sort()
     header = ("% Generated by scripts/literature/build_references.py from verified metadata\n"
               "% (docs/literature/metadata/). Do not edit by hand; edit the script.\n\n")
