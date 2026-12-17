@@ -31,6 +31,9 @@ GENS = ("qwen", "gemma", "eurollm")
 A3, M6, US = "A3 u_support", "XES (M6)", "u_support + s"
 COLORS = {M6: "#257de0", US: "#f47230", A3: "#00b894"}
 GREY = "#666666"
+# line styles and markers keep the methods apart in black-and-white print (thesis/word_format.md)
+LS = {A3: "-", M6: "-.", US: (0, (6, 2))}
+MK = {M6: "o", US: "s"}
 INK = "#191919"
 COVERAGE = 0.8
 
@@ -68,9 +71,9 @@ def risk_coverage(lang: str, path: Path) -> None:
         r = d["generators"][g]
         for m in (A3, M6, US):
             c = r["curves"][m]
-            ax.plot(c["coverage"], c["risk"], color=COLORS[m], lw=1.6,
+            ax.plot(c["coverage"], c["risk"], color=COLORS[m], lw=1.6, ls=LS[m],
                     label=f"{W['name'][m]} (AURC {num(r['methods'][m]['aurc'], lang)})")
-        ax.axhline(r["random_risk"], color=GREY, lw=1.0, ls="--",
+        ax.axhline(r["random_risk"], color=GREY, lw=1.0, ls=(0, (2, 2)),
                    label=f"{W['random']} ({num(r['random_risk'], lang)})")
         ax.axvline(COVERAGE, color=GREY, lw=0.6, ls=":")
         ax.set_title(g, fontsize=10, color=INK)
@@ -100,7 +103,7 @@ def learning_curve(lang: str, path: Path) -> None:
             sd = [p["std"] for p in pts]
             ax.fill_between(n, [a - b for a, b in zip(mu, sd)], [a + b for a, b in zip(mu, sd)],
                             color=COLORS[v], alpha=0.18, lw=0)
-            ax.plot(n, mu, color=COLORS[v], lw=2, marker="o", ms=5, label=W["name"][v])
+            ax.plot(n, mu, color=COLORS[v], lw=2, ls=LS[v], marker=MK[v], ms=5, label=W["name"][v])
         refs = ((r["a3_aurc"], W["a3_ref"], COLORS[A3], "-", -1),
                 (r["random_risk"], W["random"], GREY, "--", 1),
                 (r["oracle_aurc"], W["oracle"], GREY, ":", 1))

@@ -89,9 +89,12 @@ COVER = {
 # Croatian thesis = cover, identical inner page, task, blank, Sažetak, Summary, ...
 # The task pages are downloaded from FERWeb; FERWeb also adds the first three pages itself
 # on submission (the upload starts at the blank page).
-TASK = {"en": ["[Thesis task (EN): insert the page downloaded from FERWeb]",
-               "[Diplomski zadatak (HR): insert the page downloaded from FERWeb]"],
-        "hr": ["[Diplomski zadatak: umetnuti stranicu preuzetu s FERWeba]"]}
+# Each task page is the PDF downloaded from FERWeb (thesis/template/task_{en,hr}.pdf), inserted
+# as an image of its printed area; a placeholder is used while the PDF is missing.
+TASK = {"en": [("task_en.pdf", "[Thesis task (EN): download from FERWeb and save as "
+                               "thesis/template/task_en.pdf]"),
+               ("task_hr.pdf", "[Diplomski zadatak (HR): thesis/template/task_hr.pdf]")],
+        "hr": [("task_hr.pdf", "[Diplomski zadatak: thesis/template/task_hr.pdf]")]}
 ABSTRACT = {  # (heading in the template, placeholder lines); English thesis: EN first, then HR
     "en": [("Summary", [f"Title: {TITLE['en']}", "[Abstract: about 100 words. TODO]",
                         "Keywords: [TODO]"]),
@@ -335,6 +338,24 @@ def _set_text(el, new: str) -> None:
         t.text = new if i == 0 else ""
 
 
+def _task_png(pdf: Path) -> Path | None:
+    """Printed area of the first page of the FERWeb task PDF as a 300 dpi PNG (in build/)."""
+    if not pdf.exists():
+        return None
+    import fitz  # PyMuPDF (dev venv)
+    page = fitz.open(str(pdf))[0]
+    box = fitz.Rect()
+    for b in page.get_text("blocks"):
+        box |= fitz.Rect(b[:4])
+    for d in page.get_drawings():
+        box |= d["rect"]
+    clip = (box + (-12, -12, 12, 12)) & page.rect
+    BUILD.mkdir(parents=True, exist_ok=True)
+    out = BUILD / f"{pdf.stem}.png"
+    page.get_pixmap(dpi=300, clip=clip).save(str(out))
+    return out
+
+
 def _page_break_par(doc, text: str = ""):
     p = doc.add_paragraph(style="Normal")
     p.add_run().add_break(WD_BREAK.PAGE)
@@ -379,8 +400,15 @@ def front_matter(doc, lang: str) -> None:
     from docx.text.paragraph import Paragraph
     Paragraph(copies[0], doc._body).paragraph_format.page_break_before = True
     Paragraph(els[blank], doc._body).paragraph_format.page_break_before = True
-    for line in TASK[lang]:
-        par = _page_break_par(doc, line)
+    for pdf, placeholder in TASK[lang]:
+        png = _task_png(TEMPLATE.parent / pdf)
+        if png is None:
+            par = _page_break_par(doc, placeholder)
+        else:
+            q = doc.add_paragraph(style="slika")
+            q.paragraph_format.page_break_before = True
+            q.add_run().add_picture(str(png), width=MAX_WIDTH)
+            par = q._p
         anchor.addnext(par)
         anchor = par
     anchor = els[sect]
