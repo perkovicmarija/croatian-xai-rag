@@ -37,7 +37,8 @@ def load(run: str):
     scen = {json.loads(x)["scenario_id"]: json.loads(x)
             for x in (SCEN_DIR / "scenarios.jsonl").read_text(encoding="utf-8").splitlines()}
     files = {}
-    for path in sorted(base.glob("*.jsonl")):
+    # generator outputs only (<model>.jsonl with a .meta.json), not other result files
+    for path in [p for p in sorted(base.glob("*.jsonl")) if p.with_suffix(".meta.json").exists()]:
         recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
         for r in recs:
             r.update(parse_answer(r["raw"].get("text", "")))
