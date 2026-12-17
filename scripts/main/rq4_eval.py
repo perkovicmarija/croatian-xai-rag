@@ -43,7 +43,7 @@ from xes_main import THRESHOLD, load_split, rows_for
 from croer.paths import PROCESSED_DIR, PROJECT_ROOT, RESULTS_DIR
 from croer.provenance import git_hash
 from croer.xai import explain as E
-from croer.xai.shapley import spearman
+from croer.xai.shapley import shapley, spearman
 
 GENERATORS = ("qwen", "gemma", "eurollm")
 MODELS = (XES_FULL, A3)
@@ -142,13 +142,21 @@ def contexts(g: str, a, split: dict, scen: dict, rel) -> tuple[list[dict], dict]
             "answer": r.get("answer") or "", "abstain_flag": bool(r.get("abstain")),
             "support": r.get("support"),
             "decide": {m: bool(sc[m][i] >= frozen[m]["tau"]) for m in MODELS},
-            "P1": E.passage_phi(x["z"].get("phi")),
+            "P1": E.passage_phi(phi_full(r, k)),  # full precision, as rq4_scenarios.py
             "P2": E.passage_loo_answer(r.get("answer_logprob") or {}, k),
             "P3": E.passage_cited([p["passage_id"] for p in s["passages"]],
                                   r.get("cited_passage_ids", [])),
             "P4": E.passage_retrieval(rel(x["qid"], s["passages"])),
             "lp_drops": E.loo_answer_drops(r.get("answer_logprob") or {}, k)})
     return out, frozen
+
+
+def phi_full(rec: dict, k: int):
+    """Shapley values at full precision (z['phi'] is rounded, which can move the argmax)."""
+    f = {int(m): v for m, v in (rec.get("f") or {}).items()}
+    if k < 1 or any(f.get(m) is None for m in range(1 << k)):
+        return None
+    return shapley(f, k)
 
 
 def variants(g: str, a, rel, frozen: dict) -> dict[str, dict]:
