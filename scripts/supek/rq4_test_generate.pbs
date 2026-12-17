@@ -1,0 +1,38 @@
+#!/bin/bash
+# RQ4 test variants for ONE generator (docs/decisions.md "PRE-REGISTRATION: RQ4 explanations"):
+# runs the main generation pipeline twice, on main_rq4_test/<MODEL>.jsonl (del_top, del_rand,
+# perm1, perm2) -> results/main/main-v1-test-rq4/ and on main_rq4_loo_test/<MODEL>.jsonl
+# (del_loo) -> results/main/main-v1-test-rq4loo/. Same revision, prompt and sampling as main-v1;
+# gemma with MAX_MODEL_LEN=8192 as in the main test. Every call cached (resubmit to resume).
+#   qsub -v MODEL=qwen scripts/supek/rq4_test_generate.pbs
+#   qsub -v MODEL=gemma,MAX_MODEL_LEN=8192 scripts/supek/rq4_test_generate.pbs
+#PBS -N rq4test_gen
+#PBS -q gpu
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64GB
+#PBS -l walltime=24:00:00
+#PBS -j oe
+cd "$PBS_O_WORKDIR"
+export WORK=${WORK:-/lustre/scratch/$USER}
+export HF_HOME=$WORK/hf_cache
+export HF_HUB_OFFLINE=1
+SIF=$WORK/containers/vllm-0.32.0-cu129.sif
+SHIMS="$PBS_O_WORKDIR/scripts/supek/shims"
+[ -f "$SHIMS/torchcodec/__init__.py" ] || { echo "missing $SHIMS"; exit 1; }
+MODEL=${MODEL:?set MODEL}
+[ -f configs/rq4_preregistration.sha256 ] || { echo "no RQ4 lock"; exit 1; }
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
+echo "params: MODEL=$MODEL PROMPT=pilot-v2 MAX_TOKENS=512 CHUNK=50" \
+  "MAX_MODEL_LEN=${MAX_MODEL_LEN:-config default} git=$(git rev-parse HEAD)" \
+  "rq4_lock=$(cat configs/rq4_preregistration.sha256) container=$(basename "$SIF")"
+sed -n "/^  $MODEL:/,/^  [a-z0-9]*:$/p;/^serving:/,/^$/p;/^sampling:/,/^$/p" \
+  configs/models.yaml | sed 's/^/config: /'
+for pair in "main-v1-test-rq4:main_rq4_test" "main-v1-test-rq4loo:main_rq4_loo_test"; do
+  RUN=${pair%%:*}; SCEN=data/processed/scenarios/${pair##*:}/$MODEL.jsonl
+  echo "===== $MODEL $RUN $(date) scenarios sha256: $(sha256sum "$SCEN" | cut -d' ' -f1)"
+  apptainer exec --nv -B /lustre --env PYTHONPATH="$SHIMS:$PBS_O_WORKDIR/src" \
+    --env HF_HOME=$HF_HOME --env HF_HUB_OFFLINE=1 \
+    "$SIF" python3 -m croer.generation.runner --model "$MODEL" --run "$RUN" --area main \
+    --scenarios "$SCEN" --prompt-version pilot-v2 --max-tokens 512 --chunk 50 \
+    ${MAX_MODEL_LEN:+--max-model-len $MAX_MODEL_LEN} || echo "FAILED $MODEL $RUN"
+done
+echo "done $(date)"
