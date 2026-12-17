@@ -274,6 +274,24 @@ def evaluate(g: str, gi: int, a, split: dict, scen: dict, rel, want: str) -> dic
         pa["r3_on_abstained_S0_S5"] = {
             n: {"n": len(ok_ab), **dict(Counter(r3[n].reasons([c["z"] for c in ok_ab])))}
             for n in R3_CANDIDATES}
+        # secondary (Marija, 17 Dec): share of abstained S0/S5 contexts (evidence fine, error in
+        # the answer) that R3 labels "ok", vs R0 (always its majority reason, so 0 unless R0 is
+        # "ok"); R0-4 = majority designed cause over train abstentions in all five scenarios
+        # (descriptive extra comparator).
+        tr4 = [E.R3_LABEL[c["scen"]] for c in ctx if c["split"] == "train" and c["pooled"]
+               and c["scen"] in E.R3_LABEL and not c["decide"][m]]
+        r0_4 = Counter(tr4).most_common(1)[0][0]
+        qo = np.array([c["qid"] for c in ok_ab])
+        okm = {"n": len(ok_ab), "R0": r0, "R0-4": r0_4}
+        for j, n in enumerate(R3_CANDIDATES):
+            ind = np.array([x == "ok" for x in r3[n].reasons([c["z"] for c in ok_ab])], float)
+            if not len(ind):
+                continue
+            base = [SEED, gi, PART_IDX["a"], mi, 100 + 10 * j]
+            okm[n] = {"share": boot_mean_diff(ind, qo, base),
+                      "vs R0": boot_mean_diff(ind - float(r0 == "ok"), qo, base + [1]),
+                      "vs R0-4": boot_mean_diff(ind - float(r0_4 == "ok"), qo, base + [2])}
+        pa["ok_share_abstained_S0_S5"] = okm
         pa["tests"] = tests
         out["a"] = pa
         # (b) plausibility
@@ -492,7 +510,22 @@ def markdown(out: dict) -> str:
                       f"{d.get('same_decision', float('nan')):.3f} | "
                       f"{d.get('same_R1', float('nan')):.3f} |")
         md.append("")
-    md += ["## R3 on all evaluated S0, S1, S2 synthetic, S3, S5 contexts (decision-independent)",
+    md += ["## Secondary: abstained S0 / S5 contexts labelled \"evidence OK\" by R3", "",
+           ("| Decisions | Generator | n | R0 / R0-4 | candidate | share ok [95 % CI] | "
+            "vs R0 | vs R0-4 |"), "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+    for m in MODELS:
+        for g, r in gens.items():
+            o = r["parts"][m]["a"]["ok_share_abstained_S0_S5"]
+            for n in R3_CANDIDATES:
+                if n not in o:
+                    continue
+                s = o[n]["share"]
+                md.append(f"| {m} | {g} | {o['n']} | {o['R0']} / {o['R0-4']} | {n} | "
+                          f"{s['diff']:.3f} [{s['ci'][0]:.3f}, {s['ci'][1]:.3f}] | "
+                          f"{o[n]['vs R0']['diff']:+.3f} [{o[n]['vs R0']['ci'][0]:+.3f}, "
+                          f"{o[n]['vs R0']['ci'][1]:+.3f}] | {o[n]['vs R0-4']['diff']:+.3f} "
+                          f"[{o[n]['vs R0-4']['ci'][0]:+.3f}, {o[n]['vs R0-4']['ci'][1]:+.3f}] |")
+    md += ["", "## R3 on all evaluated S0, S1, S2 synthetic, S3, S5 contexts (decision-independent)",
            "", ("| Generator | candidate | train n (s/c/t/ok) | n | macro-recall (4 classes) | "
                 "recall s / c / t / ok |"), "| --- | --- | --- | --- | --- | --- |"]
     for g, r in gens.items():
