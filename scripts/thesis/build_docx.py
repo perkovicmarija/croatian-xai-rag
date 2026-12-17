@@ -91,20 +91,19 @@ COVER = {
 # on submission (the upload starts at the blank page).
 # Each task page is read from the PDF downloaded from FERWeb (thesis/template/task_{en,hr}.pdf)
 # and laid out as text; a placeholder is used while the PDF is missing.
-TASK = {"en": [("task_en.pdf", "[Thesis task (EN): download from FERWeb and save as "
-                               "thesis/template/task_en.pdf]"),
+TASK = {"en": [("task_en.pdf", ("[Thesis task (EN): download from FERWeb and save as "
+                               "thesis/template/task_en.pdf]")),
                ("task_hr.pdf", "[Diplomski zadatak (HR): thesis/template/task_hr.pdf]")],
         "hr": [("task_hr.pdf", "[Diplomski zadatak: thesis/template/task_hr.pdf]")]}
-ABSTRACT = {  # (heading in the template, placeholder lines); English thesis: EN first, then HR
-    "en": [("Summary", [f"Title: {TITLE['en']}", "[Abstract: about 100 words. TODO]",
-                        "Keywords: [TODO]"]),
-           ("Sažetak", [f"Naslov: {TITLE['hr']}", "[Sažetak: oko 100 riječi. TODO]",
-                        "Ključne riječi: [TODO]"])],
-    "hr": [("Sažetak", [f"Naslov: {TITLE['hr']}", "[Sažetak: oko 100 riječi. TODO]",
-                        "Ključne riječi: [TODO]"]),
-           ("Summary", [f"Title: {TITLE['en']}", "[Abstract: about 100 words. TODO]",
-                        "Keywords: [TODO]"])],
-}
+# Abstract pages (heading kept from the template, text language). The English thesis has the EN
+# abstract first, then the HR one; the Croatian thesis the other way round. The text is read from
+# thesis/draft/<text language>/abstract.md: paragraphs, then one "Keywords: ..." /
+# "Ključne riječi: ..." line. The page shows the title and the author centred above the text and
+# the keywords label in bold, as in earlier FER theses.
+ABSTRACT = {"en": [("Summary", "en"), ("Sažetak", "hr")],
+            "hr": [("Sažetak", "hr"), ("Summary", "en")]}
+AUTHOR = "Marija Perković"
+KEYWORDS = {"en": "Keywords:", "hr": "Ključne riječi:"}
 WORDS = {
     "en": {"table": "Table", "figure": "Figure", "section": "Section", "chapter": "Chapter",
            "contents": "Contents", "todo": "[Not written yet.]",
@@ -153,7 +152,8 @@ def blocks(text: str, base: Path) -> list[tuple]:
             flush()
             rows = []
             while i < len(lines) and lines[i].strip().startswith("|"):
-                cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+                row = lines[i].strip().removeprefix("|").removesuffix("|")
+                cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", row)]
                 if not all(re.fullmatch(r":?-{3,}:?", c) for c in cells):
                     rows.append(cells)
                 i += 1
@@ -305,26 +305,87 @@ def no_number(par) -> None:
     pPr.append(num)
 
 
+NUMERIC = re.compile(r"^[\s*−+\-–]*[\d.,]+%?(\s*/\s*[\d.,]+%?)*(\s*\[.*\])?[\s*]*$")
+
+
+def _borders(el, tag: str, sides: dict[str, int]) -> None:
+    """Set single borders (size in eighths of a point) on a table (w:tblBorders) or a cell
+    (w:tcBorders); sides not given get none."""
+    pr = el.find(qn(tag.replace("Borders", "Pr")))
+    old = pr.find(qn(tag))
+    if old is not None:
+        pr.remove(old)
+    # schema order: borders come before these elements
+    after = [pr.find(qn(f"w:{x}")) for x in ("shd", "noWrap", "tcMar", "textDirection",
+                                             "tcFitText", "vAlign", "hideMark", "tblLayout",
+                                             "tblCellMar", "tblLook", "tblCaption")]
+    after = [x for x in after if x is not None]
+    b = OxmlElement(tag)
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        e = OxmlElement(f"w:{side}")
+        if side in sides:
+            e.set(qn("w:val"), "single")
+            e.set(qn("w:sz"), str(sides[side]))
+            e.set(qn("w:color"), "000000")
+        else:
+            e.set(qn("w:val"), "nil")
+        b.append(e)
+    if after:
+        min(after, key=list(pr).index).addprevious(b)
+    else:
+        pr.append(b)
+
+
 def table(doc, rows: list[list[str]], refs) -> None:
+    """Three horizontal rules only (top, under the header, bottom; booktabs style, as in earlier
+    FER theses), header bold, numeric columns right-aligned."""
     ncol = max(len(r) for r in rows)
     t = doc.add_table(rows=len(rows), cols=ncol)
-    try:
-        t.style = doc.styles["Table Grid"]
-    except KeyError:
-        pass
+    _borders(t._tbl, "w:tblBorders", {"top": 12, "bottom": 12})
+    numeric = [j > 0 and all(NUMERIC.match(r[j]) or not r[j].strip()
+                             for r in rows[1:] if j < len(r)) for j in range(ncol)]
+    # column widths (in characters, about 80 per text width): every column gets at least its
+    # longest word (numeric cells are not broken), the rest goes to the columns that would wrap
+    def cells(j):
+        return [re.sub(r"\*\*|`", "", r[j]) if j < len(r) else "" for r in rows]
+    mn, want = [], []
+    for j in range(ncol):
+        cs = cells(j)
+        words = [len(w) + 1 for w in cs[0].split()]  # header is bold
+        words += [len(w) for c in ([] if numeric[j] else cs[1:]) for w in c.split()]
+        mn.append(max(words + [len(c) for c in cs[1:] if numeric[j]] + [3]))
+        want.append(max([len(c) for c in cs] + [3]))
+    mn = [m + 2 for m in mn]  # cell padding and bold header
+    want = [w + 2 for w in want]
+    cap = 80
+    if sum(want) <= cap or sum(mn) >= cap:
+        need = want if sum(want) <= cap else mn
+    else:
+        extra = [w - m for w, m in zip(want, mn, strict=True)]
+        need = [m + (cap - sum(mn)) * e / sum(extra) for m, e in zip(mn, extra, strict=True)]
+    t.autofit = False
+    for j, col in enumerate(t.columns):
+        w = int(MAX_WIDTH * need[j] / sum(need))
+        col.width = w
+        for cell in col.cells:
+            cell.width = w
     for i, r in enumerate(rows):
         for j in range(ncol):
             cell = t.cell(i, j)
             cell.text = ""
+            if i == 0:
+                cell._tc.get_or_add_tcPr()
+                _borders(cell._tc, "w:tcBorders", {"top": 12, "bottom": 6})
             p = cell.paragraphs[0]
             add_runs(p, resolve(r[j] if j < len(r) else "", refs))
             for run in p.runs:
                 run.font.size = Pt(10)
                 if i == 0:
                     run.bold = True
-            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.space_before = Pt(1)
+            p.paragraph_format.space_after = Pt(1)
             p.paragraph_format.line_spacing = 1.0
-            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if numeric[j] else WD_ALIGN_PARAGRAPH.LEFT
     doc.add_paragraph()
 
 
@@ -387,7 +448,7 @@ def _task_pars(doc, pdf: Path) -> list | None:
             label = par(before=8, indent=3)
             run(label, text + "\t")
             desc = None
-            if text.startswith("Opis") or text.startswith("Description"):
+            if text.startswith(("Opis", "Description")):
                 label.paragraph_format.left_indent = label.paragraph_format.first_line_indent = None
                 label = None
         elif label is not None and x > 140:
@@ -457,14 +518,41 @@ def front_matter(doc, lang: str) -> None:
             anchor.addnext(par)
             anchor = par
     anchor = els[sect]
-    for head, lines in ABSTRACT[lang]:
+    for head, text_lang in ABSTRACT[lang]:
         h = els[heads[head]]
         anchor.addnext(h)
         anchor = h
-        for ln in lines:
-            par = doc.add_paragraph(ln, style="Normal")._p
+        for par in _abstract_pars(doc, text_lang):
             anchor.addnext(par)
             anchor = par
+
+
+def _abstract_pars(doc, lang: str) -> list:
+    """Title and author centred, abstract paragraphs, keywords with a bold label."""
+    f = DRAFT / lang / "abstract.md"
+    kw = KEYWORDS[lang]
+    text = strip_comments(f.read_text(encoding="utf-8")) if f.exists() else ""
+    paras = [" ".join(x.split()) for x in re.split(r"\n\s*\n", text) if x.strip()]
+    keys = next((p[len(kw):].strip() for p in paras if p.startswith(kw)), "[TODO]")
+    body = [p for p in paras if not p.startswith(kw) and not p.startswith("#")] or \
+        [WORDS[lang]["todo"]]
+    out = []
+    for line, bold in ((TITLE[lang], True), (AUTHOR, False)):
+        p = doc.add_paragraph(style="Normal")
+        p.add_run(line).bold = bold
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        out.append(p)
+    out[-1].paragraph_format.space_after = Pt(18)
+    for b in body:
+        p = doc.add_paragraph(style="Normal")
+        add_runs(p, b)
+        out.append(p)
+    p = doc.add_paragraph(style="Normal")
+    p.add_run(kw).bold = True
+    p.add_run(" " + keys)
+    p.paragraph_format.space_before = Pt(12)
+    out.append(p)
+    return [p._p for p in out]
 
 
 def toc(doc, W) -> None:
