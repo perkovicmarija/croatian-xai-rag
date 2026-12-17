@@ -5,9 +5,13 @@ Per generator, split (train, validation; the test split is refused) and conditio
 S2 natural, S2 synthetic, S3, S4, S5, E2E, B0 = no retrieval):
 * correct: share of answers with the judge's `correct` >= 0.5 (Astra v3, the label of record);
 * score: mean `correct` (0, 0.5 or 1);
-* flagged: share of answers where the generator set its own abstention flag (`suzdrzavanje`);
+* flagged: share of answers that state missing or insufficient information themselves: the
+  record's `abstain`, i.e. an abstention phrase in the answer text ("nema dovoljno", "ne sadrži",
+  "ne mogu odgovoriti", ...; `croer.generation.parsing._ABSTAIN_RE`). Prompt pilot-v2 asks the
+  generator always to answer and to state missing, conflicting or outdated information inside
+  the answer; it has no abstention field;
 * correct | not flagged and correct | flagged.
-The generator always writes an answer, also when it sets the flag, and every answer is judged.
+Every answer is judged, flagged or not.
 95 % intervals: cluster bootstrap over questions (10,000 replicates). Descriptive only.
 
     PYTHONPATH=src python scripts/main/rq1_descriptive.py
@@ -104,8 +108,8 @@ def markdown(out: dict) -> str:
     md = ["# RQ1 (descriptive): correctness and self-flagged abstention per evidence condition",
           "", (f"Run `{out['run']}`, judged `{out['judged']}`, git `{out['git_hash']}`. Train "
                "and validation only. correct = share with judge `correct` >= "
-               f"{out['label_threshold']}; flagged = share where the generator set its own "
-               "abstention flag. 95 % cluster-bootstrap intervals by question. Descriptive."), ""]
+               f"{out['label_threshold']}; flagged = share of answers that "
+               "contain an abstention phrase (the generator states missing information). 95 % cluster-bootstrap intervals by question. Descriptive."), ""]
     for sp in SPLITS:
         md += [f"## {sp}", "", ("| Generator | Condition | n | correct | flagged | "
                "correct if not flagged | correct if flagged |"),
