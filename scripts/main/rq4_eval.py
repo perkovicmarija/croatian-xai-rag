@@ -5,7 +5,9 @@ decisions of the frozen M6 and of A3 (each at its frozen validation threshold), 
 (a) reason correctness on abstained S1 / S2 synthetic / S3 contexts: macro-recall (primary;
     with and without S3), accuracy, confusion matrix; R1 (deficit rule, reference = train
     contexts judged correct) vs R0 (majority reason on train abstentions) and R2 (M6
-    contributions);
+    contributions) and R3 (supervised classifier on train contexts labelled with their designed
+    cause: S1 s, S2 synthetic c, S3 t, S0/S5 ok; two pre-listed feature sets, the one with the
+    higher mean macro-recall with S3 over generators and decision models is selected);
 (b) plausibility of the shown passage on answered S0 / S5 contexts: hit@1 against the gold
     passages, P1 (argmax phi) and P2 (LOO answer) vs P4 (highest retrieval relevance), random
     (exact expectation) and P3 (first cited);
@@ -53,6 +55,7 @@ EXPECTED = {"S1": "s", "S2 synthetic": "c", "S3": "t"}
 LENIENT = {"S1": {"s", "u", "r"}, "S2 synthetic": {"c"}, "S3": {"t", "s"}}
 PART_IDX = {"a": 0, "b": 1, "c": 2}
 LOCK = PROJECT_ROOT / "configs" / "rq4_preregistration.sha256"
+R3_CANDIDATES = ("R3 all", "R3 evidence")  # all 16 M6 signals; without the u group
 
 
 def scen_name(s: dict) -> str:
@@ -200,7 +203,25 @@ def evaluate(g: str, gi: int, a, split: dict, scen: dict, rel, want: str) -> dic
            and c["correct"] >= THRESHOLD]
     r1 = {opt: E.ReasonR1(opt).fit(ref) for opt in E.R1_SIGNALS}
     res["r1_reference_n"] = len(ref)
+    feats = frozen[XES_FULL]["features"]
+    r3_feats = {"R3 all": feats,
+                "R3 evidence": [f for f in feats if f not in E.M6_GROUPS["u"]]}
+    tr = [c for c in ctx if c["split"] == "train" and c["pooled"] and c["scen"] in E.R3_LABEL]
+    r3 = {n: E.ReasonR3(r3_feats[n]).fit([c["z"] for c in tr],
+                                         [E.R3_LABEL[c["scen"]] for c in tr])
+          for n in R3_CANDIDATES}
+    res["r3_train_n"] = dict(Counter(E.R3_LABEL[c["scen"]] for c in tr))
+    res["r3_features"] = r3_feats
     ev = [c for c in ctx if c["split"] == want and c["pooled"]]
+    allc = [c for c in ev if c["scen"] in E.R3_LABEL]
+    res["r3_all_contexts"] = {}
+    for n in R3_CANDIDATES:
+        exp4 = [E.R3_LABEL[c["scen"]] for c in allc]
+        got4 = r3[n].reasons([c["z"] for c in allc])
+        res["r3_all_contexts"][n] = {
+            "n": len(allc), "macro_recall_4": macro_recall(exp4, got4, list(E.R3_CLASSES)),
+            "recall": {k: macro_recall(exp4, got4, [k]) for k in E.R3_CLASSES},
+            "confusion": {f"{e}->{x}": k for (e, x), k in sorted(Counter(zip(exp4, got4)).items())}}
     for mi, m in enumerate(MODELS):
         tr_abst = [EXPECTED[c["scen"]] for c in ctx if c["split"] == "train" and c["pooled"]
                    and c["scen"] in EXPECTED and not c["decide"][m]]
@@ -214,6 +235,8 @@ def evaluate(g: str, gi: int, a, split: dict, scen: dict, rel, want: str) -> dic
         got = {f"R1 {opt}": [r1[opt].reason(c["z"]) for c in un] for opt in r1}
         got["R2"] = [E.reason_contrib(c["z"], frozen[XES_FULL]) for c in un]
         got["R0"] = [r0] * len(un)
+        for n in R3_CANDIDATES:
+            got[n] = r3[n].reasons([c["z"] for c in un])
         pa = {"n": len(un), "by_scenario": dict(Counter(c["scen"] for c in un)), "rules": {}}
         for name, gl in got.items():
             conf = Counter(zip(exp, gl))
@@ -238,6 +261,19 @@ def evaluate(g: str, gi: int, a, split: dict, scen: dict, rel, want: str) -> dic
                     [exp[i] for i in keep], [got[name][i] for i in keep],
                     [got[cmp][i] for i in keep], q[keep] if keep else q[:0], ["s", "c"],
                     seed + [1])
+        for name in R3_CANDIDATES:
+            for cmp in ("R0", "R1 single", "R2"):
+                seed = [SEED, gi, PART_IDX["a"], mi, len(tests)]
+                tests[f"{name} vs {cmp}, with S3"] = boot_macro_recall_diff(
+                    exp, got[name], got[cmp], q, ["s", "c", "t"], seed)
+                tests[f"{name} vs {cmp}, without S3"] = boot_macro_recall_diff(
+                    [exp[i] for i in keep], [got[name][i] for i in keep],
+                    [got[cmp][i] for i in keep], q[keep] if keep else q[:0], ["s", "c"],
+                    seed + [1])
+        ok_ab = [c for c in ev if not c["decide"][m] and c["scen"] in ("S0", "S5")]
+        pa["r3_on_abstained_S0_S5"] = {
+            n: {"n": len(ok_ab), **dict(Counter(r3[n].reasons([c["z"] for c in ok_ab])))}
+            for n in R3_CANDIDATES}
         pa["tests"] = tests
         out["a"] = pa
         # (b) plausibility
@@ -410,6 +446,13 @@ def markdown(out: dict) -> str:
             md.append(f"- {g}: " + ", ".join(f"{k} {v}" for k, v in
                                               r["parts"][m]["a"]["rules"]["R1 single"]
                                               ["confusion"].items()))
+        for n in R3_CANDIDATES:
+            md += ["", f"Confusion (expected->given), {n}:", ""]
+            for g, r in gens.items():
+                pa = r["parts"][m]["a"]
+                md.append(f"- {g}: " + ", ".join(f"{k} {v}" for k, v in
+                                                  pa["rules"][n]["confusion"].items())
+                          + f"; abstained S0/S5: {pa['r3_on_abstained_S0_S5'][n]}")
         md += ["", "### (b) Shown passage is gold (answered S0, S5): hit@1", "",
                ("| Generator | n | P1 φ | P2 LOO-answer | P3 cited | P4 retrieval | P5 random | "
                "P1 = P2 | S2 syn P1 / P2 |"),
@@ -449,6 +492,20 @@ def markdown(out: dict) -> str:
                       f"{d.get('same_decision', float('nan')):.3f} | "
                       f"{d.get('same_R1', float('nan')):.3f} |")
         md.append("")
+    md += ["## R3 on all evaluated S0, S1, S2 synthetic, S3, S5 contexts (decision-independent)",
+           "", ("| Generator | candidate | train n (s/c/t/ok) | n | macro-recall (4 classes) | "
+                "recall s / c / t / ok |"), "| --- | --- | --- | --- | --- | --- |"]
+    for g, r in gens.items():
+        tn = r["r3_train_n"]
+        for n, v in r["r3_all_contexts"].items():
+            md.append(f"| {g} | {n} | {'/'.join(str(tn.get(k, 0)) for k in E.R3_CLASSES)} | "
+                      f"{v['n']} | {v['macro_recall_4']:.3f} | "
+                      + " / ".join(f"{v['recall'][k]:.2f}" for k in E.R3_CLASSES) + " |")
+    if out.get("r3_selection"):
+        s = out["r3_selection"]
+        md += ["", f"R3 selection ({s['rule']}): "
+               + ", ".join(f"{n} {v:.3f}" for n, v in s["mean"].items())
+               + f" → **{s['selected']}**", ""]
     return "\n".join(md)
 
 
@@ -478,6 +535,15 @@ def main(argv: list[str] | None = None) -> None:
         out["generators"][g] = evaluate(g, gi, a, split, scen, rel, a.split)
         print(g, "done", flush=True)
     add_holm(out)
+    if a.split == "validation":
+        mean = {n: float(np.mean([out["generators"][g]["parts"][m]["a"]["rules"][n]
+                                  ["macro_recall_with_S3"] for g in GENERATORS for m in MODELS]))
+                for n in R3_CANDIDATES}
+        # ties -> the smaller feature set
+        best = max(reversed(R3_CANDIDATES), key=lambda n: mean[n])
+        out["r3_selection"] = {"rule": "higher mean macro-recall with S3 over generators x "
+                               "decision models; ties -> R3 evidence", "mean": mean,
+                               "selected": best}
     stem = RESULTS_DIR / "main" / a.run / f"rq4_eval_{a.split}"
     stem.with_suffix(".json").write_text(json.dumps(out, indent=1, default=float))
     stem.with_suffix(".md").write_text(markdown(out))

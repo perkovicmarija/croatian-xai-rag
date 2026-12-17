@@ -114,6 +114,96 @@ class ReasonR1:
         return max(TIE_ORDER, key=lambda g: (d.get(g, 0.0), -TIE_ORDER.index(g)))
 
 
+R3_CLASSES = ("s", "c", "t", "ok")
+R3_LABEL = {"S1": "s", "S2 synthetic": "c", "S3": "t", "S0": "ok", "S5": "ok"}
+
+
+class ReasonR3:
+    """Supervised reason classifier: multinomial logistic regression on the reliability signals,
+    trained on train contexts labelled with their designed cause (R3_LABEL). Median imputation
+    and standardisation fitted on the training rows; L2 penalty 1 / (2 C) on the weights (not the
+    intercepts), balanced class weights (n / (K n_k)), as sklearn's lbfgs objective. Solved with
+    damped Newton steps in numpy (deterministic; no sklearn in the dev venv)."""
+
+    def __init__(self, features: list[str], C: float = 1.0, max_iter: int = 100):
+        self.features = list(features)
+        self.C = C
+        self.max_iter = max_iter
+        self.classes = R3_CLASSES
+
+    def _x(self, zs: Iterable[Mapping]) -> np.ndarray:
+        X = np.array([[np.nan if z.get(f) is None else z[f] for f in self.features] for z in zs],
+                     float)
+        X = np.where(np.isnan(X), self.median, X)
+        return np.hstack([(X - self.mean) / self.scale, np.ones((len(X), 1))])
+
+    def fit(self, zs: Iterable[Mapping], labels: Iterable[str]) -> ReasonR3:
+        zs, labels = list(zs), list(labels)
+        raw = np.array([[np.nan if z.get(f) is None else z[f] for f in self.features]
+                        for z in zs], float)
+        self.median = np.array([np.median(c[~np.isnan(c)]) if (~np.isnan(c)).any() else 0.0
+                                for c in raw.T])
+        filled = np.where(np.isnan(raw), self.median, raw)
+        self.mean = filled.mean(0)
+        sd = filled.std(0)
+        self.scale = np.where(sd > 0, sd, 1.0)
+        X = self._x(zs)
+        K, d = len(self.classes), X.shape[1]
+        y = np.array([self.classes.index(c) for c in labels])
+        Y = np.eye(K)[y]
+        cnt = np.bincount(y, minlength=K).astype(float)
+        w = (len(y) / (K * np.maximum(cnt, 1)))[y]
+        lam = np.ones(d)
+        lam[-1] = 0.0  # intercept not penalised
+        lam = np.tile(lam / self.C, K)  # flattened (K, d) row-major
+        W = np.zeros((K, d))
+
+        def loss(W):
+            Z = X @ W.T
+            Z -= Z.max(1, keepdims=True)
+            lp = Z - np.log(np.exp(Z).sum(1, keepdims=True))
+            return -(w * (Y * lp).sum(1)).sum() + 0.5 * (lam * W.ravel() ** 2).sum()
+
+        cur = loss(W)
+        for _ in range(self.max_iter):
+            Z = X @ W.T
+            Z -= Z.max(1, keepdims=True)
+            P = np.exp(Z)
+            P /= P.sum(1, keepdims=True)
+            g = (((P - Y) * w[:, None]).T @ X).ravel() + lam * W.ravel()
+            # Hessian blocks: sum_i w_i (diag(p_i) - p_i p_i^T)_{kl} x_i x_i^T
+            A = w[:, None, None] * (np.einsum("ik,kl->ikl", P, np.eye(K))
+                                    - np.einsum("ik,il->ikl", P, P))
+            H = np.einsum("ikl,ia,ib->kalb", A, X, X).reshape(K * d, K * d)
+            H += np.diag(lam) + 1e-8 * np.eye(K * d)  # softmax/intercept gauge direction
+            step = np.linalg.solve(H, g).reshape(K, d)
+            t = 1.0
+            while t > 1e-6:
+                new = loss(W - t * step)
+                if new <= cur:
+                    break
+                t /= 2
+            W = W - t * step
+            done = cur - new < 1e-10 * max(1.0, abs(cur))
+            cur = new
+            if done:
+                break
+        self.W = W
+        return self
+
+    def proba(self, zs: Iterable[Mapping]) -> np.ndarray:
+        Z = self._x(list(zs)) @ self.W.T
+        Z -= Z.max(1, keepdims=True)
+        P = np.exp(Z)
+        return P / P.sum(1, keepdims=True)
+
+    def reasons(self, zs: Iterable[Mapping]) -> list[str]:
+        zs = list(zs)
+        if not zs:
+            return []
+        return [self.classes[i] for i in self.proba(zs).argmax(1)]
+
+
 def reason_contrib(z: Mapping, m6: Mapping) -> str:
     """R2: group (s, c, t, r, u) with the most negative M6 contribution coef * standardised
     value (median-imputed), summed over the group's features. Naive: signs are not meaningful."""

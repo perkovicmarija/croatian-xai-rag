@@ -1,3 +1,5 @@
+import numpy as np
+
 from croer.xai import explain as E
 
 
@@ -33,3 +35,19 @@ def test_chrf_and_numbers():
         "1000000,00", "31.12.2023", "40%"}
     assert E.jaccard_distance({"1"}, {"1"}) == 0.0
     assert E.jaccard_distance({"1"}, {"2"}) == 1.0
+
+
+def test_reason_r3_separable():
+    rng = np.random.default_rng(0)
+    zs, ys = [], []
+    centers = {"s": (0.1, 0.1, 0.0), "c": (0.9, 0.9, 0.0), "t": (0.9, 0.1, 0.6),
+               "ok": (0.9, 0.1, 0.0)}
+    for lab, (s, c, t) in centers.items():
+        for _ in range(40):
+            zs.append({"s": s + rng.normal(0, 0.03), "c_max": c + rng.normal(0, 0.03),
+                       "t_invalid_share": t + rng.normal(0, 0.03), "r_max": None})
+            ys.append(lab)
+    r3 = E.ReasonR3(["s", "c_max", "t_invalid_share", "r_max"]).fit(zs, ys)
+    assert r3.reasons(zs) == ys
+    assert np.allclose(r3.proba(zs[:3]).sum(1), 1.0)
+    assert r3.reasons([]) == []
