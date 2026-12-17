@@ -1,5 +1,7 @@
-"""Contexts for RQ4 (are explanations faithful and stable under bad evidence?), validation split
-only, controlled scenarios S0-S5 (docs/plan.md, RQ4).
+"""Contexts for RQ4 (are explanations faithful and stable under bad evidence?), controlled
+scenarios S0-S5 (docs/plan.md, RQ4). Validation by default; the test split only with
+`--split test --allow-test`, which requires the committed RQ4 pre-registration lock
+(configs/rq4_preregistration.sha256; docs/decisions.md "PRE-REGISTRATION: RQ4 explanations").
 
 For every validation context of one generator in the main run, four variants:
 * `~del_top`  - the passage with the largest Shapley value (phi over the sufficiency function,
@@ -15,7 +17,8 @@ The variants are then run through the same generation pipeline (croer.generation
 every XES signal is recomputed on them; nothing is judged (the decision change needs no label).
 
     PYTHONPATH=src python scripts/main/rq4_scenarios.py --model qwen
-Output: data/processed/scenarios/main_rq4/<model>.jsonl
+Output: data/processed/scenarios/main_rq4/<model>.jsonl (validation; `--loo`: main_rq4_loo/);
+test: main_rq4_test/ and main_rq4_loo_test/, from run main-v1-test and scenarios main_test/.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ import numpy as np
 
 from croer.decision.features import shapley
 from croer.paths import PROCESSED_DIR, RESULTS_DIR, SPLITS_DIR
+from croer.prereg import RQ4_LOCK, RQ4_MARK, check_lock
 from croer.xai.explain import passage_loo_answer, passage_phi
 
 SEED = 42
@@ -88,15 +92,26 @@ def loo_variant(s: dict, rec: dict, phi: np.ndarray) -> list[dict]:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
-    ap.add_argument("--run", default="main-v1")
-    ap.add_argument("--scenarios", default=str(PROCESSED_DIR / "scenarios" / "main" /
-                                                "scenarios.jsonl"))
+    ap.add_argument("--split", default="validation", choices=["validation", "test"])
+    ap.add_argument("--allow-test", action="store_true",
+                    help="needed for --split test; refused without the committed RQ4 lock")
+    ap.add_argument("--run", default=None, help="default main-v1 (validation), main-v1-test")
+    ap.add_argument("--scenarios", default=None)
     ap.add_argument("--out-dir", default=None)
     ap.add_argument("--loo", action="store_true",
                     help="only `~del_loo` variants (P2 != P1), into scenarios/main_rq4_loo")
     a = ap.parse_args(argv)
+    test = a.split == "test"
+    if test:
+        if not a.allow_test:
+            raise SystemExit("--split test needs --allow-test")
+        print("RQ4 lock ok:", check_lock(RQ4_MARK, RQ4_LOCK))
+    a.run = a.run or ("main-v1-test" if test else "main-v1")
+    a.scenarios = a.scenarios or str(PROCESSED_DIR / "scenarios" /
+                                     ("main_test" if test else "main") / "scenarios.jsonl")
     if a.out_dir is None:
-        a.out_dir = str(PROCESSED_DIR / "scenarios" / ("main_rq4_loo" if a.loo else "main_rq4"))
+        a.out_dir = str(PROCESSED_DIR / "scenarios" / (("main_rq4_loo" if a.loo else "main_rq4")
+                                                       + ("_test" if test else "")))
     sq = json.loads((SPLITS_DIR / "splits.json").read_text())["questions"]
     split = {k: (v if isinstance(v, str) else v.get("split")) for k, v in sq.items()}
     scen = {r["scenario_id"]: r for r in
@@ -107,7 +122,7 @@ def main(argv: list[str] | None = None) -> None:
     for r in recs:
         if r["record"] != "context" or r["scenario"] not in CONTROLLED:
             continue
-        if split.get(r["question_id"]) != "validation":
+        if split.get(r["question_id"]) != a.split:
             continue
         s = scen[r["scenario_id"]]
         assert [p["passage_id"] for p in s["passages"]] == r["passage_ids"], r["scenario_id"]
@@ -120,7 +135,7 @@ def main(argv: list[str] | None = None) -> None:
     (d / f"{a.model}.jsonl").write_text(
         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in out), encoding="utf-8")
     n = len({x["rq4"]["base"] for x in out})
-    print(f"{a.model}: {n} validation contexts, {len(out)} variants -> {d / (a.model + '.jsonl')}")
+    print(f"{a.model}: {n} {a.split} contexts, {len(out)} variants -> {d / (a.model + '.jsonl')}")
 
 
 if __name__ == "__main__":

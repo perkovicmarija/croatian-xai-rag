@@ -23,7 +23,14 @@ Variants: results/main/<run>-rq4/ (`~del_top` = P1 deleted, `~del_rand`, `~perm1
 P2 != P1, results/main/<run>-rq4loo/ (`~del_loo`); missing files are reported, not faked.
 
     PYTHONPATH=src python scripts/main/rq4_eval.py --split validation
-Output: results/main/<run>/rq4_eval_<split>.{json,md}
+    PYTHONPATH=src python scripts/main/rq4_eval.py --write-lock      (after Marija's OK)
+    PYTHONPATH=src python scripts/main/rq4_eval.py --split test --confirm-test   (once)
+Output: results/main/main-v1/rq4_eval_validation.{json,md}; test:
+results/main/main-v1-test/rq4_eval_test.{json,md}. The test pass takes the train contexts (R1
+reference, R0, R3 training) from the main run and the evaluated contexts from main-v1-test, with
+variants in results/main/main-v1-test-rq4{,loo}/ (scenarios main_rq4_test, main_rq4_loo_test);
+it refuses to run without the committed lock of docs/decisions.md "PRE-REGISTRATION: RQ4
+explanations" (configs/rq4_preregistration.sha256) and --confirm-test.
 """
 
 from __future__ import annotations
@@ -42,7 +49,8 @@ from analyze import relevance_fn
 from final_test_eval import A3, XES_FULL, holm, score_frozen
 from xes_main import THRESHOLD, load_split, rows_for
 
-from croer.paths import PROCESSED_DIR, PROJECT_ROOT, RESULTS_DIR
+from croer.paths import PROCESSED_DIR, RESULTS_DIR
+from croer.prereg import RQ4_LOCK, RQ4_MARK, check_lock, write_lock
 from croer.provenance import git_hash
 from croer.xai import explain as E
 from croer.xai.shapley import shapley, spearman
@@ -54,8 +62,9 @@ SEED = 42
 EXPECTED = {"S1": "s", "S2 synthetic": "c", "S3": "t"}
 LENIENT = {"S1": {"s", "u", "r"}, "S2 synthetic": {"c"}, "S3": {"t", "s"}}
 PART_IDX = {"a": 0, "b": 1, "c": 2}
-LOCK = PROJECT_ROOT / "configs" / "rq4_preregistration.sha256"
+TEST_RUN = "main-v1-test"
 R3_CANDIDATES = ("R3 all", "R3 evidence")  # all 16 M6 signals; without the u group
+R3_SELECTED = "R3 all"  # chosen on validation, pre-registered (docs/decisions.md)
 
 
 def scen_name(s: dict) -> str:
@@ -122,8 +131,9 @@ def boot_macro_recall_diff(exp, got_a, got_b, q, classes, seed) -> dict:
 
 # ---------------------------------------------------------------- per generator
 
-def contexts(g: str, a, split: dict, scen: dict, rel) -> tuple[list[dict], dict]:
-    base = RESULTS_DIR / "main" / a.run
+def contexts(g: str, a, split: dict, scen: dict, rel, run: str | None = None
+             ) -> tuple[list[dict], dict]:
+    base = RESULTS_DIR / "main" / (run or a.run)
     frozen = json.loads((Path(a.frozen) / f"{g}.json").read_text())["models"]
     recs = load(base / a.judged / f"{g}.jsonl")
     raw = {r["scenario_id"]: r for r in recs if r.get("record") == "context"}
@@ -166,9 +176,10 @@ def variants(g: str, a, rel, frozen: dict) -> tuple[dict[str, dict], dict[str, i
     """Variant records by scenario id (base~variant) with recomputed decisions, and the number
     of failed variant generations per run (treated as missing)."""
     out, failed = {}, {}
+    test = a.split == "test"
     for run_sfx, scen_dir in (("-rq4", "main_rq4"), ("-rq4loo", "main_rq4_loo")):
-        rp = RESULTS_DIR / "main" / f"{a.run}{run_sfx}" / f"{g}.jsonl"
-        sp = PROCESSED_DIR / "scenarios" / scen_dir / f"{g}.jsonl"
+        rp = RESULTS_DIR / "main" / f"{TEST_RUN if test else a.run}{run_sfx}" / f"{g}.jsonl"
+        sp = PROCESSED_DIR / "scenarios" / (scen_dir + ("_test" if test else "")) / f"{g}.jsonl"
         if not rp.exists() or not sp.exists():
             print(f"{g}: no {rp} (variants missing)", flush=True)
             continue
@@ -206,6 +217,10 @@ def change(base: dict, var: dict, m: str) -> dict:
 
 def evaluate(g: str, gi: int, a, split: dict, scen: dict, rel, want: str) -> dict:
     ctx, frozen = contexts(g, a, split, scen, rel)
+    if want == "test":  # train reference from the main run, evaluated contexts from the test run
+        ctx_t, _ = contexts(g, a, split, scen, rel, run=TEST_RUN)
+        ctx = ([c for c in ctx if c["split"] == "train"]
+               + [c for c in ctx_t if c["split"] == "test"])
     var, failed = variants(g, a, rel, frozen)
     res = {"generator": g, "parts": {}, "variants_failed": failed}
     # reference for R1: train contexts judged correct; R0: majority expected reason on train
@@ -445,9 +460,13 @@ def fmt_t(t: dict | None) -> str:
 
 def markdown(out: dict) -> str:
     gens = out["generators"]
-    md = [f"# RQ4 explanation evaluation, {out['split']} split (DEVELOPMENT)", "",
+    title = ("PRE-REGISTERED TEST PASS" if out["split"] == "test" else "DEVELOPMENT")
+    md = [f"# RQ4 explanation evaluation, {out['split']} split ({title})", "",
           ("Diagnostic rules over the signals, for the decisions of the frozen M6 and of A3. "
           "✓ = CI above 0 and Holm (3 generators, one-sided α 0.025) rejects."), ""]
+    if out.get("rq4_lock"):
+        md += [f"RQ4 pre-registration lock: `{out['rq4_lock']}`", ""]
+    md += summary(out)
     for m in MODELS:
         md += [f"## Decisions of {m}", "", ("### (a) Reason for abstaining (abstained S1, S2 "
                "synthetic, S3)"), "",
@@ -552,9 +571,44 @@ def markdown(out: dict) -> str:
     return "\n".join(md)
 
 
+PRIMARY = (("(a) reason, without S3 (claim)", "a", ("R3 all vs R0, without S3",)),
+           ("(a) reason, with S3", "a", ("R3 all vs R0, with S3",)),
+           ("(b) P1 vs P4", "b", ("P1 vs P4",)),
+           ("(c) P1 shown vs random, 1 − chrF", "c", ("P1", "chrf_dist")))
+SECONDARY_P2 = (("(b) P2 vs P4", "b", ("P2 vs P4",)),
+                ("(c) P2 shown vs random, 1 − chrF", "c", ("P2", "chrf_dist")),
+                ("(c) P2 shown vs random, numeric facts", "c", ("P2", "numeric")),
+                ("(c) P2 shown vs random, abstention flag", "c", ("P2", "abstain_flag")))
+
+
+def _test_of(part: dict, kind: str, key: tuple) -> dict | None:
+    if kind == "c":
+        return part["c"]["candidates"].get(key[0], {}).get("tests", {}).get(key[1])
+    return part[kind]["tests"].get(key[0])
+
+
+def summary(out: dict) -> list[str]:
+    """Pre-registered primary tests (and the secondary P2 comparisons): criterion = CI above 0
+    and Holm rejection for all three generators."""
+    gens = out["generators"]
+    md = ["## Pre-registered tests (summary)", "",
+          "| Decisions | Test | " + " | ".join(gens) + " | all three |",
+          "| --- | --- | " + " | ".join("---" for _ in gens) + " | --- |"]
+    for m in MODELS:
+        for label, rows in (("primary", PRIMARY), ("secondary", SECONDARY_P2)):
+            for name, kind, key in rows:
+                ts = [_test_of(gens[g]["parts"][m], kind, key) for g in gens]
+                ok = all(t and t.get("decision") for t in ts)
+                md.append(f"| {m} | {label}: {name} | " + " | ".join(fmt_t(t) for t in ts)
+                          + f" | {'MET' if ok else 'not met'} |")
+    return md + [""]
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", required=True, choices=["validation", "test"])
+    ap.add_argument("--split", choices=["validation", "test"])
+    ap.add_argument("--write-lock", action="store_true",
+                    help="write configs/rq4_preregistration.sha256 from docs/decisions.md and stop")
     ap.add_argument("--run", default="main-v1")
     ap.add_argument("--judged", default="judged_astra_v3")
     ap.add_argument("--frozen", default=str(RESULTS_DIR / "main" / "main-v1" /
@@ -563,17 +617,26 @@ def main(argv: list[str] | None = None) -> None:
                                                 "scenarios.jsonl"))
     ap.add_argument("--confirm-test", action="store_true")
     a = ap.parse_args(argv)
-    if a.split == "test" and not (a.confirm_test and LOCK.exists()):
-        raise SystemExit("refusing the test split: RQ4 is not pre-registered and locked "
-                         f"({LOCK.name}), or --confirm-test is missing")
+    if a.write_lock:
+        print(RQ4_LOCK.name, write_lock(RQ4_MARK, RQ4_LOCK))
+        return
+    if a.split is None:
+        ap.error("--split is required")
+    lock = None
     if a.split == "test":
-        raise SystemExit("test pass not implemented yet (needs the test variants and the "
-                         "train reference from the main run); add after the RQ4 lock")
+        if not a.confirm_test:
+            raise SystemExit("refusing the test split: --confirm-test is missing")
+        lock = check_lock(RQ4_MARK, RQ4_LOCK)
     scen = {r["scenario_id"]: r for r in load(Path(a.scenarios))}
+    if a.split == "test":
+        scen.update({r["scenario_id"]: r for r in load(
+            PROCESSED_DIR / "scenarios" / "main_test" / "scenarios.jsonl")})
     split = load_split(None)
     rel = relevance_fn()
     out = {"split": a.split, "run": a.run, "n_boot": N_BOOT, "seed": SEED,
-           "git_hash": git_hash(), "development": True, "generators": {}}
+           "git_hash": git_hash(), "development": a.split != "test", "generators": {}}
+    if lock:
+        out.update(rq4_lock=lock, test_run=TEST_RUN, r3_selected=R3_SELECTED)
     for gi, g in enumerate(GENERATORS):
         out["generators"][g] = evaluate(g, gi, a, split, scen, rel, a.split)
         print(g, "done", flush=True)
@@ -587,7 +650,7 @@ def main(argv: list[str] | None = None) -> None:
         out["r3_selection"] = {"rule": "higher mean macro-recall with S3 over generators x "
                                "decision models; ties -> R3 evidence", "mean": mean,
                                "selected": best}
-    stem = RESULTS_DIR / "main" / a.run / f"rq4_eval_{a.split}"
+    stem = RESULTS_DIR / "main" / (TEST_RUN if a.split == "test" else a.run) / f"rq4_eval_{a.split}"
     stem.with_suffix(".json").write_text(json.dumps(out, indent=1, default=float))
     stem.with_suffix(".md").write_text(markdown(out))
     print(markdown(out))
