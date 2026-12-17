@@ -162,9 +162,10 @@ def phi_full(rec: dict, k: int):
     return shapley(f, k)
 
 
-def variants(g: str, a, rel, frozen: dict) -> dict[str, dict]:
-    """Variant records by scenario id (base~variant) with recomputed decisions."""
-    out = {}
+def variants(g: str, a, rel, frozen: dict) -> tuple[dict[str, dict], dict[str, int]]:
+    """Variant records by scenario id (base~variant) with recomputed decisions, and the number
+    of failed variant generations per run (treated as missing)."""
+    out, failed = {}, {}
     for run_sfx, scen_dir in (("-rq4", "main_rq4"), ("-rq4loo", "main_rq4_loo")):
         rp = RESULTS_DIR / "main" / f"{a.run}{run_sfx}" / f"{g}.jsonl"
         sp = PROCESSED_DIR / "scenarios" / scen_dir / f"{g}.jsonl"
@@ -173,6 +174,15 @@ def variants(g: str, a, rel, frozen: dict) -> dict[str, dict]:
             continue
         vs = {s["scenario_id"]: s for s in load(sp)}
         recs = [r for r in load(rp) if r.get("record") == "context"]
+        # a variant whose generation failed (e.g. "prompt too long" at gemma's 4096 window) has
+        # an empty answer; it is treated as missing, not as a changed answer
+        bad = [r["scenario_id"] for r in recs if (r.get("raw") or {}).get("error")]
+        if bad:
+            print(f"{g}: {len(bad)} variants in {rp.parent.name} without an answer "
+                  f"({Counter((r.get('raw') or {}).get('error') for r in recs if r['scenario_id'] in set(bad))}); "
+                  "treated as missing", flush=True)
+        failed[rp.parent.name] = len(bad)
+        recs = [r for r in recs if not (r.get("raw") or {}).get("error")]
         rows = rows_for(recs, vs, rel)
         sc = {k: score_frozen(frozen[k], rows) for k in MODELS}
         for i, (r, x) in enumerate(zip(recs, rows)):
@@ -181,7 +191,7 @@ def variants(g: str, a, rel, frozen: dict) -> dict[str, dict]:
                 "support": r.get("support"), "z": x["z"], "rq4": vs[r["scenario_id"]]["rq4"],
                 "pids": r["passage_ids"],
                 "decide": {m: bool(sc[m][i] >= frozen[m]["tau"]) for m in MODELS}}
-    return out
+    return out, failed
 
 
 def change(base: dict, var: dict, m: str) -> dict:
@@ -196,8 +206,8 @@ def change(base: dict, var: dict, m: str) -> dict:
 
 def evaluate(g: str, gi: int, a, split: dict, scen: dict, rel, want: str) -> dict:
     ctx, frozen = contexts(g, a, split, scen, rel)
-    var = variants(g, a, rel, frozen)
-    res = {"generator": g, "parts": {}}
+    var, failed = variants(g, a, rel, frozen)
+    res = {"generator": g, "parts": {}, "variants_failed": failed}
     # reference for R1: train contexts judged correct; R0: majority expected reason on train
     ref = [c["z"] for c in ctx if c["split"] == "train" and c["correct"] is not None
            and c["correct"] >= THRESHOLD]
