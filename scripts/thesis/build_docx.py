@@ -32,6 +32,7 @@ git; the PDF needs the LibreOffice container $WORK/containers/libreoffice.sif)
 from __future__ import annotations
 
 import argparse
+import copy
 import os
 import re
 import subprocess
@@ -61,7 +62,46 @@ CHAPTERS = [
     ("08_error_analysis", False, "Error analysis", "Analiza pogrešaka"),
     ("09_discussion", False, "Discussion", "Rasprava"),
     ("10_conclusion", True, "Conclusion", "Zaključak"),
+    ("11_references", True, "References", "Literatura"),
+    ("12_ai_statement", True, "AI-use statement", "Izjava o korištenju umjetne inteligencije"),
 ]
+# front matter of the FER template (thesis/word_format.md): the cover is kept and filled in,
+# the blank page, the section break and the abstract headings are kept; the template's
+# instructions and sample chapters are removed
+TITLE = {"en": ("Assessing the reliability and explainability of retrieval-augmented "
+                "generation systems over Croatian text data"),
+         "hr": ("Procjena pouzdanosti i objašnjivosti sustava za generiranje odgovora s "
+                "dohvatom znanja nad hrvatskim tekstualnim podacima")}
+COVER = {
+    "en": {"SVEUČILIŠTE U ZAGREBU": "UNIVERSITY OF ZAGREB",
+           "FAKULTET ELEKTROTEHNIKE I RAČUNARSTVA": "FACULTY OF ELECTRICAL ENGINEERING AND COMPUTING",
+           "DIPLOMSKI RAD br. xxxx": "MASTER THESIS No. 1696",
+           "NASLOV DIPLOMSKOG RADA": TITLE["en"].upper(),
+           "Ime i prezime studenta": "Marija Perković",
+           "Zagreb, mjesec 20xx.": "Zagreb, February 2027"},
+    "hr": {"DIPLOMSKI RAD br. xxxx": "DIPLOMSKI RAD br. 1696",
+           "NASLOV DIPLOMSKOG RADA": TITLE["hr"].upper(),
+           "Ime i prezime studenta": "Marija Perković",
+           "Zagreb, mjesec 20xx.": "Zagreb, veljača 2027."},
+}
+# pages after the cover (FER instructions pasted by Marija, 17 Dec 2026): English thesis =
+# cover, identical inner page, task (EN), task (HR), [blank], abstract EN, abstract HR, ...;
+# Croatian thesis = cover, identical inner page, task, blank, Sažetak, Summary, ...
+# The task pages are downloaded from FERWeb; FERWeb also adds the first three pages itself
+# on submission (the upload starts at the blank page).
+TASK = {"en": ["[Thesis task (EN): insert the page downloaded from FERWeb]",
+               "[Diplomski zadatak (HR): insert the page downloaded from FERWeb]"],
+        "hr": ["[Diplomski zadatak: umetnuti stranicu preuzetu s FERWeba]"]}
+ABSTRACT = {  # (heading in the template, placeholder lines); English thesis: EN first, then HR
+    "en": [("Summary", [f"Title: {TITLE['en']}", "[Abstract: about 100 words. TODO]",
+                        "Keywords: [TODO]"]),
+           ("Sažetak", [f"Naslov: {TITLE['hr']}", "[Sažetak: oko 100 riječi. TODO]",
+                        "Ključne riječi: [TODO]"])],
+    "hr": [("Sažetak", [f"Naslov: {TITLE['hr']}", "[Sažetak: oko 100 riječi. TODO]",
+                        "Ključne riječi: [TODO]"]),
+           ("Summary", [f"Title: {TITLE['en']}", "[Abstract: about 100 words. TODO]",
+                        "Keywords: [TODO]"])],
+}
 WORDS = {
     "en": {"table": "Table", "figure": "Figure", "section": "Section", "chapter": "Chapter",
            "contents": "Contents", "todo": "[Not written yet.]",
@@ -285,16 +325,79 @@ def table(doc, rows: list[list[str]], refs) -> None:
     doc.add_paragraph()
 
 
-def clear_body(doc) -> None:
+def _text(el) -> str:
+    return "".join(t.text or "" for t in el.iter(qn("w:t")))
+
+
+def _set_text(el, new: str) -> None:
+    ts = list(el.iter(qn("w:t")))
+    for i, t in enumerate(ts):
+        t.text = new if i == 0 else ""
+
+
+def _page_break_par(doc, text: str = ""):
+    p = doc.add_paragraph(style="Normal")
+    p.add_run().add_break(WD_BREAK.PAGE)
+    if text:
+        p.add_run(text)
+    return p._p
+
+
+def front_matter(doc, lang: str) -> None:
+    """Keep the template's cover (filled in), blank page, section break and abstract pages;
+    remove its instructions and sample chapters (everything from the contents on)."""
     body = doc.element.body
-    for el in list(body):
-        if el.tag != qn("w:sectPr"):
-            body.remove(el)
+    els = [e for e in body if e.tag != qn("w:sectPr")]
+
+    def find(prefix: str) -> int:
+        return next(i for i, e in enumerate(els) if _text(e).strip().startswith(prefix))
+    cover_end, blank = find("Zagreb, mjesec"), find("Ova stranica treba")
+    heads = {h: find(h) for h in ("Sažetak", "Summary")}
+    sect = next(i for i in range(blank, heads["Sažetak"])
+                if els[i].find(".//" + qn("w:sectPr")) is not None)
+    # the real title wraps to about four lines instead of one: drop three of the empty lines
+    # between the author and the date so the date stays on the cover page
+    gap = [i for i in range(find("Ime i prezime"), cover_end) if not _text(els[i]).strip()]
+    keep = (set(range(cover_end + 1)) - set(gap[:3])) | {blank, sect} | set(heads.values())
+    for i, e in enumerate(els):
+        if i not in keep:
+            body.remove(e)
+    for e in els[:cover_end + 1]:
+        new = COVER[lang].get(_text(e).strip())
+        if new is not None:
+            _set_text(e, new)
+    # blank page (FER: "prazna stranica ili zahvala"): a hard break inside the paragraph is
+    # dropped by LibreOffice after the task pages, so use page-break-before plus a no-break space
+    for br in list(els[blank].iter(qn("w:br"))):
+        br.getparent().remove(br)
+    _set_text(els[blank], "\u00a0")
+    anchor = els[cover_end]
+    copies = [copy.deepcopy(e) for e in els[:cover_end + 1] if e.getparent() is not None]
+    for c in copies:  # inner title page, identical to the cover
+        anchor.addnext(c)
+        anchor = c
+    from docx.text.paragraph import Paragraph
+    Paragraph(copies[0], doc._body).paragraph_format.page_break_before = True
+    Paragraph(els[blank], doc._body).paragraph_format.page_break_before = True
+    for line in TASK[lang]:
+        par = _page_break_par(doc, line)
+        anchor.addnext(par)
+        anchor = par
+    anchor = els[sect]
+    for head, lines in ABSTRACT[lang]:
+        h = els[heads[head]]
+        anchor.addnext(h)
+        anchor = h
+        for ln in lines:
+            par = doc.add_paragraph(ln, style="Normal")._p
+            anchor.addnext(par)
+            anchor = par
 
 
 def toc(doc, W) -> None:
     h = doc.add_paragraph(W["contents"], style="Heading 1")
     no_number(h)
+    h.paragraph_format.page_break_before = True
     p = doc.add_paragraph()
     field(p, 'TOC \\o "1-3" \\h \\z \\u', "[Right-click → Update field]")
     p.add_run().add_break(WD_BREAK.PAGE)
@@ -314,7 +417,7 @@ def build(lang: str) -> Path:
     LOC.clear()
     LOC.update(W["loc"])
     doc = Document(str(TEMPLATE))
-    clear_body(doc)
+    front_matter(doc, lang)
     update_on_open(doc)
     toc(doc, W)
     parsed = []
