@@ -55,10 +55,12 @@ CHAPTERS = [
     ("02_background", False, "Background and related work", "Pozadina i srodni radovi"),
     ("03_data", False, "Data: CroER-Bench", "Podaci: CroER-Bench"),
     ("04_method", False, "Method", "Metoda"),
-    ("05_setup", False, "Experimental setup", "Postavke eksperimenata"),
-    ("06_results", False, "Results", "Rezultati"),
-    ("07_discussion", False, "Discussion", "Rasprava"),
-    ("08_conclusion", True, "Conclusion", "Zaključak"),
+    ("05_protocol", False, "Experimental protocol", "Protokol eksperimenata"),
+    ("06_results", False, "Results: answering and deciding", "Rezultati: odgovaranje i odluka"),
+    ("07_explanations", False, "Explanations", "Objašnjenja"),
+    ("08_error_analysis", False, "Error analysis", "Analiza pogrešaka"),
+    ("09_discussion", False, "Discussion", "Rasprava"),
+    ("10_conclusion", True, "Conclusion", "Zaključak"),
 ]
 WORDS = {
     "en": {"table": "Table", "figure": "Figure", "section": "Section", "chapter": "Chapter",

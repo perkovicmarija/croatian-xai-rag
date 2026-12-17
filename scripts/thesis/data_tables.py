@@ -7,7 +7,10 @@ data files only (read-only):
 - annotation.md: pilot key facts and gold passages (data/annotations/pilot_evidence.jsonl,
   results/pilot/review_stats.json);
 - scenarios.md: built and not applicable scenarios per type, natural vs synthetic
-  (data/processed/scenarios/pilot/scenarios.jsonl).
+  (data/processed/scenarios/pilot/scenarios.jsonl);
+- scenarios_main.md: contexts of the main experiment per scenario and split (train and
+  validation: data/processed/scenarios/main/, test: data/processed/scenarios/main_test/; counts
+  only, built once under the test pre-registration), with the gold source per split.
 
     python scripts/thesis/data_tables.py
 Output: thesis/tables/data/{en,hr}/*.md and thesis/tables/data/data_stats.json
@@ -87,6 +90,25 @@ def stats() -> dict:
         kind = ("synthetic" if x.get("synthetic") else "natural") if x["status"] == "ok" else "na"
         cnt[(x["scenario"], kind)] += 1
     s["scenarios"] = {k: {t: cnt[(k, t)] for t in ("natural", "synthetic", "na")} for k in SCEN}
+    split = {q: v if isinstance(v, str) else v.get("split") for q, v in json.loads(
+        (ROOT / "data/splits/splits.json").read_text()).get("questions", {}).items()}
+    main = (jsonl(ROOT / "data/processed/scenarios/main/scenarios.jsonl")
+            + jsonl(ROOT / "data/processed/scenarios/main_test/scenarios.jsonl"))
+    cnt, gold, qs = Counter(), Counter(), {}
+    for x in main:
+        sp = split[x["question_id"]]
+        qs.setdefault(sp, set()).add(x["question_id"])
+        if x["status"] != "ok":
+            cnt[(sp, x["scenario"], "na")] += 1
+            continue
+        kind = "synthetic" if x.get("synthetic") else "natural"
+        cnt[(sp, x["scenario"], kind)] += 1
+        gold[(sp, x.get("gold_source"))] += 1
+    s["scenarios_main"] = {
+        sp: {"questions": len(qs.get(sp, ())),
+             "gold_source": {g: gold[(sp, g)] for g in ("reviewed", "draft")},
+             **{k: {t: cnt[(sp, k, t)] for t in ("natural", "synthetic", "na")} for k in SCEN}}
+        for sp in ("train", "validation", "test")}
     return s
 
 
@@ -107,6 +129,9 @@ LBL = {
                 "by free search")],
         "sc_head": ["Scenario", "Built, official text only", "Built, with a synthetic edit",
                     "Not applicable"],
+        "main_head": ["Scenario", "Train", "Validation", "Test"],
+        "questions": "Questions", "contexts": "Contexts (built)",
+        "nat_syn": "{} natural, {} synthetic",
         "sc_name": {"S0": "S0 full evidence", "S1": "S1 incomplete", "S2": "S2 contradictory",
                     "S3": "S3 outdated", "S4": "S4 misleading", "S5": "S5 distractors",
                     "E2E": "E2E retrieved top 5"},
@@ -128,6 +153,9 @@ LBL = {
                 "slobodnom pretragom")],
         "sc_head": ["Scenarij", "Izgrađen, samo službeni tekst", "Izgrađen, s umjetnom izmjenom",
                     "Nije primjenjiv"],
+        "main_head": ["Scenarij", "Učenje", "Validacija", "Test"],
+        "questions": "Pitanja", "contexts": "Konteksti (izgrađeni)",
+        "nat_syn": "{} prirodnih, {} umjetnih",
         "sc_name": {"S0": "S0 potpuni dokazi", "S1": "S1 nepotpuni", "S2": "S2 proturječni",
                     "S3": "S3 zastarjeli", "S4": "S4 obmanjujući", "S5": "S5 ometači",
                     "E2E": "E2E dohvaćenih prvih 5"},
@@ -167,6 +195,21 @@ def write(s: dict, lang: str) -> None:
     rows.append([L["total"]] + [str(sum(sc[k][t] for k in SCEN))
                                 for t in ("natural", "synthetic", "na")])
     (d / "scenarios.md").write_text(table(L["sc_head"], rows), encoding="utf-8")
+
+    m = s["scenarios_main"]
+    sps = ("train", "validation", "test")
+
+    def cell(sp, k):
+        x = m[sp][k]
+        ok = x["natural"] + x["synthetic"]
+        if x["natural"] and x["synthetic"]:
+            return f"{n(ok)} ({L['nat_syn'].format(n(x['natural']), n(x['synthetic']))})"
+        return n(ok)
+    rows = [[L["questions"]] + [n(m[sp]["questions"]) for sp in sps]]
+    rows += [[L["sc_name"][k]] + [cell(sp, k) for sp in sps] for k in SCEN]
+    rows.append([L["contexts"]] + [n(sum(m[sp][k]["natural"] + m[sp][k]["synthetic"]
+                                         for k in SCEN)) for sp in sps])
+    (d / "scenarios_main.md").write_text(table(L["main_head"], rows), encoding="utf-8")
 
 
 def main() -> None:
