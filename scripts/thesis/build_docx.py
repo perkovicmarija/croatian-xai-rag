@@ -89,8 +89,8 @@ COVER = {
 # Croatian thesis = cover, identical inner page, task, blank, Sažetak, Summary, ...
 # The task pages are downloaded from FERWeb; FERWeb also adds the first three pages itself
 # on submission (the upload starts at the blank page).
-# Each task page is the PDF downloaded from FERWeb (thesis/template/task_{en,hr}.pdf), inserted
-# as an image of its printed area; a placeholder is used while the PDF is missing.
+# Each task page is read from the PDF downloaded from FERWeb (thesis/template/task_{en,hr}.pdf)
+# and laid out as text; a placeholder is used while the PDF is missing.
 TASK = {"en": [("task_en.pdf", "[Thesis task (EN): download from FERWeb and save as "
                                "thesis/template/task_en.pdf]"),
                ("task_hr.pdf", "[Diplomski zadatak (HR): thesis/template/task_hr.pdf]")],
@@ -338,22 +338,73 @@ def _set_text(el, new: str) -> None:
         t.text = new if i == 0 else ""
 
 
-def _task_png(pdf: Path) -> Path | None:
-    """Printed area of the first page of the FERWeb task PDF as a 300 dpi PNG (in build/)."""
+def _task_pars(doc, pdf: Path) -> list | None:
+    """The FERWeb task page as editable text: lines read from the downloaded PDF (nothing typed
+    by hand) and laid out like the original (header, date, title, label/value rows, description,
+    deadline), Arial as in the PDF."""
     if not pdf.exists():
         return None
     import fitz  # PyMuPDF (dev venv)
-    page = fitz.open(str(pdf))[0]
-    box = fitz.Rect()
-    for b in page.get_text("blocks"):
-        box |= fitz.Rect(b[:4])
-    for d in page.get_drawings():
-        box |= d["rect"]
-    clip = (box + (-12, -12, 12, 12)) & page.rect
-    BUILD.mkdir(parents=True, exist_ok=True)
-    out = BUILD / f"{pdf.stem}.png"
-    page.get_pixmap(dpi=300, clip=clip).save(str(out))
-    return out
+    lines = []
+    for b in fitz.open(str(pdf))[0].get_text("dict")["blocks"]:
+        for ln in b.get("lines", []):
+            sp = ln["spans"]
+            text = "".join(x["text"] for x in sp).strip()
+            if text:
+                lines.append((ln["bbox"][0], ln["bbox"][1], sp[0]["size"],
+                              "Bold" in sp[0]["font"], text))
+    lines.sort(key=lambda t: (round(t[1]), t[0]))
+    out = []
+
+    def par(align=None, before=0, after=0, indent=None):
+        q = doc.add_paragraph(style="Normal")
+        f = q.paragraph_format
+        f.space_before, f.space_after, f.line_spacing = Pt(before), Pt(after), 1.15
+        q.alignment = align if align is not None else WD_ALIGN_PARAGRAPH.LEFT
+        if indent is not None:
+            f.left_indent, f.first_line_indent = Cm(indent), Cm(-indent)
+            f.tab_stops.add_tab_stop(Cm(indent))
+        out.append(q)
+        return q
+
+    def run(q, text, size=10, bold=False):
+        r = q.add_run(text)
+        r.font.name, r.font.size, r.font.bold = "Arial", Pt(size), bold
+        r._r.get_or_add_rPr().get_or_add_rFonts().set(qn("w:hAnsi"), "Arial")
+        return r
+
+    title_y = next(y for x, y, size, _, _ in lines if size > 12)
+    label = None  # paragraph of the current label/value row
+    desc = None
+    for x, y, size, bold, text in lines:
+        if y < title_y:
+            right = x > 300
+            q = par(WD_ALIGN_PARAGRAPH.RIGHT if right else None, before=12 if right else 0)
+            run(q, text, bold=bold)
+        elif size > 12:
+            run(par(WD_ALIGN_PARAGRAPH.CENTER, before=24, after=18), text, size=15)
+        elif x < 100 and text.endswith(":"):  # a label; its value follows on the same line
+            label = par(before=8, indent=3)
+            run(label, text + "\t")
+            desc = None
+            if text.startswith("Opis") or text.startswith("Description"):
+                label.paragraph_format.left_indent = label.paragraph_format.first_line_indent = None
+                label = None
+        elif label is not None and x > 140:
+            run(label, ("" if label.text.endswith("\t") else " ") + text, bold=bold)
+        elif 70 < x < 140:  # description lines, joined into one paragraph
+            if desc is None:
+                desc = par(WD_ALIGN_PARAGRAPH.JUSTIFY, before=4, indent=None)
+                desc.paragraph_format.left_indent = Cm(0.5)
+                run(desc, text, size=9.5)
+            else:
+                run(desc, " " + text, size=9.5)
+            label = None
+        else:
+            label = desc = None
+            run(par(before=14), text)
+    out[0].paragraph_format.page_break_before = True
+    return [q._p for q in out]
 
 
 def _page_break_par(doc, text: str = ""):
@@ -401,16 +452,10 @@ def front_matter(doc, lang: str) -> None:
     Paragraph(copies[0], doc._body).paragraph_format.page_break_before = True
     Paragraph(els[blank], doc._body).paragraph_format.page_break_before = True
     for pdf, placeholder in TASK[lang]:
-        png = _task_png(TEMPLATE.parent / pdf)
-        if png is None:
-            par = _page_break_par(doc, placeholder)
-        else:
-            q = doc.add_paragraph(style="slika")
-            q.paragraph_format.page_break_before = True
-            q.add_run().add_picture(str(png), width=MAX_WIDTH)
-            par = q._p
-        anchor.addnext(par)
-        anchor = par
+        pars = _task_pars(doc, TEMPLATE.parent / pdf) or [_page_break_par(doc, placeholder)]
+        for par in pars:
+            anchor.addnext(par)
+            anchor = par
     anchor = els[sect]
     for head, lines in ABSTRACT[lang]:
         h = els[heads[head]]
