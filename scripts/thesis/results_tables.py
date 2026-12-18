@@ -24,7 +24,10 @@ from the files below, so a rerun of an evaluation updates the tables.
   method and generator (results/main/main-v1-test/rq4_eval_test.json);
 - sensitivity_validation.md, sensitivity_test.md: AURC under the label of record and the strict
   label (correct only with score 1), exploratory, post hoc
-  (results/main/<run>/sensitivity_strict_{validation,test}.json).
+  (results/main/<run>/sensitivity_strict_{validation,test}.json);
+- m6_coefficients.md: standardised coefficients of the frozen M6 per generator, sorted by mean
+  absolute value, with the sign checked against the signal-table direction, exploratory, train
+  (results/main/main-v1/m6_coefficients.json).
 
     python scripts/thesis/results_tables.py
 Output: thesis/tables/results/{en,hr}/*.md
@@ -374,6 +377,20 @@ def rq4(lang: str, names: tuple[str, ...]) -> str:
     return table([Q["dec"], Q["test"]] + list(GENS) + [Q["all"]], rows)
 
 
+def m6_coefficients(lang: str) -> str:
+    d = load(RES / "main-v1" / "m6_coefficients.json")
+    G = d["generators"]
+    feats = G[GENS[0]]["features"]
+    order = sorted(feats, key=lambda c: -sum(abs(G[g]["coef"][c]) for g in GENS))
+    head = (["Signal", "Group", "Direction"] if lang == "en" else ["Signal", "Skupina", "Smjer"])
+    rows = []
+    for c in order:
+        rows.append([f"`{c}`", c[0], "+" if d["direction"][c] > 0 else "−"]
+                    + [f(G[g]["coef"][c], lang, sign=True)
+                       + (" †" if c in G[g]["opposite_sign"] else "") for g in GENS])
+    return table(head + list(GENS), rows)
+
+
 def main() -> None:
     for lang in ("en", "hr"):
         d = OUT / lang
@@ -393,6 +410,8 @@ def main() -> None:
         optional["rq4_secondary.md"] = (rq4src, lambda lang: rq4(lang, ("b2", "c2", "c2n", "c2a")))
         optional["version_status.md"] = (RES / "main-v1" / "version_status.json",
                                          version_status)
+        optional["m6_coefficients.md"] = (RES / "main-v1" / "m6_coefficients.json",
+                                          m6_coefficients)
         for split, run in (("validation", "main-v1"), ("test", "main-v1-test")):
             src = RES / run / f"sensitivity_strict_{split}.json"
             optional[f"sensitivity_{split}.md"] = (
