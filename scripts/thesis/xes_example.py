@@ -3,7 +3,10 @@
 and evidence condition, from stored results only (no model or judge calls):
 
 correct (judge, >= 0.5), u_support (A3), the decision of A3 and of the full XES (M6) at their
-frozen validation thresholds, the shown passage P1 (largest Shapley value; its role in the
+frozen validation thresholds (with both scores and both thresholds), the contribution of each
+signal group (r, s, c, t, a, u) to the linear score of M6 on the log-odds scale, measured from the
+training mean (coefficient x standardised value, summed over the group's features after median
+imputation; a description of the linear score, not a causal account), the shown passage P1 (largest Shapley value; its role in the
 context and its document) for shown answers, and the reason R3 for abstentions.
 
 The question is in the TRAIN split: M6 and R3 were fitted on train contexts that include it, so
@@ -24,8 +27,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "main"))
 sys.path.insert(0, str(ROOT / "scripts" / "pilot"))
+import numpy as np
 import rq4_eval as R
 from analyze import relevance_fn
+from final_test_eval import score_frozen
 from xes_main import THRESHOLD, load_split
 
 from croer import xai  # noqa: F401
@@ -64,6 +69,19 @@ def doc_name(pid: str, lang: str) -> str:
     return doc
 
 
+def m6_parts(m: dict, z: dict) -> dict:
+    """Linear score of the frozen M6 split by signal group (log-odds, from the training mean)."""
+    x = np.array([np.nan if z.get(c) is None else z[c] for c in m["features"]], float)
+    x = np.where(np.isnan(x), np.asarray(m["impute_median"]), x)
+    contrib = (x - np.asarray(m["scale_mean"])) / np.asarray(m["scale_scale"]) * \
+        np.ravel(m["coef"])
+    groups: dict[str, float] = {}
+    for f, v in zip(m["features"], contrib):
+        groups[f[0]] = groups.get(f[0], 0.0) + float(v)
+    logit = float(m["intercept"] if np.isscalar(m["intercept"]) else np.ravel(m["intercept"])[0])
+    return {"intercept": logit, "groups": groups, "logit": logit + sum(groups.values())}
+
+
 def main(qid: str = "npoo_ki:3.76") -> None:
     a = Namespace(run="main-v1", judged="judged_astra_v3",
                   frozen=str(RESULTS_DIR / "main" / "main-v1" / "xes_frozen_judged_astra_v3"))
@@ -80,14 +98,24 @@ def main(qid: str = "npoo_ki:3.76") -> None:
         r3 = E.ReasonR3(frozen[R.XES_FULL]["features"]).fit(
             [c["z"] for c in tr], [E.R3_LABEL[c["scen"]] for c in tr])
         rows = {}
+        m6, a3 = frozen[R.XES_FULL], frozen[R.A3]
         for c in ctx:
             if c["qid"] != qid:
                 continue
             shown = c["decide"][R.XES_FULL]
+            s_m6 = float(score_frozen(m6, [c])[0])
+            s_a3 = float(score_frozen(a3, [c])[0])
+            parts = m6_parts(m6, c["z"])
+            assert abs(1 / (1 + np.exp(-parts["logit"])) - s_m6) < 1e-9
+            assert (s_m6 >= m6["tau"]) == shown and (s_a3 >= a3["tau"]) == c["decide"][R.A3]
             p1 = c["P1"]
             rows[c["scen"]] = {
                 "correct": c["correct"], "u_support": c["support"],
                 "A3_shows": c["decide"][R.A3], "M6_shows": shown,
+                "A3_score": s_a3, "A3_tau": a3["tau"], "M6_score": s_m6, "M6_tau": m6["tau"],
+                "M6_logit": parts["logit"], "M6_logit_tau": float(np.log(m6["tau"] /
+                                                                         (1 - m6["tau"]))),
+                "M6_intercept": parts["intercept"], "M6_groups": parts["groups"],
                 "P1": None if p1 is None else {"index": p1 + 1, "role": c["roles"][p1],
                                                "passage_id": c["pids"][p1]},
                 "R3": None if shown else r3.reasons([c["z"]])[0]}
