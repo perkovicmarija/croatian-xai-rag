@@ -39,6 +39,7 @@ ACL = {  # key: anthology id
     "lin2025dynaquest": "2025.findings-acl.1380", "radenovic2026serbianqa": "2026.lrec-1.267",
     "jain2026missing": "2026.findings-eacl.217", "ljubesic2024diet": "2024.sigul-1.23",
     "deyoung2020eraser": "2020.acl-main.408",
+    "popovic2015chrf": "W15-3049",
 }
 DOI = {  # key: doi
     "topic2026soil": "10.3390/info17090859", "hitl2026embedding": "10.1108/DTA-07-2025-0609",
@@ -61,7 +62,9 @@ DOI = {  # key: doi
 }
 # statistics and evaluation references requested by Marija (17 Dec 2026); she checks each by DOI
 # or on the publisher's page, and the "to verify" note stays until she has done so
-TO_VERIFY = {"parker2007stratification", "airola2011auc", "holm1979simple", "efron1993bootstrap",
+# holm1979simple: details given by Marija on 18 Dec 2026 (Scand. J. Stat. 6(2):65-70) and confirmed
+# against OpenAlex W2121044470 (docs/literature/metadata/openalex/), so no longer "to verify"
+TO_VERIFY = {"parker2007stratification", "airola2011auc", "efron1993bootstrap",
              "field2007bootstrapping", "geifman2017selective", "geifman2019biasreduced",
              "shapley1953value", "deyoung2020eraser"}
 # arXiv ids fetched into a separate cache file, so the main arxiv.xml is not refetched
@@ -139,7 +142,8 @@ MANUAL = {
   number = {2},
   pages = {65--70},
   year = {1979},
-  note = {No DOI (JSTOR)}
+  url = {https://openalex.org/W2121044470},
+  note = {No DOI; published on JSTOR. Title, author, journal, volume and pages confirmed against OpenAlex W2121044470; the JSTOR stable URL could not be checked automatically (JSTOR blocks automated access) and is to be added by hand}
 }""",
     "thakkar2024hrgpt": """@inproceedings{thakkar2024hrgpt,
   title = {Building a Large Language Model for Moderately Resourced Language: A Case of Croatian},
