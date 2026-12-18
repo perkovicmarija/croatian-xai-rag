@@ -49,6 +49,9 @@ TEMPLATE = ROOT / "thesis" / "template" / "FER_diplomski_predlozak_2026-06.docx"
 DRAFT = ROOT / "thesis" / "draft"
 BUILD = ROOT / "thesis" / "build"
 MAX_WIDTH = Cm(15.5)
+# a figure never takes more than about 40 % of the text height, so that a figure moved to the next
+# page leaves at most a short gap instead of half an empty page
+MAX_FIG_HEIGHT = Cm(9.5)
 
 # file stem, unnumbered?, English title, Croatian title (thesis/outline.md)
 CHAPTERS = [
@@ -64,6 +67,10 @@ CHAPTERS = [
     ("10_conclusion", True, "Conclusion", "Zaključak"),
     ("11_references", True, "References", "Literatura"),
     ("12_ai_statement", True, "AI-use statement", "Izjava o korištenju umjetne inteligencije"),
+    # appendix (FER template: "Privitak", after the AI-use statement): a string instead of True
+    # is its letter; it has no numbered sections (Word would continue the chapter numbering),
+    # its tables and figures are numbered A.1, A.2, ...
+    ("13_appendix_27b", "A", "Appendix A", "Privitak A"),
 ]
 # front matter of the FER template (thesis/word_format.md): the cover is kept and filled in,
 # the blank page, the section break and the abstract headings are kept; the template's
@@ -106,13 +113,13 @@ AUTHOR = "Marija Perković"
 KEYWORDS = {"en": "Keywords:", "hr": "Ključne riječi:"}
 WORDS = {
     "en": {"table": "Table", "figure": "Figure", "section": "Section", "chapter": "Chapter",
-           "contents": "Contents", "todo": "[Not written yet.]",
+           "appendix": "Appendix", "contents": "Contents", "todo": "[Not written yet.]",
            "loc": {"Table": "Table", "Figure": "Figure", "Section": "Section",
-                   "Chapter": "Chapter"}},
+                   "Chapter": "Chapter", "Appendix": "Appendix"}},
     "hr": {"table": "Tablica", "figure": "Sl.", "section": "odjeljak", "chapter": "poglavlje",
-           "contents": "Sadržaj", "todo": "[Još nije napisano.]",
+           "appendix": "privitak", "contents": "Sadržaj", "todo": "[Još nije napisano.]",
            "loc": {"Tablica": "tablici", "Sl.": "slici", "odjeljak": "odjeljku",
-                   "poglavlje": "poglavlju"}},
+                   "poglavlje": "poglavlju", "privitak": "privitku"}},
 }
 LABEL = re.compile(r"\s*\{#([a-z]+:[\w-]+)\}\s*$")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
@@ -126,7 +133,7 @@ def strip_comments(text: str) -> str:
 
 
 def blocks(text: str, base: Path) -> list[tuple]:
-    """Markdown -> list of (kind, payload). Kinds: h, p, li, ol, table, caption, fig."""
+    """Markdown -> list of (kind, payload). Kinds: h, p, li, ol, table, caption, fig, math."""
     text = re.sub(r"\{\{table:([^}]+)\}\}",
                   lambda m: (base / m.group(1).strip()).read_text(encoding="utf-8"),
                   strip_comments(text))
@@ -148,6 +155,17 @@ def blocks(text: str, base: Path) -> list[tuple]:
         elif m := re.match(r"(#{1,3})\s+(.*)$", s):
             flush()
             out.append(("h", len(m.group(1)), m.group(2)))
+        elif s.startswith("$$"):  # display math: $$ ... $$ {#eq:x}, one or more lines
+            flush()
+            buf = s
+            while (not re.search(r"\$\$\s*(\{#eq:[\w-]+\})?\s*$", buf[2:])
+                   and i + 1 < len(lines) and lines[i + 1].strip()):
+                i += 1
+                buf += " " + lines[i].strip()
+            m = re.match(r"\$\$(.*)\$\$\s*(?:\{#(eq:[\w-]+)\})?\s*$", buf)
+            if not m:  # text after the closing $$ or its label, or an unclosed $$
+                raise ValueError(f"display math must stand alone in its paragraph: {buf[:120]}")
+            out.append(("math", m.group(1).strip(), m.group(2)))
         elif s.startswith("|"):
             flush()
             rows = []
@@ -163,12 +181,17 @@ def blocks(text: str, base: Path) -> list[tuple]:
             flush()
             cap = [m.group(1)]
             while (i + 1 < len(lines) and lines[i + 1].strip()
-                   and lines[i + 1].strip()[0] not in "|{"):
+                   and (lines[i + 1].strip()[0] not in "|{"
+                        or lines[i + 1].strip().startswith("{#"))):
                 i += 1
                 cap.append(lines[i].strip())
             out.append(("caption", " ".join(cap)))
-        elif m := re.match(r"!\[(.*?)\]\((.*?)\)(\{#[^}]+\})?$", s):
+        elif s.startswith("!["):  # figure: ![caption](path){#fig:x}, one or more lines
             flush()
+            while not re.search(r"\]\([^)]*\)(\{#[^}]+\})?$", s) and i + 1 < len(lines):
+                i += 1
+                s += " " + lines[i].strip()
+            m = re.match(r"!\[(.*)\]\(([^)]*)\)(\{#[^}]+\})?$", s)
             out.append(("fig", m.group(1), m.group(2), (m.group(3) or "")[2:-1] or None))
         elif m := re.match(r"( *)[-*]\s+(.*)$", ln):
             flush()
@@ -206,12 +229,14 @@ def number(chapters: list[tuple[int | None, list[tuple]]], lang: str) -> dict[st
     refs: dict[str, str] = {}
     for chap_no, bl in chapters:
         sec = [0, 0]
-        tab = fig = 0
+        tab = fig = eq = 0
         for b in bl:
             if b[0] == "h":
                 lab = LABEL.search(b[2])
                 if b[1] == 1:
-                    if lab and chap_no:
+                    if lab and isinstance(chap_no, str):
+                        refs[lab.group(1)] = f"{W['appendix']} {chap_no}"
+                    elif lab and chap_no:
                         refs[lab.group(1)] = f"{W['chapter']} {chap_no}"
                     continue
                 if b[1] == 2:
@@ -230,6 +255,9 @@ def number(chapters: list[tuple[int | None, list[tuple]]], lang: str) -> dict[st
                 fig += 1
                 if b[3]:
                     refs[b[3]] = f"{W['figure']} {chap_no}.{fig}"
+            elif b[0] == "math" and b[2]:
+                eq += 1
+                refs[b[2]] = f"({chap_no}.{eq})"
     return refs
 
 
@@ -243,7 +271,7 @@ def resolve(text: str, refs: dict[str, str]) -> str:
             return f"[?{m.group(2)}]"
         if m.group(1) == "refl":
             word, _, num = r.rpartition(" ")
-            return f"{LOC.get(word, word)} {num}"
+            return f"{LOC.get(word, word)} {num}" if word else r
         return r
     return re.sub(r"\{(refl?):([a-z]+:[\w-]+)\}", rep, text)
 
@@ -251,12 +279,77 @@ def resolve(text: str, refs: dict[str, str]) -> str:
 # ---------------------------------------------------------------- writing
 
 
+INLINE_MATH = re.compile(r"(?<![\\$\w])\$(?=\S)([^$]+?)(?<=\S)\$(?![\w$])")
+
+
+PANDOC = Path(os.environ.get("PANDOC", "/lustre/scratch/mperkovi2/tools/pandoc-3.15/bin/pandoc"))
+
+
+class MathCache:
+    """LaTeX -> Word equation (OMML). All formulas of a build are converted in one pandoc call
+    (pandoc 3.15, official static binary, sha256 b1b952cf...; only its math writer is used: each
+    formula becomes one paragraph of a scratch .docx, whose m:oMath element is copied here)."""
+
+    def __init__(self) -> None:
+        self.omml: dict[str, object] = {}
+
+    def prepare(self, formulas: set[str]) -> None:
+        import tempfile
+        import zipfile
+
+        from lxml import etree
+
+        todo = sorted(f for f in formulas if f not in self.omml)
+        if not todo:
+            return
+        with tempfile.TemporaryDirectory() as d:
+            md, out = Path(d) / "m.md", Path(d) / "m.docx"
+            md.write_text("\n\n".join(f"${f}$" for f in todo) + "\n", encoding="utf-8")
+            subprocess.run([str(PANDOC), str(md), "-f", "markdown", "-o", str(out)], check=True)
+            xml = zipfile.ZipFile(out).read("word/document.xml")
+        body = etree.fromstring(xml).find(qn("w:body"))
+        pars = [p for p in body if p.tag == qn("w:p")]
+        if len(pars) != len(todo):
+            raise SystemExit(f"pandoc returned {len(pars)} paragraphs for {len(todo)} formulas")
+        for f, p in zip(todo, pars, strict=True):
+            m = p.find(".//{http://schemas.openxmlformats.org/officeDocument/2006/math}oMath")
+            if m is None:
+                raise SystemExit(f"pandoc could not convert the formula: {f}")
+            self.omml[f] = m
+
+    def get(self, formula: str):
+        return copy.deepcopy(self.omml[formula])
+
+
+MATH = MathCache()
+
+
+def math_par(doc, latex: str, number: str | None) -> None:
+    """A displayed equation: centred, with its number "(3.1)" at the right margin."""
+    p = doc.add_paragraph(style="Normal")
+    pf = p.paragraph_format
+    pf.space_before, pf.space_after, pf.first_line_indent = Pt(6), Pt(6), Cm(0)
+    if number is None:
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p._p.append(MATH.get(latex))
+        return
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    from docx.enum.text import WD_TAB_ALIGNMENT
+    pf.tab_stops.add_tab_stop(int(MAX_WIDTH / 2), WD_TAB_ALIGNMENT.CENTER)
+    pf.tab_stops.add_tab_stop(int(MAX_WIDTH), WD_TAB_ALIGNMENT.RIGHT)
+    p.add_run("\t")
+    p._p.append(MATH.get(latex))
+    p.add_run("\t" + number)
+
+
 def add_runs(par, text: str) -> None:
-    """**bold**, *italic*, `code`."""
-    for tok in re.split(r"(\*\*.+?\*\*|`[^`]+`|\*[^*\s][^*]*?\*)", text):
+    """**bold**, *italic*, `code`, $inline math$ (Word equation)."""
+    for tok in re.split(r"(\$(?=\S)[^$]+?(?<=\S)\$|\*\*.+?\*\*|`[^`]+`|\*[^*\s][^*]*?\*)", text):
         if not tok:
             continue
-        if tok.startswith("**") and tok.endswith("**"):
+        if INLINE_MATH.fullmatch(tok):
+            par._p.append(MATH.get(tok[1:-1]))
+        elif tok.startswith("**") and tok.endswith("**"):
             par.add_run(tok[2:-2]).bold = True
         elif tok.startswith("`") and tok.endswith("`"):
             r = par.add_run(tok[1:-1])
@@ -615,7 +708,25 @@ def update_on_open(doc) -> None:
     e.set(qn("w:val"), "true")
 
 
-def build(lang: str) -> Path:
+def defer_figures(bl: list[tuple], defer: dict[str, int]) -> list[tuple]:
+    """Move each figure in `defer` past the next n text blocks (paragraphs, list items, display
+    math), never past a heading, a table caption or another figure, so that the text fills the
+    page before the figure instead of leaving a gap (Word has no floats like LaTeX)."""
+    out = list(bl)
+    for lab, n in defer.items():
+        i = next((j for j, b in enumerate(out) if b[0] == "fig" and b[3] == lab), None)
+        if i is None:
+            continue
+        b = out.pop(i)
+        j = i
+        while n > 0 and j < len(out) and out[j][0] in ("p", "li", "ol", "math"):
+            j += 1
+            n -= 1
+        out.insert(j, b)
+    return out
+
+
+def build(lang: str, defer: dict[str, int] | None = None) -> Path:
     W = WORDS[lang]
     LOC.clear()
     LOC.update(W["loc"])
@@ -631,9 +742,23 @@ def build(lang: str) -> Path:
             [("h", 1, (en if lang == "en" else hr)), ("p", W["todo"])]
         if not unnumbered:
             n += 1
-        parsed.append((None if unnumbered else n, unnumbered, bl))
+        letter = unnumbered if isinstance(unnumbered, str) else None
+        parsed.append((letter or (None if unnumbered else n), unnumbered, bl))
     refs = number([(c, bl) for c, _, bl in parsed], lang)
+    formulas = set()
+    for _, _, bl in parsed:
+        for b in bl:
+            if b[0] == "math":
+                formulas.add(b[1])
+            parts = [x for x in b[1:] if isinstance(x, str)]
+            if b[0] == "table":
+                parts = [c for r in b[1] for c in r]
+            for x in parts:
+                formulas.update(m.group(1) for m in INLINE_MATH.finditer(x))
+    MATH.prepare(formulas)
+    FIG_LABELS[lang] = {v: k for k, v in refs.items() if k.startswith("fig:")}
     for k, (chap_no, unnumbered, bl) in enumerate(parsed):
+        bl = defer_figures(bl, defer or {})
         tab = fig = 0
         pending = None
         prev = ol_num = None
@@ -657,6 +782,8 @@ def build(lang: str) -> Path:
                 p = doc.add_paragraph(style="bullet1brojevi")
                 set_num(p, ol_num)
                 add_runs(p, resolve(b[1], refs))
+            elif kind == "math":
+                math_par(doc, b[1], refs.get(b[2]) if b[2] else None)
             elif kind == "caption":
                 pending = LABEL.sub("", b[1]).strip()
             elif kind == "table":
@@ -669,8 +796,12 @@ def build(lang: str) -> Path:
                 fig += 1
                 p = doc.add_paragraph(style="slika")
                 path = ROOT / b[2]
+                p.paragraph_format.keep_with_next = True
                 if path.exists():
-                    p.add_run().add_picture(str(path), width=MAX_WIDTH)
+                    pic = p.add_run().add_picture(str(path), width=MAX_WIDTH)
+                    if pic.height > MAX_FIG_HEIGHT:
+                        pic.width = int(pic.width * MAX_FIG_HEIGHT / pic.height)
+                        pic.height = MAX_FIG_HEIGHT
                 else:
                     p.add_run(f"[missing figure: {b[2]}]")
                 caption(doc, W["figure"], chap_no or 0, fig, resolve(b[1], refs))
@@ -685,20 +816,70 @@ def build(lang: str) -> Path:
     return out
 
 
+FIG_LABELS: dict[str, dict[str, str]] = {}
+GAP = 0.78        # a page whose text ends above this share of the height before a figure: gap
+MAX_DEFER = 3     # paragraphs a figure may move down
+
+
+def to_pdf(outs: list[Path]) -> None:
+    sif = Path(os.environ["WORK"]) / "containers" / "libreoffice.sif"
+    subprocess.run(["apptainer", "exec", "-B", "/lustre", str(sif), "python3",
+                    str(ROOT / "scripts" / "thesis" / "docx_to_pdf.py"),
+                    *map(str, outs)], check=True)
+
+
+def figure_gaps(pdf: Path, lang: str) -> list[str]:
+    """Labels of figures that start a page while the previous page ends early (the figure did not
+    fit and left a gap). Needs PyMuPDF; returns [] without it."""
+    try:
+        import fitz
+    except ImportError:
+        return []
+    word = WORDS[lang]["figure"]
+    doc = fitz.open(str(pdf))
+    gaps = []
+    for i in range(1, len(doc)):
+        page, prev = doc[i], doc[i - 1]
+        h = page.rect.height
+        text = [b for b in page.get_text("blocks") if b[4].strip() and 0.06 * h < b[1] < 0.93 * h]
+        if not text:
+            continue
+        first = min(text, key=lambda b: b[1])
+        m = re.match(rf"{word} (\w+\.\d+)\.", first[4].strip())
+        if not m:
+            continue  # the page starts with text, not with a figure
+        above = [b for b in prev.get_text("blocks") if b[4].strip() and b[3] < 0.93 * h]
+        if above and max(b[3] for b in above) < GAP * h:
+            lab = FIG_LABELS[lang].get(f"{word} {m.group(1)}")
+            if lab:
+                gaps.append(lab)
+    return gaps
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", choices=["en", "hr", "both"], default="both")
     ap.add_argument("--pdf", action="store_true", help="also make a PDF preview (LibreOffice)")
     a = ap.parse_args()
-    outs = [build(lang) for lang in (["en", "hr"] if a.lang == "both" else [a.lang])]
-    for o in outs:
-        print(o.relative_to(ROOT))
-    if a.pdf:
-        sif = Path(os.environ["WORK"]) / "containers" / \
-            "libreoffice.sif"
-        subprocess.run(["apptainer", "exec", "-B", "/lustre", str(sif), "python3",
-                        str(ROOT / "scripts" / "thesis" / "docx_to_pdf.py"),
-                        *map(str, outs)], check=True)
+    langs = ["en", "hr"] if a.lang == "both" else [a.lang]
+    for lang in langs:
+        out = build(lang)
+        if a.pdf:
+            # layout passes: a figure that left a gap before it moves down one paragraph at a time
+            defer: dict[str, int] = {}
+            for _ in range(4):
+                to_pdf([out])
+                gaps = [g for g in figure_gaps(out.with_suffix(".pdf"), lang)
+                        if defer.get(g, 0) < MAX_DEFER]
+                if not gaps:
+                    break
+                for g in gaps:
+                    defer[g] = defer.get(g, 0) + 1
+                print("moving figures down:", defer)
+                out = build(lang, defer)
+            else:
+                to_pdf([out])
+        print(out.relative_to(ROOT))
 
 
 if __name__ == "__main__":

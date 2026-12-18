@@ -17,7 +17,10 @@ from the files below, so a rerun of an evaluation updates the tables.
 - e2e_test.md: AURC on the end-to-end contexts of the test, post hoc
   (results/main/main-v1-test/e2e_eval_test.json);
 - multisource_correct.md, multisource_aurc.md: multi- vs single-source questions, validation
-  (results/main/main-v1/multisource.json).
+  (results/main/main-v1/multisource.json);
+- sensitivity_validation.md, sensitivity_test.md: AURC under the label of record and the strict
+  label (correct only with score 1), exploratory, post hoc
+  (results/main/<run>/sensitivity_strict_{validation,test}.json).
 
     python scripts/thesis/results_tables.py
 Output: thesis/tables/results/{en,hr}/*.md
@@ -59,6 +62,9 @@ L = {
                       "rrf_rerank": "Hybrid RRF + reranker (bge-reranker-v2-m3)",
                       "hyde": "Hybrid RRF, question + HyDE (Qwen)"},
         "sub": {"multi": "multi-source", "single": "single-source"},
+        "label": "Label", "lab": {"record (correct >= 0.5)": "score ≥ 0.5 (record)",
+                                  "strict (correct = 1)": "score = 1 (strict)"},
+        "corr": "correct (n)",
         "ms_head": ["Generator", "Questions", "contexts", "positive rate", "random"],
         "diff": "A3 − M6 [95 % CI]",
         "diff_us": "A3 − (u_support + s) [95 % CI]",
@@ -88,6 +94,9 @@ L = {
                       "rrf_rerank": "Hibridni RRF + reranker (bge-reranker-v2-m3)",
                       "hyde": "Hibridni RRF, pitanje + HyDE (Qwen)"},
         "sub": {"multi": "više izvora", "single": "jedan izvor"},
+        "label": "Oznaka", "lab": {"record (correct >= 0.5)": "ocjena ≥ 0,5 (službena)",
+                                   "strict (correct = 1)": "ocjena = 1 (stroga)"},
+        "corr": "točni (n)",
         "ms_head": ["Generator", "Pitanja", "konteksti", "udio točnih", "slučajno"],
         "diff": "A3 − M6 [95 % CI]",
         "diff_us": "A3 − (u_support + s) [95 % CI]",
@@ -272,6 +281,23 @@ def multisource_aurc(lang: str) -> str:
                  + [W["m"][m] for m in (A3, M6, US)] + [W["diff"]], rows)
 
 
+def sensitivity(path: Path, lang: str) -> str:
+    """Oracle AURC and the A3 - (u_support + s) difference are in the source file."""
+    d = load(path)
+    W = L[lang]
+    rows = []
+    for g in GENS:
+        for i, (lab, x) in enumerate(d["generators"][g]["labels"].items()):
+            dm = x["a3_minus"][M6]
+            rows.append([g if i == 0 else "", W["lab"][lab],
+                         f"{f(x['positive_rate'], lang)} ({x['n_positive']})",
+                         f(x["random_risk"], lang)]
+                        + [f(x["aurc"][m], lang) for m in (A3, M6, US)]
+                        + [f"{f(dm['diff'], lang, sign=True)} {ci(*dm['ci'], lang)}"])
+    return table([W["gen"], W["label"], W["corr"], W["rand"]]
+                 + [W["m"][m] for m in (A3, M6, US)] + [W["diff"]], rows)
+
+
 def main() -> None:
     for lang in ("en", "hr"):
         d = OUT / lang
@@ -286,6 +312,10 @@ def main() -> None:
                                                multisource_correct),
                     "multisource_aurc.md": (RES / "main-v1" / "multisource.json",
                                             multisource_aurc)}
+        for split, run in (("validation", "main-v1"), ("test", "main-v1-test")):
+            src = RES / run / f"sensitivity_strict_{split}.json"
+            optional[f"sensitivity_{split}.md"] = (
+                src, lambda lang, src=src: sensitivity(src, lang))
         for name, (src, fn) in optional.items():
             if src.exists():
                 files[name] = fn(lang)
