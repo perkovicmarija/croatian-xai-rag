@@ -36,6 +36,7 @@ import copy
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from docx import Document
@@ -70,7 +71,9 @@ CHAPTERS = [
     # appendix (FER template: "Privitak", after the AI-use statement): a string instead of True
     # is its letter; it has no numbered sections (Word would continue the chapter numbering),
     # its tables and figures are numbered A.1, A.2, ...
-    ("13_appendix_27b", "A", "Appendix A", "Privitak A"),
+    ("13_appendix_prompts", "A", "Appendix A", "Privitak A"),
+    ("14_appendix_prereg", "B", "Appendix B", "Privitak B"),
+    ("15_appendix_27b", "C", "Appendix C", "Privitak C"),
 ]
 # front matter of the FER template (thesis/word_format.md): the cover is kept and filled in,
 # the blank page, the section break and the abstract headings are kept; the template's
@@ -134,9 +137,9 @@ def strip_comments(text: str) -> str:
 
 def blocks(text: str, base: Path) -> list[tuple]:
     """Markdown -> list of (kind, payload). Kinds: h, p, li, ol, table, caption, fig, math."""
-    text = re.sub(r"\{\{table:([^}]+)\}\}",
-                  lambda m: (base / m.group(1).strip()).read_text(encoding="utf-8"),
-                  strip_comments(text))
+    text = strip_comments(re.sub(r"\{\{table:([^}]+)\}\}",
+                                 lambda m: (base / m.group(1).strip()).read_text(encoding="utf-8"),
+                                 strip_comments(text)))
     out: list[tuple] = []
     para: list[str] = []
 
@@ -155,6 +158,14 @@ def blocks(text: str, base: Path) -> list[tuple]:
         elif m := re.match(r"(#{1,3})\s+(.*)$", s):
             flush()
             out.append(("h", len(m.group(1)), m.group(2)))
+        elif s.startswith("```"):  # verbatim block (prompts, pre-registration text)
+            flush()
+            buf = []
+            while i + 1 < len(lines) and not lines[i + 1].strip().startswith("```"):
+                i += 1
+                buf.append(lines[i].rstrip())
+            i += 1
+            out.append(("code", "\n".join(buf)))
         elif s.startswith("$$"):  # display math: $$ ... $$ {#eq:x}, one or more lines
             flush()
             buf = s
@@ -203,15 +214,16 @@ def blocks(text: str, base: Path) -> list[tuple]:
                 i += 1
                 item.append(lines[i].strip())
             out.append(("li", level, " ".join(item)))
-        elif m := re.match(r"\d+\.\s+(.*)$", s):
+        elif m := re.match(r"(\d+)\.\s+(.*)$", s):
             flush()
-            item = [m.group(1)]
+            start = int(m.group(1))
+            item = [m.group(2)]
             while (i + 1 < len(lines) and lines[i + 1].strip()
                    and re.match(r" {2,}\S", lines[i + 1])
                    and not re.match(r" *[-*]\s|\s*\d+\.\s", lines[i + 1])):
                 i += 1
                 item.append(lines[i].strip())
-            out.append(("ol", " ".join(item)))
+            out.append(("ol", " ".join(item), start))
         else:
             para.append(ln)
         i += 1
@@ -264,6 +276,107 @@ def number(chapters: list[tuple[int | None, list[tuple]]], lang: str) -> dict[st
 LOC: dict[str, str] = {}  # set by build(): reference word -> locative form
 
 
+# ---------------------------------------------------------------- citations
+# [@key] or [@key1; @key2] in the drafts; numbered [n] in the order of first citation (FER: one
+# numeric style); the reference list is built from paper/references.bib (never typed by hand)
+CITE = re.compile(r"\[@([\w-]+(?:\s*;\s*@[\w-]+)*)\]")
+CITE_NO: dict[str, int] = {}
+BIB = ROOT / "paper" / "references.bib"
+
+
+def cite_keys(m: re.Match) -> list[str]:
+    return [k.strip().lstrip("@") for k in m.group(1).split(";")]
+
+
+def number_citations(parsed: list) -> None:
+    """Assign [n] in reading order over every text block of every chapter."""
+    CITE_NO.clear()
+    for _, _, bl in parsed:
+        for b in bl:
+            if b[0] == "code":
+                continue
+            parts = [c for r in b[1] for c in r] if b[0] == "table" else \
+                [x for x in b[1:] if isinstance(x, str)]
+            for x in parts:
+                for m in CITE.finditer(x):
+                    for k in cite_keys(m):
+                        CITE_NO.setdefault(k, len(CITE_NO) + 1)
+
+
+def cite_text(m: re.Match) -> str:
+    keys = cite_keys(m)
+    if any(k not in CITE_NO or k not in BIB_ENTRIES for k in keys):
+        return " ".join(f"[?cite:{k}]" for k in keys if k not in BIB_ENTRIES) or "[?cite]"
+    nums = sorted({CITE_NO[k] for k in keys})
+    parts, i = [], 0
+    while i < len(nums):  # ranges of three or more: [2–4]
+        j = i
+        while j + 1 < len(nums) and nums[j + 1] == nums[j] + 1:
+            j += 1
+        parts += [f"{nums[i]}–{nums[j]}"] if j - i >= 2 else [str(n) for n in nums[i:j + 1]]
+        i = j + 1
+    return "[" + ", ".join(parts) + "]"
+
+
+def load_bib() -> dict[str, dict]:
+    sys.path.insert(0, str(ROOT / "scripts" / "literature"))
+    from bib_table import entries
+    return {e["key"]: e for e in entries(BIB.read_text(encoding="utf-8"))} if BIB.exists() else {}
+
+
+DETEX = [(r"\{\\v\{(\w)\}\}", {"s": "š", "c": "č", "z": "ž", "S": "Š", "C": "Č", "Z": "Ž"}),
+         (r"\{\\'(\w)\}", {"c": "ć", "C": "Ć", "e": "é", "a": "á", "o": "ó", "i": "í"}),
+         (r"\{\\\"(\w)\}", {"o": "ö", "O": "Ö", "u": "ü", "U": "Ü", "a": "ä", "A": "Ä"})]
+
+
+def detex(s: str) -> str:
+    for pat, table in DETEX:
+        s = re.sub(pat, lambda m, t=table: t.get(m.group(1), m.group(1)), s)
+    s = s.replace("\\&", "&").replace("--", "–")
+    return re.sub(r"[{}]", "", s).replace("\\", "")
+
+
+def reference(e: dict, lang: str) -> str:
+    """IEEE-like entry: authors, "title", venue, year, DOI or URL; draft mark if unverified."""
+    names = [n.strip() for n in detex(e.get("author", "")).split(" and ") if n.strip()]
+
+    def short(n: str) -> str:
+        last, _, first = n.partition(",")
+        ini = " ".join(f"{p[0]}." for p in re.split(r"[\s-]+", first.strip()) if p)
+        return f"{ini} {last.strip()}".strip()
+    names = [short(n) for n in names]
+    if len(names) > 6:
+        auth = f"{names[0]} et al."
+    elif len(names) > 1:
+        auth = ", ".join(names[:-1]) + (", and " if len(names) > 2 else " and ") + names[-1]
+    else:
+        auth = names[0] if names else "[author missing]"
+    venue = e.get("journal") or e.get("booktitle") or e.get("school") or e.get("publisher")
+    if not venue and e.get("eprint"):
+        venue = f"arXiv preprint arXiv:{e['eprint']}"
+    bits = [f"{auth}, „{detex(e.get('title', '[title missing]'))},”" if lang == "hr"
+            else f"{auth}, “{detex(e.get('title', '[title missing]'))},”"]
+    if venue:
+        vol = f", vol. {e['volume']}" if e.get("volume") else ""
+        num = f", no. {e['number']}" if e.get("number") else ""
+        pages = f", pp. {detex(e['pages'])}" if e.get("pages") else ""
+        bits.append(f"{detex(venue)}{vol}{num}{pages},")
+    bits.append(f"{e.get('year', 'n.d.')}.")
+    if e.get("doi"):
+        bits.append(f"doi: {e['doi']}.")
+    elif e.get("url"):
+        bits.append(f"{e['url']}.")
+    note = e.get("note", "")
+    if "to verify" in note or "CITATION NEEDED" in note or "CITATION NEEDED" in e.get("title", ""):
+        bits.append("[to verify]")
+    if not e.get("author"):
+        bits.append("[authors missing in references.bib]")
+    return " ".join(bits)
+
+
+BIB_ENTRIES: dict[str, dict] = {}
+
+
 def resolve(text: str, refs: dict[str, str]) -> str:
     def rep(m):
         r = refs.get(m.group(2))
@@ -273,7 +386,7 @@ def resolve(text: str, refs: dict[str, str]) -> str:
             word, _, num = r.rpartition(" ")
             return f"{LOC.get(word, word)} {num}" if word else r
         return r
-    return re.sub(r"\{(refl?):([a-z]+:[\w-]+)\}", rep, text)
+    return CITE.sub(cite_text, re.sub(r"\{(refl?):([a-z]+:[\w-]+)\}", rep, text))
 
 
 # ---------------------------------------------------------------- writing
@@ -322,6 +435,23 @@ class MathCache:
 
 
 MATH = MathCache()
+
+
+def code_par(doc, text: str) -> None:
+    """A verbatim block: monospace 8.5 pt, left-aligned, line breaks kept."""
+    p = doc.add_paragraph()
+    f = p.paragraph_format
+    f.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    f.first_line_indent = Cm(0)
+    f.left_indent = Cm(0.5)
+    f.line_spacing = 1.0
+    f.space_before, f.space_after = Pt(3), Pt(6)
+    for k, line in enumerate(text.split("\n")):
+        r = p.add_run(line)
+        r.font.name = "Courier New"
+        r.font.size = Pt(8.5)
+        if k < len(text.split("\n")) - 1:
+            r.add_break()
 
 
 def math_par(doc, latex: str, number: str | None) -> None:
@@ -738,16 +868,24 @@ def build(lang: str, defer: dict[str, int] | None = None) -> Path:
     n = 0
     for stem, unnumbered, en, hr in CHAPTERS:
         f = DRAFT / lang / f"{stem}.md"
-        bl = blocks(f.read_text(encoding="utf-8"), ROOT) if f.exists() else \
-            [("h", 1, (en if lang == "en" else hr)), ("p", W["todo"])]
+        if stem == "11_references":  # generated from references.bib, cited entries only
+            bl = [("h", 1, (en if lang == "en" else hr)), ("refs",)]
+        else:
+            bl = blocks(f.read_text(encoding="utf-8"), ROOT) if f.exists() else \
+                [("h", 1, (en if lang == "en" else hr)), ("p", W["todo"])]
         if not unnumbered:
             n += 1
         letter = unnumbered if isinstance(unnumbered, str) else None
         parsed.append((letter or (None if unnumbered else n), unnumbered, bl))
     refs = number([(c, bl) for c, _, bl in parsed], lang)
+    BIB_ENTRIES.clear()
+    BIB_ENTRIES.update(load_bib())
+    number_citations(parsed)
     formulas = set()
     for _, _, bl in parsed:
         for b in bl:
+            if b[0] == "code":
+                continue
             if b[0] == "math":
                 formulas.add(b[1])
             parts = [x for x in b[1:] if isinstance(x, str)]
@@ -777,13 +915,23 @@ def build(lang: str, defer: dict[str, int] | None = None) -> Path:
             elif kind == "li":
                 add_runs(doc.add_paragraph(style=f"bullet{b[1]}"), resolve(b[2], refs))
             elif kind == "ol":
-                if prev != "ol":  # a new numbered list starts again from 1
+                # a list whose Markdown starts at 1 restarts the count; a later number (e.g. "3."
+                # after sub-items) continues the current list
+                if ol_num is None or (prev != "ol" and b[2] == 1):
                     ol_num = restart_numbering(doc, "bullet1brojevi")
                 p = doc.add_paragraph(style="bullet1brojevi")
                 set_num(p, ol_num)
                 add_runs(p, resolve(b[1], refs))
             elif kind == "math":
                 math_par(doc, b[1], refs.get(b[2]) if b[2] else None)
+            elif kind == "code":
+                code_par(doc, b[1])
+            elif kind == "refs":
+                lit = next(st for st in doc.styles  # template style "literatura": [n] list
+                           if st.name and st.name.startswith("literatura"))
+                for key in sorted(CITE_NO, key=CITE_NO.get):
+                    if key in BIB_ENTRIES:
+                        doc.add_paragraph(reference(BIB_ENTRIES[key], lang), style=lit)
             elif kind == "caption":
                 pending = LABEL.sub("", b[1]).strip()
             elif kind == "table":

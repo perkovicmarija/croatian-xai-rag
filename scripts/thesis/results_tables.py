@@ -18,6 +18,10 @@ from the files below, so a rerun of an evaluation updates the tables.
   (results/main/main-v1-test/e2e_eval_test.json);
 - multisource_correct.md, multisource_aurc.md: multi- vs single-source questions, validation
   (results/main/main-v1/multisource.json);
+- version_status.md: KI questions answered against an exactly known vs a reconstructed document
+  version, Tranzicija as reference, train + validation (results/main/main-v1/version_status.json);
+- rq4_primary.md, rq4_secondary.md: the pre-registered RQ4 tests on the test split, per decision
+  method and generator (results/main/main-v1-test/rq4_eval_test.json);
 - sensitivity_validation.md, sensitivity_test.md: AURC under the label of record and the strict
   label (correct only with score 1), exploratory, post hoc
   (results/main/<run>/sensitivity_strict_{validation,test}.json).
@@ -62,6 +66,17 @@ L = {
                       "rrf_rerank": "Hybrid RRF + reranker (bge-reranker-v2-m3)",
                       "hyde": "Hybrid RRF, question + HyDE (Qwen)"},
         "sub": {"multi": "multi-source", "single": "single-source"},
+        "vs": {"KI exact": "KI, exact", "KI reconstructed": "KI, reconstructed",
+               "Tranzicija (reference)": "Tranzicija (ref.)"},
+        "vs_head": ["Subgroup (questions)", "A3 AURC", "random"],
+        "rq4": {"dec": "Decisions", "test": "Test", "all": "all three", "met": "met",
+                "not": "not met",
+                "names": {"a_wo": "(a) reason R3 vs R0, without S3 (claim)",
+                          "a_w": "(a) reason R3 vs R0, with S3",
+                          "b1": "(b) hit@1, P1 vs P4", "c1": "(c) 1 − chrF, P1 vs random",
+                          "b2": "(b) hit@1, P2 vs P4", "c2": "(c) 1 − chrF, P2 vs random",
+                          "c2n": "(c) numeric facts, P2 vs random",
+                          "c2a": "(c) abstention phrase, P2 vs random"}},
         "label": "Label", "lab": {"record (correct >= 0.5)": "score ≥ 0.5 (record)",
                                   "strict (correct = 1)": "score = 1 (strict)"},
         "corr": "correct (n)",
@@ -94,6 +109,17 @@ L = {
                       "rrf_rerank": "Hibridni RRF + reranker (bge-reranker-v2-m3)",
                       "hyde": "Hibridni RRF, pitanje + HyDE (Qwen)"},
         "sub": {"multi": "više izvora", "single": "jedan izvor"},
+        "vs": {"KI exact": "KI, točna", "KI reconstructed": "KI, rekonstruirana",
+               "Tranzicija (reference)": "Tranzicija (ref.)"},
+        "vs_head": ["Podskupina (pitanja)", "A3 AURC", "slučajno"],
+        "rq4": {"dec": "Odluke", "test": "Test", "all": "sva tri", "met": "ispunjeno",
+                "not": "nije ispunjeno",
+                "names": {"a_wo": "(a) razlog R3 prema R0, bez S3 (tvrdnja)",
+                          "a_w": "(a) razlog R3 prema R0, sa S3",
+                          "b1": "(b) hit@1, P1 prema P4", "c1": "(c) 1 − chrF, P1 prema slučajnom",
+                          "b2": "(b) hit@1, P2 prema P4", "c2": "(c) 1 − chrF, P2 prema slučajnom",
+                          "c2n": "(c) brojčane činjenice, P2 prema slučajnom",
+                          "c2a": "(c) izraz suzdržavanja, P2 prema slučajnom"}},
         "label": "Oznaka", "lab": {"record (correct >= 0.5)": "ocjena ≥ 0,5 (službena)",
                                    "strict (correct = 1)": "ocjena = 1 (stroga)"},
         "corr": "točni (n)",
@@ -298,6 +324,56 @@ def sensitivity(path: Path, lang: str) -> str:
                  + [W["m"][m] for m in (A3, M6, US)] + [W["diff"]], rows)
 
 
+def version_status(lang: str) -> str:
+    """Correct share per condition and A3 AURC (pooled S0–S5), train + validation; intervals,
+    the other conditions and the validation AURC of M6 are in the source file."""
+    d = load(RES / "main-v1" / "version_status.json")
+    W = L[lang]
+    conds = ("S0", "S1", "S3", "S5", "E2E")
+    rows = []
+    for g in GENS:
+        r = d["generators"][g]
+        for i, u in enumerate(W["vs"]):
+            a = r["aurc"][u]["a3_train_validation"]
+            rows.append([g if i == 0 else "", f"{W['vs'][u]} ({a['n_questions']})"]
+                        + [f(r["correct"][u][c]["mean"], lang) for c in conds]
+                        + [f(a["aurc"][A3], lang), f(a["random_risk"], lang)])
+    return table([W["gen"], W["vs_head"][0]] + [W["cond"][c] for c in conds]
+                 + W["vs_head"][1:], rows)
+
+
+RQ4_TESTS = {  # name -> (part, path into the part)
+    "a_wo": ("a", ("tests", "R3 all vs R0, without S3")),
+    "a_w": ("a", ("tests", "R3 all vs R0, with S3")),
+    "b1": ("b", ("tests", "P1 vs P4")), "b2": ("b", ("tests", "P2 vs P4")),
+    "c1": ("c", ("candidates", "P1", "tests", "chrf_dist")),
+    "c2": ("c", ("candidates", "P2", "tests", "chrf_dist")),
+    "c2n": ("c", ("candidates", "P2", "tests", "numeric")),
+    "c2a": ("c", ("candidates", "P2", "tests", "abstain_flag")),
+}
+
+
+def rq4(lang: str, names: tuple[str, ...]) -> str:
+    """Difference [95 % CI], ✓ = interval above 0 and Holm rejection (as rq4_eval.py)."""
+    d = load(RES / "main-v1-test" / "rq4_eval_test.json")
+    W, Q = L[lang], L[lang]["rq4"]
+    rows = []
+    for dec in (M6, A3):
+        for i, nm in enumerate(names):
+            part, path = RQ4_TESTS[nm]
+            cells, ok = [], []
+            for g in GENS:
+                x = d["generators"][g]["parts"][dec][part]
+                for k in path:
+                    x = x[k]
+                ok.append(bool(x["decision"]))
+                cells.append(f"{f(x['diff'], lang, sign=True)} {ci(*x['ci'], lang)}"
+                             + (" ✓" if x["decision"] else ""))
+            rows.append([W["m"][dec] if i == 0 else "", Q["names"][nm]] + cells
+                        + [Q["met"] if all(ok) else Q["not"]])
+    return table([Q["dec"], Q["test"]] + list(GENS) + [Q["all"]], rows)
+
+
 def main() -> None:
     for lang in ("en", "hr"):
         d = OUT / lang
@@ -312,6 +388,11 @@ def main() -> None:
                                                multisource_correct),
                     "multisource_aurc.md": (RES / "main-v1" / "multisource.json",
                                             multisource_aurc)}
+        rq4src = RES / "main-v1-test" / "rq4_eval_test.json"
+        optional["rq4_primary.md"] = (rq4src, lambda lang: rq4(lang, ("a_wo", "a_w", "b1", "c1")))
+        optional["rq4_secondary.md"] = (rq4src, lambda lang: rq4(lang, ("b2", "c2", "c2n", "c2a")))
+        optional["version_status.md"] = (RES / "main-v1" / "version_status.json",
+                                         version_status)
         for split, run in (("validation", "main-v1"), ("test", "main-v1-test")):
             src = RES / run / f"sensitivity_strict_{split}.json"
             optional[f"sensitivity_{split}.md"] = (
