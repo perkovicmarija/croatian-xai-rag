@@ -41,6 +41,7 @@ OUT = ROOT / "thesis" / "figures"
 GENS = ("qwen", "gemma", "eurollm")
 GCOL = {"qwen": "#257de0", "gemma": "#f47230", "eurollm": "#00a37f"}
 GMK = {"qwen": "o", "gemma": "s", "eurollm": "^"}
+SHOW = {"qwen": "Qwen", "gemma": "Gemma", "eurollm": "EuroLLM"}  # display names
 A3, M6, US = "A3 u_support", "XES (M6)", "u_support + s"
 INK, GREY = "#191919", "#666666"
 W_IN = 6.1
@@ -88,7 +89,7 @@ def style(ax, grid="y") -> None:
         ax.set_axisbelow(True)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
-    ax.tick_params(labelsize=7.5, colors=INK)
+    ax.tick_params(labelsize=8, colors=INK)
 
 
 def decimal(ax, lang: str, axis: str = "y", nd: int = 1) -> None:
@@ -120,11 +121,11 @@ def correctness(lang: str) -> Path:
         hi = np.array([v[c]["correct"]["ci"][1] for c in conds])
         xx = x + (i - 1) * 0.22
         ax.errorbar(xx, m, yerr=[m - lo, hi - m], fmt=GMK[g], color=GCOL[g], ms=4.5,
-                    elinewidth=1, capsize=2, label=g)
+                    elinewidth=1, capsize=2, label=SHOW[g])
     ax.set_xticks(x, [W["cond"].get(c, c) for c in conds])
     ax.set_ylabel(W["correct"], fontsize=8)
     ax.set_ylim(0, None)
-    ax.legend(fontsize=7.5, frameon=False, ncol=3, loc="upper right")
+    ax.legend(fontsize=8, frameon=False, ncol=3, loc="upper right")
     style(ax)
     decimal(ax, lang)
     return save(fig, "results", lang, "correctness_scenarios.png")
@@ -149,7 +150,7 @@ def retrieval(lang: str) -> Path:
     ax.axvline(5, color=GREY, lw=0.6, ls=":")
     ax.set_xlabel(W["k"], fontsize=8)
     ax.set_ylabel(W["recall"], fontsize=8)
-    ax.legend(fontsize=7, frameon=False, loc="lower right", ncol=2)
+    ax.legend(fontsize=8, frameon=False, loc="lower right", ncol=2)
     style(ax, grid="both")
     decimal(ax, lang)
     return save(fig, "results", lang, "retrieval_recall.png")
@@ -167,8 +168,8 @@ def forest(lang: str) -> Path:
         ax.plot(diff, y, GMK[g], color=GCOL[g], ms=6)
     ax.axvline(0, color=INK, lw=0.8)
     ax.axvline(DELTA, color=GREY, lw=1, ls="--")
-    ax.text(DELTA, len(GENS) - 0.45, " " + W["delta"], fontsize=7.5, color=GREY, va="bottom")
-    ax.set_yticks(range(len(GENS)), list(reversed(GENS)))
+    ax.text(DELTA, len(GENS) - 0.45, " " + W["delta"], fontsize=8, color=GREY, va="bottom")
+    ax.set_yticks(range(len(GENS)), [SHOW[g] for g in reversed(GENS)])
     ax.set_ylim(-0.6, len(GENS) - 0.2)
     ax.set_xlabel(W["diff"], fontsize=8)
     style(ax, grid="x")
@@ -211,13 +212,13 @@ def u_support(lang: str) -> Path:
             w = np.ones(len(vals)) / len(vals)
             ax.hist(vals, bins=bins, weights=w, color=c, alpha=0.75, label=lab, hatch=ht,
                     edgecolor="white", lw=0.3)
-        ax.set_title(g, fontsize=8.5, color=INK)
+        ax.set_title(SHOW[g], fontsize=9, color=INK)
         ax.set_xlabel(W["u"], fontsize=8)
         ax.set_xticks([-5, 0, 5, 10])
         style(ax)
         decimal(ax, lang, "y")
     axes[0].set_ylabel(W["share"], fontsize=8)
-    axes[0].legend(fontsize=7, frameon=False, loc="upper left")
+    axes[0].legend(fontsize=8, frameon=False, loc="upper left")
     fig.tight_layout(w_pad=0.6)
     return save(fig, "results", lang, "u_support_dist.png")
 
@@ -234,18 +235,18 @@ def r3_confusion(lang: str) -> Path:
         ax.imshow(share, cmap="Greys", vmin=0, vmax=1.25)
         for i in range(len(rows)):
             for j in range(len(cols)):
-                ax.text(j, i, f"{int(m[i, j])}", ha="center", va="center", fontsize=7.5,
+                ax.text(j, i, f"{int(m[i, j])}", ha="center", va="center", fontsize=8,
                         color="white" if share[i, j] > 0.6 else INK)
         ax.set_xticks(range(len(cols)), [W["cls"][c] for c in cols], rotation=35, ha="right",
-                      fontsize=6.8)
-        ax.set_yticks(range(len(rows)), [W["cls"][r] for r in rows], fontsize=6.8)
-        ax.set_title(g, fontsize=8.5, color=INK)
+                      fontsize=8)
+        ax.set_yticks(range(len(rows)), [W["cls"][r] for r in rows], fontsize=8)
+        ax.set_title(SHOW[g], fontsize=9, color=INK)
         for s in ax.spines.values():
             s.set_visible(False)
         ax.tick_params(length=0)
-    axes[0].set_ylabel(W["true"], fontsize=7.5)
+    axes[0].set_ylabel(W["true"], fontsize=8)
     fig.tight_layout(w_pad=0.4, rect=(0, 0.05, 1, 1))
-    fig.text(0.5, 0.0, W["pred"], ha="center", fontsize=7.5)
+    fig.text(0.5, 0.0, W["pred"], ha="center", fontsize=8)
     return save(fig, "explanations", lang, "r3_confusion.png")
 
 
@@ -262,10 +263,10 @@ def faithfulness(lang: str) -> Path:
                 ax.plot([x, x], [mm["random"], mm["shown"]], color=GREY, lw=0.8)
                 ax.plot(x, mm["random"], "o", mfc="white", mec=GCOL[g], ms=5)
                 ax.plot(x, mm["shown"], GMK[g], color=GCOL[g], ms=5)
-                ax.text(x, mm["shown"] + 0.006, rule, ha="center", fontsize=6.5, color=INK)
+                ax.text(x, mm["shown"] + 0.006, rule, ha="center", fontsize=8, color=INK)
             nf = c["noise_floor_chrf_dist_perm1"]
             ax.plot([i - 0.4, i + 0.4], [nf, nf], color=INK, lw=0.8, ls=":")
-        ax.set_xticks(range(len(GENS)), GENS)
+        ax.set_xticks(range(len(GENS)), [SHOW[g] for g in GENS])
         ax.set_title(W["dec"][dec], fontsize=8, color=INK)
         style(ax)
         decimal(ax, lang, nd=2)
@@ -274,7 +275,7 @@ def faithfulness(lang: str) -> Path:
     h = [Line2D([], [], marker="o", ls="", color=INK, ms=5, label=W["shown"]),
          Line2D([], [], marker="o", ls="", mfc="white", mec=INK, ms=5, label=W["rand"]),
          Line2D([], [], ls=":", color=INK, label=W["noise"])]
-    fig.legend(handles=h, fontsize=7, frameon=False, ncol=3, loc="lower center",
+    fig.legend(handles=h, fontsize=8, frameon=False, ncol=3, loc="lower center",
                bbox_to_anchor=(0.5, -0.08))
     fig.tight_layout(rect=(0, 0.06, 1, 1))
     return save(fig, "explanations", lang, "faithfulness.png")

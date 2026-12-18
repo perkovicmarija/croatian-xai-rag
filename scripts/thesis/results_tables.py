@@ -109,7 +109,7 @@ L = {
                  "neocijenjeni u prvih 5"],
         "retr_rows": {"bm25_raw": "BM25 (oblici riječi)", "bm25_lemma": "BM25 (leme)",
                       "dense": "BGE-M3 (gusti)", "rrf": "Hibridni RRF (BM25 leme + BGE-M3), korišten",
-                      "rrf_rerank": "Hibridni RRF + reranker (bge-reranker-v2-m3)",
+                      "rrf_rerank": "Hibridni RRF + preporedavanje (bge-reranker-v2-m3)",
                       "hyde": "Hibridni RRF, pitanje + HyDE (Qwen)"},
         "sub": {"multi": "više izvora", "single": "jedan izvor"},
         "vs": {"KI exact": "KI, točna", "KI reconstructed": "KI, rekonstruirana",
@@ -149,19 +149,26 @@ def ci(lo: float, hi: float, lang: str) -> str:
     return f"[{f(lo, lang, sign=True)}{sep}{f(hi, lang, sign=True)}]"
 
 
+# generator names as written in the text (the run keys stay lower case in the result files)
+SHOW = {"qwen": "Qwen", "gemma": "Gemma", "eurollm": "EuroLLM"}
+
+
 def table(head: list[str], rows: list[list[str]]) -> str:
+    head = [SHOW.get(c, c) for c in head]
     out = ["| " + " | ".join(head) + " |", "| " + " | ".join(["---"] * len(head)) + " |"]
+    rows = [[SHOW.get(c, c) for c in r] for r in rows]
     return "\n".join(out + ["| " + " | ".join(r) + " |" for r in rows]) + "\n"
 
 
-def rq1(lang: str) -> str:
+def rq1(lang: str, what: str = "correct") -> str:
+    """One measure per table ("correct" or "flagged"): two numbers in one cell ("0.283 / 0.245")
+    forced the table to 8 pt and broke every cell over two lines."""
     d = load(RES / "main-v1" / "rq1_descriptive.json")
     conds = ("S0", "S1", "S2 synthetic", "S3", "S4", "S5", "E2E", "B0")
     rows = []
     for g in GENS:
         v = d["generators"][g]["validation"]
-        rows.append([g] + [f"{f(v[c]['correct']['mean'], lang)} / {f(v[c]['flagged']['mean'], lang)}"
-                           for c in conds])
+        rows.append([g] + [f(v[c][what]["mean"], lang) for c in conds])
     return table([L[lang]["gen"]] + [L[lang]["cond"][c] for c in conds], rows)
 
 
@@ -395,7 +402,8 @@ def main() -> None:
     for lang in ("en", "hr"):
         d = OUT / lang
         d.mkdir(parents=True, exist_ok=True)
-        files = {"rq1.md": rq1(lang), "rq2.md": rq2(lang),
+        files = {"rq1.md": rq1(lang), "rq1_correct.md": rq1(lang, "correct"),
+                 "rq1_flagged.md": rq1(lang, "flagged"), "rq2.md": rq2(lang),
                  "val_aurc.md": aurc(RES / "main-v1" / "final_eval_validation.json", lang),
                  "test_aurc.md": aurc(RES / "main-v1-test" / "final_eval_test.json", lang),
                  "test_comparisons.md": comparisons(lang), "cost.md": cost(lang),

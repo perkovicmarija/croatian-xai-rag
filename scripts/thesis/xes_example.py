@@ -38,6 +38,7 @@ from croer.paths import PROCESSED_DIR, RESULTS_DIR
 from croer.xai import explain as E
 
 GENS = ("qwen", "gemma", "eurollm")
+SHOW = {"qwen": "Qwen", "gemma": "Gemma", "eurollm": "EuroLLM"}  # display names
 ORDER = ("S0", "S1", "S2 synthetic", "S3", "S4", "S5", "E2E")
 TABLE = ("S0", "S1", "S3")  # the introduction shows these; all conditions are in the JSON
 T = {
@@ -54,7 +55,9 @@ T = {
            "none": "bez odlomka", "passage": "odlomak {i} ({role}, {doc})",
            "reason": {"s": "nedostatni dokazi", "c": "proturječni dokazi",
                       "t": "zastarjeli dokazi", "ok": "dokazi u redu"},
-           "cond": {"S2 synthetic": "S2 (umj.)"}},
+           "cond": {"S2 synthetic": "S2 (umj.)"},
+           "role": {"gold": "zlatni", "filler": "popuna", "distractor": "ometač",
+                    "retrieved": "dohvaćeni", "outdated": "zastarjeli"}},
 }
 
 
@@ -129,7 +132,8 @@ def main(qid: str = "npoo_ki:3.76") -> None:
                 if x["M6_shows"]:
                     p = x["P1"]
                     expl = W["none"] if p is None else W["passage"].format(
-                        i=p["index"], role=p["role"], doc=doc_name(p["passage_id"], lang))
+                        i=p["index"], role=W.get("role", {}).get(p["role"], p["role"]),
+                        doc=doc_name(p["passage_id"], lang))
                 else:
                     expl = W["reason"][x["R3"]]
                 u = "–" if x["u_support"] is None else f"{x['u_support']:.3f}"
@@ -137,7 +141,7 @@ def main(qid: str = "npoo_ki:3.76") -> None:
                     u = u.replace(".", ",")
                 ok = "–" if x["correct"] is None else \
                     (W["yes"] if x["correct"] >= THRESHOLD else W["no"])
-                lines.append(f"| {g if i == 0 else ''} | {W['cond'].get(sc, sc)} | {ok} | {u} | "
+                lines.append(f"| {SHOW[g] if i == 0 else ''} | {W['cond'].get(sc, sc)} | {ok} | {u} | "
                              f"{W['show'] if x['A3_shows'] else W['abst']} | "
                              f"{W['show'] if x['M6_shows'] else W['abst']} | {expl} |")
         d = ROOT / "thesis" / "tables" / "intro" / lang

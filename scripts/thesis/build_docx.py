@@ -17,7 +17,8 @@ Markdown subset:
 - "![caption](path){#fig:x}" -> picture (style slika, at most 15.5 cm wide), caption below;
 - "{ref:sec:x}", "{ref:tab:x}", "{ref:fig:x}" -> "Section 2.3", "Table 2.1", "Figure 2.1";
   "{refl:...}" is the Croatian locative ("u tablici 2.1", "u odjeljku 2.3", "na slici 2.1");
-  in English it equals "{ref:...}";
+  in English it equals "{ref:...}"; "{Ref:...}" / "{Refl:...}" capitalise the first letter (start
+  of a sentence: Croatian reference words are lower case);
 - HTML comments (<!-- ... -->, used for sources and status notes) are left out.
 
 Caption numbers and cross-references are plain text computed by this script (numbered by
@@ -116,12 +117,16 @@ AUTHOR = "Marija Perković"
 KEYWORDS = {"en": "Keywords:", "hr": "Ključne riječi:"}
 WORDS = {
     "en": {"table": "Table", "figure": "Figure", "section": "Section", "chapter": "Chapter",
+           "cap_table": "Table", "cap_figure": "Figure",
            "appendix": "Appendix", "contents": "Contents", "todo": "[Not written yet.]",
            "loc": {"Table": "Table", "Figure": "Figure", "Section": "Section",
                    "Chapter": "Chapter", "Appendix": "Appendix"}},
-    "hr": {"table": "Tablica", "figure": "Sl.", "section": "odjeljak", "chapter": "poglavlje",
+    # Croatian: lower-case words in running text ("u tablici 2.1", "slika 3.1 prikazuje" via
+    # {Ref:...} at the start of a sentence); captions keep the template's "Tablica" and "Sl."
+    "hr": {"table": "tablica", "figure": "slika", "section": "odjeljak", "chapter": "poglavlje",
+           "cap_table": "Tablica", "cap_figure": "Sl.",
            "appendix": "privitak", "contents": "Sadržaj", "todo": "[Još nije napisano.]",
-           "loc": {"Tablica": "tablici", "Sl.": "slici", "odjeljak": "odjeljku",
+           "loc": {"tablica": "tablici", "slika": "slici", "odjeljak": "odjeljku",
                    "poglavlje": "poglavlju", "privitak": "privitku"}},
 }
 LABEL = re.compile(r"\s*\{#([a-z]+:[\w-]+)\}\s*$")
@@ -382,11 +387,12 @@ def resolve(text: str, refs: dict[str, str]) -> str:
         r = refs.get(m.group(2))
         if r is None:
             return f"[?{m.group(2)}]"
-        if m.group(1) == "refl":
+        if m.group(1).lower() == "refl":
             word, _, num = r.rpartition(" ")
-            return f"{LOC.get(word, word)} {num}" if word else r
-        return r
-    return CITE.sub(cite_text, re.sub(r"\{(refl?):([a-z]+:[\w-]+)\}", rep, text))
+            r = f"{LOC.get(word, word)} {num}" if word else r
+        # {Ref:...} / {Refl:...}: capitalised, for the start of a sentence
+        return r[:1].upper() + r[1:] if m.group(1)[0] == "R" else r
+    return CITE.sub(cite_text, re.sub(r"\{([Rr]efl?):([a-z]+:[\w-]+)\}", rep, text))
 
 
 # ---------------------------------------------------------------- writing
@@ -509,13 +515,14 @@ def field(par, instr: str, value: str) -> None:
     fld("end")
 
 
-def caption(doc, word: str, chap_no: int, n: int, text: str) -> None:
+def caption(doc, word: str, chap_no: int, n: int, text: str, keep: bool = False) -> None:
     """Plain-text number (computed here, like the cross-references): LibreOffice, used for the
     PDF preview, renders Word's chapter-number field (STYLEREF \\s) as the heading text. In the
     final Word version the captions can be turned into Insert Caption fields."""
     p = doc.add_paragraph(style="Caption")
     p.add_run(f"{word} {chap_no}.{n}. ")
     add_runs(p, text)
+    p.paragraph_format.keep_with_next = keep  # a table caption stays with its table
 
 
 def restart_numbering(doc, style: str) -> str:
@@ -561,7 +568,11 @@ def no_number(par) -> None:
     pPr.append(num)
 
 
-NUMERIC = re.compile(r"^[\s*−+\-–]*[\d.,]+%?(\s*/\s*[\d.,]+%?)*(\s*\[.*\])?[\s*]*$")
+# Times New Roman at 10 pt sets about 100 average characters on the 15.5 cm text width; 90 leaves
+# room for bold headers, digits (wider than average letters) and cell margins (checked on the
+# rendered PDF, 18 Dec 2026).
+CHARS_10PT = 90
+NUMERIC = re.compile(r"^[\s*−+\-–]*[\d.,]+%?(\s*/\s*[\d.,]+%?)*(\s*\[.*\])?[\s*†✓]*$")
 
 
 def _borders(el, tag: str, sides: dict[str, int]) -> None:
@@ -600,26 +611,26 @@ def table(doc, rows: list[list[str]], refs) -> None:
     _borders(t._tbl, "w:tblBorders", {"top": 12, "bottom": 12})
     numeric = [j > 0 and all(NUMERIC.match(r[j]) or r[j].strip() in ("", "–", "-")
                              for r in rows[1:] if j < len(r)) for j in range(ncol)]
-    # column widths in characters (about 80 per text width at 10 pt): every column gets at least
+    # column widths in characters (CHARS_10PT per text width at 10 pt): every column gets at least
     # its longest word; a numeric cell breaks only before its interval ("−0.04 / [−0.08, 0.00]"),
     # never inside a number; the rest goes to the columns that would wrap. A table whose minimum
-    # does not fit is set at 9 pt, then 8 pt (more characters per line).
+    # does not fit is set in half-point steps down to 8 pt (more characters per line).
     def cells(j):
         return [re.sub(r"\*\*|`", "", r[j]) if j < len(r) else "" for r in rows]
     mn, want = [], []
     for j in range(ncol):
         cs = cells(j)
-        words = [len(w) + 1 for w in cs[0].split()]  # header is bold
+        words = [round(len(w) * 1.15) + 1 for w in cs[0].split()]  # header is bold (wider)
         if numeric[j]:
             words += [len(x) + 1 for c in cs[1:] for x in re.split(r"\s(?=\[)", c)]  # wide "−"
         else:
             words += [len(w) for c in cs[1:] for w in c.split()]
-        mn.append(max(words + [3]) + 2)  # + cell padding
-        want.append(max([len(c) for c in cs] + [3]) + 2)
-    size = 10
-    while size > 8 and sum(mn) > 80 * 10 / size:
-        size -= 1
-    cap = 80 * 10 / size
+        mn.append(max(words + [3]) + 3)  # + cell margins
+        want.append(max([len(c) for c in cs] + [3]) + 3)
+    size = 10.0
+    while size > 8 and sum(mn) > CHARS_10PT * 10 / size:
+        size -= 0.5
+    cap = CHARS_10PT * 10 / size
     if sum(want) <= cap or sum(mn) >= cap:
         need = want if sum(want) <= cap else mn
     else:
@@ -647,10 +658,17 @@ def table(doc, rows: list[list[str]], refs) -> None:
                 run.font.size = Pt(size)
                 if i == 0:
                     run.bold = True
-            p.paragraph_format.space_before = Pt(1)
-            p.paragraph_format.space_after = Pt(1)
+            p.paragraph_format.space_before = Pt(2)
+            p.paragraph_format.space_after = Pt(2)
             p.paragraph_format.line_spacing = 1.0
             p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if numeric[j] else WD_ALIGN_PARAGRAPH.LEFT
+            # a table shorter than a page stays on one page; a longer one breaks between rows
+            p.paragraph_format.keep_with_next = i < len(rows) - 1 and len(rows) <= 25
+    for i, row in enumerate(t.rows):
+        trPr = row._tr.get_or_add_trPr()
+        trPr.append(OxmlElement("w:cantSplit"))
+        if i == 0:  # the header row repeats on every page of a long table
+            trPr.append(OxmlElement("w:tblHeader"))
     doc.add_paragraph()
 
 
@@ -894,7 +912,7 @@ def build(lang: str, defer: dict[str, int] | None = None) -> Path:
             for x in parts:
                 formulas.update(m.group(1) for m in INLINE_MATH.finditer(x))
     MATH.prepare(formulas)
-    FIG_LABELS[lang] = {v: k for k, v in refs.items() if k.startswith("fig:")}
+    FIG_LABELS[lang] = {v.rpartition(" ")[2]: k for k, v in refs.items() if k.startswith("fig:")}
     for k, (chap_no, unnumbered, bl) in enumerate(parsed):
         bl = defer_figures(bl, defer or {})
         tab = fig = 0
@@ -937,7 +955,7 @@ def build(lang: str, defer: dict[str, int] | None = None) -> Path:
             elif kind == "table":
                 tab += 1
                 if pending is not None:
-                    caption(doc, W["table"], chap_no or 0, tab, resolve(pending, refs))
+                    caption(doc, W["cap_table"], chap_no or 0, tab, resolve(pending, refs), keep=True)
                     pending = None
                 table(doc, b[1], refs)
             elif kind == "fig":
@@ -952,7 +970,7 @@ def build(lang: str, defer: dict[str, int] | None = None) -> Path:
                         pic.height = MAX_FIG_HEIGHT
                 else:
                     p.add_run(f"[missing figure: {b[2]}]")
-                caption(doc, W["figure"], chap_no or 0, fig, resolve(b[1], refs))
+                caption(doc, W["cap_figure"], chap_no or 0, fig, resolve(b[1], refs))
             prev = kind
     BUILD.mkdir(parents=True, exist_ok=True)
     out = BUILD / f"thesis_{lang}.docx"
@@ -983,7 +1001,7 @@ def figure_gaps(pdf: Path, lang: str) -> list[str]:
         import fitz
     except ImportError:
         return []
-    word = WORDS[lang]["figure"]
+    word = re.escape(WORDS[lang]["cap_figure"])
     doc = fitz.open(str(pdf))
     gaps = []
     for i in range(1, len(doc)):
@@ -998,7 +1016,7 @@ def figure_gaps(pdf: Path, lang: str) -> list[str]:
             continue  # the page starts with text, not with a figure
         above = [b for b in prev.get_text("blocks") if b[4].strip() and b[3] < 0.93 * h]
         if above and max(b[3] for b in above) < GAP * h:
-            lab = FIG_LABELS[lang].get(f"{word} {m.group(1)}")
+            lab = FIG_LABELS[lang].get(m.group(1))
             if lab:
                 gaps.append(lab)
     return gaps
