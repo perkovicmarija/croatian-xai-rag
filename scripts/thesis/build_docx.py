@@ -368,7 +368,7 @@ def reference(e: dict, lang: str) -> str:
         bits.append(f"{e['url']}.")
     note = e.get("note", "")
     if "to verify" in note or "CITATION NEEDED" in note or "CITATION NEEDED" in e.get("title", ""):
-        bits.append("[to verify]")
+        bits.append("[provjeriti]" if lang == "hr" else "[to verify]")
     if not e.get("author"):
         bits.append("[authors missing in references.bib]")
     return " ".join(bits)
