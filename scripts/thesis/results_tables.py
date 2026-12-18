@@ -11,7 +11,13 @@ from the files below, so a rerun of an evaluation updates the tables.
 - test_comparisons.md: the pre-registered comparisons on the test (same test file);
 - cost.md: AURC(M6) - AURC(A3) on the test (same test file);
 - learning_curve.md: mean validation AURC per training size
-  (results/main/main-v1/learning_curve/learning_curve.json).
+  (results/main/main-v1/learning_curve/learning_curve.json);
+- retrieval.md: pilot retrieval against the reviewed gold passages (29 KI train questions with
+  gold; results/retrieval/pilot_recall.json, HyDE row from results/hyde/eval.json);
+- e2e_test.md: AURC on the end-to-end contexts of the test, post hoc
+  (results/main/main-v1-test/e2e_eval_test.json);
+- multisource_correct.md, multisource_aurc.md: multi- vs single-source questions, validation
+  (results/main/main-v1/multisource.json).
 
     python scripts/thesis/results_tables.py
 Output: thesis/tables/results/{en,hr}/*.md
@@ -46,6 +52,17 @@ L = {
         "cost": ["Generator", "M6 − A3 [95 % CI]", "interval excludes 0", "upper bound above δ"],
         "yes": "yes", "no": "no", "yes_worse": "yes (M6 worse)",
         "variant": "Variant",
+        "retr": ["Retrieval", "R@1", "R@3", "R@5", "R@10", "R@20", "hit@5", "MRR",
+                 "unrated in top 5"],
+        "retr_rows": {"bm25_raw": "BM25 (word forms)", "bm25_lemma": "BM25 (lemmas)",
+                      "dense": "BGE-M3 (dense)", "rrf": "Hybrid RRF (BM25 lemmas + BGE-M3), used",
+                      "rrf_rerank": "Hybrid RRF + reranker (bge-reranker-v2-m3)",
+                      "hyde": "Hybrid RRF, question + HyDE (Qwen)"},
+        "sub": {"multi": "multi-source", "single": "single-source"},
+        "ms_head": ["Generator", "Questions", "contexts", "positive rate", "random"],
+        "diff": "A3 − M6 [95 % CI]",
+        "diff_us": "A3 − (u_support + s) [95 % CI]",
+        "n": "n (questions)",
     },
     "hr": {
         "gen": "Generator", "pos": "udio točnih", "rand": "slučajno", "orc": "orakul",
@@ -64,6 +81,17 @@ L = {
                  "gornja granica iznad δ"],
         "yes": "da", "no": "ne", "yes_worse": "da (M6 lošiji)",
         "variant": "Varijanta",
+        "retr": ["Dohvat", "R@1", "R@3", "R@5", "R@10", "R@20", "hit@5", "MRR",
+                 "neocijenjeni u prvih 5"],
+        "retr_rows": {"bm25_raw": "BM25 (oblici riječi)", "bm25_lemma": "BM25 (leme)",
+                      "dense": "BGE-M3 (gusti)", "rrf": "Hibridni RRF (BM25 leme + BGE-M3), korišten",
+                      "rrf_rerank": "Hibridni RRF + reranker (bge-reranker-v2-m3)",
+                      "hyde": "Hibridni RRF, pitanje + HyDE (Qwen)"},
+        "sub": {"multi": "više izvora", "single": "jedan izvor"},
+        "ms_head": ["Generator", "Pitanja", "konteksti", "udio točnih", "slučajno"],
+        "diff": "A3 − M6 [95 % CI]",
+        "diff_us": "A3 − (u_support + s) [95 % CI]",
+        "n": "n (pitanja)",
     },
 }
 
@@ -180,6 +208,70 @@ def learning_curve(lang: str) -> str:
     return table([W["gen"], W["variant"]] + [str(n) for n in sizes] + ["A3"], rows)
 
 
+def retrieval(lang: str) -> str:
+    d = load(ROOT / "results" / "retrieval" / "pilot_recall.json")["summary"]
+    h = load(ROOT / "results" / "hyde" / "eval.json")["summary"]["question+hyde-qwen rrf"]
+    W = L[lang]
+    rows = []
+    for k in ("bm25_raw", "bm25_lemma", "dense", "rrf", "rrf_rerank", "hyde"):
+        x = h if k == "hyde" else d[k]
+        rows.append([W["retr_rows"][k]]
+                    + [f(x[f"recall@{n}"], lang) for n in (1, 3, 5, 10, 20)]
+                    + [f(x["hit@5"], lang), f(x["mrr"], lang),
+                       str(x["unjudged_in_top5"]) if "unjudged_in_top5" in x else "–"])
+    return table(W["retr"], rows)
+
+
+def e2e_test(lang: str) -> str:
+    """n (one context per question) and the positive rate (1 - random) are in the caption and the
+    source file; the table keeps what is compared."""
+    d = load(RES / "main-v1-test" / "e2e_eval_test.json")
+    W = L[lang]
+    rows = []
+    for g in GENS:
+        r = d["generators"][g]
+        cis = []
+        for m in (M6, US):
+            x = r["methods"][m]
+            cis.append(f"{f(x['a3_minus_method'], lang, sign=True)} "
+                       f"{ci(*x['ci_a3_minus_method'], lang)}")
+        rows.append([g, f(r["random_risk"], lang), f(r["oracle_aurc"], lang)]
+                    + [f(r["methods"][m]["aurc"], lang) for m in (A3, M6, US)] + cis)
+    return table([W["gen"], W["rand"], W["orc"]]
+                 + [W["m"][m] for m in (A3, M6, US)] + [W["diff"], W["diff_us"]], rows)
+
+
+def multisource_correct(lang: str) -> str:
+    d = load(RES / "main-v1" / "multisource.json")
+    conds = ("S0", "S1", "S2 synthetic", "S3", "S4", "S5", "E2E", "B0")
+    W = L[lang]
+    rows = []
+    for g in GENS:
+        for u in ("multi", "single"):
+            v = d["generators"][g]["correct"]["validation"][u]
+            n = d["questions_by_split"]["validation"][u]
+            rows.append([g if u == "multi" else "", f"{W['sub'][u]} ({n})"]
+                        + [f(v[c]["mean"], lang) if c in v else "–" for c in conds])
+    return table([W["gen"], W["ms_head"][1]] + [W["cond"][c] for c in conds], rows)
+
+
+def multisource_aurc(lang: str) -> str:
+    """Positive rate and oracle AURC per subgroup are in the source file."""
+    d = load(RES / "main-v1" / "multisource.json")
+    W = L[lang]
+    rows = []
+    for g in GENS:
+        for u in ("multi", "single"):
+            x = d["generators"][g]["aurc_validation"][u]
+            rows.append([g if u == "multi" else "", f"{W['sub'][u]} ({x['n_questions']})",
+                         str(x["n"]), f(x["random_risk"], lang)]
+                        + [f(x["aurc"][m], lang) for m in (A3, M6, US)]
+                        + [(f"{f(x['a3_minus_m6'], lang, sign=True)} "
+                            f"{ci(*x['ci_a3_minus_m6'], lang)}")])
+    return table([W["gen"], W["ms_head"][1], W["ms_head"][2], W["rand"]]
+                 + [W["m"][m] for m in (A3, M6, US)] + [W["diff"]], rows)
+
+
 def main() -> None:
     for lang in ("en", "hr"):
         d = OUT / lang
@@ -188,7 +280,15 @@ def main() -> None:
                  "val_aurc.md": aurc(RES / "main-v1" / "final_eval_validation.json", lang),
                  "test_aurc.md": aurc(RES / "main-v1-test" / "final_eval_test.json", lang),
                  "test_comparisons.md": comparisons(lang), "cost.md": cost(lang),
-                 "learning_curve.md": learning_curve(lang)}
+                 "learning_curve.md": learning_curve(lang), "retrieval.md": retrieval(lang)}
+        optional = {"e2e_test.md": (RES / "main-v1-test" / "e2e_eval_test.json", e2e_test),
+                    "multisource_correct.md": (RES / "main-v1" / "multisource.json",
+                                               multisource_correct),
+                    "multisource_aurc.md": (RES / "main-v1" / "multisource.json",
+                                            multisource_aurc)}
+        for name, (src, fn) in optional.items():
+            if src.exists():
+                files[name] = fn(lang)
         for name, text in files.items():
             (d / name).write_text(text, encoding="utf-8")
     print(f"tables -> {OUT}/{{en,hr}}")

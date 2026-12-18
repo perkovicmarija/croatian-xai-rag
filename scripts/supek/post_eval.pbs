@@ -1,0 +1,13 @@
+#!/bin/bash
+#PBS -N post_eval
+#PBS -q cpu-test
+#PBS -l select=1:ncpus=2:mem=32GB
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Descriptive analyses over existing results on a CPU node (no model or judge calls), e.g.
+#   qsub -v SCRIPT=multisource scripts/supek/post_eval.pbs
+#   qsub -v SCRIPT=e2e_eval,ARGS=--split+validation scripts/supek/post_eval.pbs
+# The test split needs the script's own guard (e2e_eval: --confirm-test and the final-test lock).
+cd "$PBS_O_WORKDIR"
+export WORK=${WORK:-/lustre/scratch/$USER}
+PYTHONPATH=src $WORK/venvs/dev/bin/python scripts/main/${SCRIPT}.py ${ARGS//+/ }  # "+" for spaces (qsub -v cannot pass them)

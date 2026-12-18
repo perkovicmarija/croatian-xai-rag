@@ -295,6 +295,39 @@ def caption(doc, word: str, chap_no: int, n: int, text: str) -> None:
     add_runs(p, text)
 
 
+def restart_numbering(doc, style: str) -> str:
+    """A new w:num on the style's list definition with the first level restarting at 1, so
+    each Markdown numbered list counts from 1 (the style alone continues across lists)."""
+    numbering = doc.part.numbering_part.element
+    sid = doc.styles[style].element.pPr.find(qn("w:numPr")).find(qn("w:numId")).get(qn("w:val"))
+    base = next(n for n in numbering.findall(qn("w:num")) if n.get(qn("w:numId")) == sid)
+    abstract = base.find(qn("w:abstractNumId")).get(qn("w:val"))
+    new_id = str(max(int(n.get(qn("w:numId"))) for n in numbering.findall(qn("w:num"))) + 1)
+    num = OxmlElement("w:num")
+    num.set(qn("w:numId"), new_id)
+    a = OxmlElement("w:abstractNumId")
+    a.set(qn("w:val"), abstract)
+    num.append(a)
+    ov = OxmlElement("w:lvlOverride")
+    ov.set(qn("w:ilvl"), "0")
+    st = OxmlElement("w:startOverride")
+    st.set(qn("w:val"), "1")
+    ov.append(st)
+    num.append(ov)
+    numbering.append(num)
+    return new_id
+
+
+def set_num(par, num_id: str) -> None:
+    pPr = par._p.get_or_add_pPr()
+    num = OxmlElement("w:numPr")
+    for tag, val in (("w:ilvl", "0"), ("w:numId", num_id)):
+        e = OxmlElement(tag)
+        e.set(qn("w:val"), val)
+        num.append(e)
+    pPr.insert(1 if pPr.find(qn("w:pStyle")) is not None else 0, num)
+
+
 def no_number(par) -> None:
     pPr = par._p.get_or_add_pPr()
     num = OxmlElement("w:numPr")
@@ -342,22 +375,28 @@ def table(doc, rows: list[list[str]], refs) -> None:
     ncol = max(len(r) for r in rows)
     t = doc.add_table(rows=len(rows), cols=ncol)
     _borders(t._tbl, "w:tblBorders", {"top": 12, "bottom": 12})
-    numeric = [j > 0 and all(NUMERIC.match(r[j]) or not r[j].strip()
+    numeric = [j > 0 and all(NUMERIC.match(r[j]) or r[j].strip() in ("", "–", "-")
                              for r in rows[1:] if j < len(r)) for j in range(ncol)]
-    # column widths (in characters, about 80 per text width): every column gets at least its
-    # longest word (numeric cells are not broken), the rest goes to the columns that would wrap
+    # column widths in characters (about 80 per text width at 10 pt): every column gets at least
+    # its longest word; a numeric cell breaks only before its interval ("−0.04 / [−0.08, 0.00]"),
+    # never inside a number; the rest goes to the columns that would wrap. A table whose minimum
+    # does not fit is set at 9 pt, then 8 pt (more characters per line).
     def cells(j):
         return [re.sub(r"\*\*|`", "", r[j]) if j < len(r) else "" for r in rows]
     mn, want = [], []
     for j in range(ncol):
         cs = cells(j)
         words = [len(w) + 1 for w in cs[0].split()]  # header is bold
-        words += [len(w) for c in ([] if numeric[j] else cs[1:]) for w in c.split()]
-        mn.append(max(words + [len(c) for c in cs[1:] if numeric[j]] + [3]))
-        want.append(max([len(c) for c in cs] + [3]))
-    mn = [m + 2 for m in mn]  # cell padding and bold header
-    want = [w + 2 for w in want]
-    cap = 80
+        if numeric[j]:
+            words += [len(x) + 1 for c in cs[1:] for x in re.split(r"\s(?=\[)", c)]  # wide "−"
+        else:
+            words += [len(w) for c in cs[1:] for w in c.split()]
+        mn.append(max(words + [3]) + 2)  # + cell padding
+        want.append(max([len(c) for c in cs] + [3]) + 2)
+    size = 10
+    while size > 8 and sum(mn) > 80 * 10 / size:
+        size -= 1
+    cap = 80 * 10 / size
     if sum(want) <= cap or sum(mn) >= cap:
         need = want if sum(want) <= cap else mn
     else:
@@ -377,9 +416,12 @@ def table(doc, rows: list[list[str]], refs) -> None:
                 cell._tc.get_or_add_tcPr()
                 _borders(cell._tc, "w:tcBorders", {"top": 12, "bottom": 6})
             p = cell.paragraphs[0]
-            add_runs(p, resolve(r[j] if j < len(r) else "", refs))
+            text = resolve(r[j] if j < len(r) else "", refs)
+            if numeric[j]:  # an interval stays on one line: no break inside "[lo, hi]"
+                text = re.sub(r"\[[^\]]*\]", lambda m: m.group(0).replace(" ", "\u00a0"), text)
+            add_runs(p, text)
             for run in p.runs:
-                run.font.size = Pt(10)
+                run.font.size = Pt(size)
                 if i == 0:
                     run.bold = True
             p.paragraph_format.space_before = Pt(1)
@@ -594,6 +636,7 @@ def build(lang: str) -> Path:
     for k, (chap_no, unnumbered, bl) in enumerate(parsed):
         tab = fig = 0
         pending = None
+        prev = ol_num = None
         for b in bl:
             kind = b[0]
             if kind == "h":
@@ -609,7 +652,11 @@ def build(lang: str) -> Path:
             elif kind == "li":
                 add_runs(doc.add_paragraph(style=f"bullet{b[1]}"), resolve(b[2], refs))
             elif kind == "ol":
-                add_runs(doc.add_paragraph(style="bullet1brojevi"), resolve(b[1], refs))
+                if prev != "ol":  # a new numbered list starts again from 1
+                    ol_num = restart_numbering(doc, "bullet1brojevi")
+                p = doc.add_paragraph(style="bullet1brojevi")
+                set_num(p, ol_num)
+                add_runs(p, resolve(b[1], refs))
             elif kind == "caption":
                 pending = LABEL.sub("", b[1]).strip()
             elif kind == "table":
@@ -627,6 +674,7 @@ def build(lang: str) -> Path:
                 else:
                     p.add_run(f"[missing figure: {b[2]}]")
                 caption(doc, W["figure"], chap_no or 0, fig, resolve(b[1], refs))
+            prev = kind
     BUILD.mkdir(parents=True, exist_ok=True)
     out = BUILD / f"thesis_{lang}.docx"
     doc.save(str(out))
