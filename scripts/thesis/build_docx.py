@@ -73,8 +73,6 @@ CHAPTERS = [
     # is its letter; it has no numbered sections (Word would continue the chapter numbering),
     # its tables and figures are numbered A.1, A.2, ...
     ("13_appendix_prompts", "A", "Appendix A", "Privitak A"),
-    ("14_appendix_prereg", "B", "Appendix B", "Privitak B"),
-    ("15_appendix_27b", "C", "Appendix C", "Privitak C"),
 ]
 # front matter of the FER template (thesis/word_format.md): the cover is kept and filled in,
 # the blank page, the section break and the abstract headings are kept; the template's
