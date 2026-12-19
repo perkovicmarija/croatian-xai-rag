@@ -51,7 +51,7 @@ W = {
     "hr": {
         "head": ["Scenarij", "Oznaka (očekivano)", "Kontekst: uloge odlomaka (dokumenti)",
                  "Promjena u odnosu na S0"],
-        "role": {"gold": "zlatni", "filler": "popuna", "distractor": "ometač",
+        "role": {"gold": "referentni", "filler": "popuna", "distractor": "ometač",
                  "conflict": "proturječni", "outdated": "zastarjeli", "misleading": "obmanjujući",
                  "retrieved": "dohvaćeni"},
         "exp": {"answer": "odgovoriti", "abstain": "suzdržati se", None: "nije zadano"},
@@ -61,7 +61,7 @@ W = {
         "syn": "**UMJETNA** kopija odlomka {src} s „{a}” → „{b}”: …{ctx}…",
         "syn_only": "**UMJETNA** izmjena odlomka {src} („{a}” → „{b}”) zamjenjuje ga: …{ctx}…",
         "old": "{src} zamijenjen svojom verzijom {ver} (važeća do {to}); zastarjelo → važeće: {diff}",
-        "same": "–", "none": "zlatni odlomci uklonjeni, samo odlomci popune",
+        "same": "–", "none": "referentni odlomci uklonjeni, samo odlomci popune",
         "dist": "odlomci popune zamijenjeni ometačima",
         "e2e": "rezultat dohvata (RRF, prvih 5)",
         "q": "Pitanje", "a": "Službeni odgovor", "d": "Referentni datum",

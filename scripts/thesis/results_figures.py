@@ -46,10 +46,10 @@ T = {
                                                                 US: "u_support + s"}},
     "hr": {"cov": "pokrivenost", "risk": "rizik = udio netočnih među prikazanim odgovorima",
            "risk_short": "rizik", "auc_short": "AURC na validaciji",
-           "random": "slučajno", "oracle": "orakul", "a3_ref": "A3 (bez učenja)",
+           "random": "slučajno", "oracle": "orakul", "a3_ref": "samoprovjera (bez učenja)",
            "ntrain": "broj pitanja za učenje",
-           "auc_y": "AURC na validaciji (manje je bolje)", "name": {A3: "A3", M6: "XES (M6)",
-                                                                   US: "u_support + s"}},
+           "auc_y": "AURC na validaciji (manje je bolje)",
+           "name": {A3: "samoprovjera", M6: "XES", US: "samoprovjera s dostatnošću"}},
 }
 
 

@@ -49,14 +49,14 @@ T = {
            "reason": {"s": "insufficient evidence", "c": "contradictory evidence",
                       "t": "outdated evidence", "ok": "evidence OK"},
            "cond": {"S2 synthetic": "S2 (syn.)"}},
-    "hr": {"head": ["Generator", "Uvjet", "Točno", "u_support", "A3", "XES (M6)",
+    "hr": {"head": ["Generator", "Scenarij", "Točno", "u_support", "samoprovjera", "XES",
                     "Objašnjenje (XES)"],
            "show": "prikazuje", "abst": "suzdržava se", "yes": "da", "no": "ne",
            "none": "bez odlomka", "passage": "odlomak {i} ({role}, {doc})",
            "reason": {"s": "nedostatni dokazi", "c": "proturječni dokazi",
                       "t": "zastarjeli dokazi", "ok": "dokazi u redu"},
            "cond": {"S2 synthetic": "S2 (umj.)"},
-           "role": {"gold": "zlatni", "filler": "popuna", "distractor": "ometač",
+           "role": {"gold": "referentni", "filler": "popuna", "distractor": "ometač",
                     "retrieved": "dohvaćeni", "outdated": "zastarjeli"}},
 }
 

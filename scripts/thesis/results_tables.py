@@ -90,20 +90,20 @@ L = {
     },
     "hr": {
         "gen": "Generator", "pos": "udio točnih", "rand": "slučajno", "orc": "orakul",
-        "m": {A3: "A3", M6: "XES (M6)", US: "u_support + s"},
+        "m": {A3: "samoprovjera", M6: "XES", US: "samoprovjera s dostatnošću"},
         "cond": {"S0": "S0", "S1": "S1", "S2 synthetic": "S2 umjetni", "S3": "S3", "S4": "S4",
                  "S5": "S5", "E2E": "E2E", "B0": "B0"},
         "rq2": ["ρ(r, φ)", "ρ(r, LOO)", "ρ(φ, LOO)", "vrh r = vrh φ", "hit@1 r", "hit@1 φ",
                 "hit@1 LOO"],
         "cmp": ["Usporedba", "Generator", "Razlika [95 % CI]", "Holm p", "Odluka"],
-        "rows": {"primary": "**Primarna:** A3 − M6 < δ",
-                 "secondary_ni": "Sekundarna: A3 − (u_support + s) < δ",
-                 "secondary_sup": "Sekundarna: M6 − A3 < 0"},
+        "rows": {"primary": "**Glavna:** samoprovjera − XES < δ",
+                 "secondary_ni": "Sporedna: samoprovjera − (s dostatnošću) < δ",
+                 "secondary_sup": "Sporedna: XES − samoprovjera < 0"},
         "dec": {"ni": "neinferioran", "ni_narrow": "neinferioran (tijesno)", "not": "nije pokazano",
-                "sup": "M6 niži", "nodiff": "razlika nije dokazana"},
-        "cost": ["Generator", "M6 − A3 [95 % CI]", "interval isključuje 0",
+                "sup": "XES niži", "nodiff": "razlika nije dokazana"},
+        "cost": ["Generator", "XES − samoprovjera [95 % CI]", "interval isključuje 0",
                  "gornja granica iznad δ"],
-        "yes": "da", "no": "ne", "yes_worse": "da (M6 lošiji)",
+        "yes": "da", "no": "ne", "yes_worse": "da (XES lošiji)",
         "variant": "Varijanta",
         "retr": ["Dohvat", "R@1", "R@3", "R@5", "R@10", "R@20", "hit@5", "MRR",
                  "neocijenjeni u prvih 5"],
@@ -114,21 +114,23 @@ L = {
         "sub": {"multi": "više izvora", "single": "jedan izvor"},
         "vs": {"KI exact": "KI, točna", "KI reconstructed": "KI, rekonstruirana",
                "Tranzicija (reference)": "Tranzicija (ref.)"},
-        "vs_head": ["Podskupina (pitanja)", "A3 AURC", "slučajno"],
+        "vs_head": ["Podskupina (pitanja)", "AURC samoprovjere", "slučajno"],
         "rq4": {"dec": "Odluke", "test": "Test", "all": "sva tri", "met": "ispunjeno",
                 "not": "nije ispunjeno",
-                "names": {"a_wo": "(a) razlog R3 prema R0, bez S3 (tvrdnja)",
-                          "a_w": "(a) razlog R3 prema R0, sa S3",
-                          "b1": "(b) hit@1, P1 prema P4", "c1": "(c) 1 − chrF, P1 prema slučajnom",
-                          "b2": "(b) hit@1, P2 prema P4", "c2": "(c) 1 − chrF, P2 prema slučajnom",
-                          "c2n": "(c) brojčane činjenice, P2 prema slučajnom",
-                          "c2a": "(c) izraz suzdržavanja, P2 prema slučajnom"}},
+                "names": {"a_wo": "(a) razlog: klasifikator prema najčešćem, bez S3 (tvrdnja)",
+                          "a_w": "(a) razlog: klasifikator prema najčešćem, sa S3",
+                          "b1": "(b) hit@1: Shapleyjevo pravilo prema najrelevantnijem",
+                          "c1": "(c) 1 − chrF: Shapleyjevo pravilo prema slučajnom",
+                          "b2": "(b) hit@1: pravilo izostavljanja prema najrelevantnijem",
+                          "c2": "(c) 1 − chrF: pravilo izostavljanja prema slučajnom",
+                          "c2n": "(c) brojčane činjenice: pravilo izostavljanja prema slučajnom",
+                          "c2a": "(c) izraz suzdržavanja: pravilo izostavljanja prema slučajnom"}},
         "label": "Oznaka", "lab": {"record (correct >= 0.5)": "ocjena ≥ 0,5 (službena)",
                                    "strict (correct = 1)": "ocjena = 1 (stroga)"},
         "corr": "točni (n)",
         "ms_head": ["Generator", "Pitanja", "konteksti", "udio točnih", "slučajno"],
-        "diff": "A3 − M6 [95 % CI]",
-        "diff_us": "A3 − (u_support + s) [95 % CI]",
+        "diff": "samoprovjera − XES [95 % CI]",
+        "diff_us": "samoprovjera − (s dostatnošću) [95 % CI]",
         "n": "n (pitanja)",
     },
 }
@@ -249,8 +251,9 @@ def learning_curve(lang: str) -> str:
         r = d["generators"][g]
         for v in d["variants"]:
             pts = {p["n_questions"]: p["mean"] for p in r["variants"][v]}
-            rows.append([g, v] + [f(pts[n], lang) for n in sizes] + [f(r["a3_aurc"], lang)])
-    return table([W["gen"], W["variant"]] + [str(n) for n in sizes] + ["A3"], rows)
+            rows.append([g, W["m"].get(v, v)] + [f(pts[n], lang) for n in sizes]
+                        + [f(r["a3_aurc"], lang)])
+    return table([W["gen"], W["variant"]] + [str(n) for n in sizes] + [W["m"][A3]], rows)
 
 
 def retrieval(lang: str) -> str:

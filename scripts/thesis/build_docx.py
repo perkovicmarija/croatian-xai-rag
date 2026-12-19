@@ -60,11 +60,8 @@ CHAPTERS = [
     ("01_introduction", True, "Introduction", "Uvod"),
     ("02_background", False, "Background and related work", "Pozadina i srodni radovi"),
     ("03_data", False, "Data: CroER-Bench", "Podaci: CroER-Bench"),
-    ("04_method", False, "Method", "Metoda"),
-    ("05_protocol", False, "Experimental protocol", "Protokol eksperimenata"),
-    ("06_results", False, "Results: answering and deciding", "Rezultati: odgovaranje i odluka"),
-    ("07_explanations", False, "Explanations", "Objašnjenja"),
-    ("08_error_analysis", False, "Error analysis", "Analiza pogrešaka"),
+    ("04_method", False, "Methodology", "Metodologija"),  # with the experimental protocol
+    ("06_results", False, "Results", "Rezultati"),  # with explanations and error analysis
     ("09_discussion", False, "Discussion", "Rasprava"),
     ("10_conclusion", True, "Conclusion", "Zaključak"),
     ("11_references", True, "References", "Literatura"),

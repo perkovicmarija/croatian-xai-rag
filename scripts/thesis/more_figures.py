@@ -68,14 +68,14 @@ T = {
            "retr": {"bm25_raw": "BM25 (oblici riječi)", "bm25_lemma": "BM25 (leme)",
                     "dense": "BGE-M3", "rrf": "hibridni RRF (korišten)",
                     "rrf_rerank": "hibridni RRF + reranker", "hyde": "hibridni RRF + HyDE"},
-           "diff": "AURC(A3) − AURC(M6)   (< 0: A3 bolji)", "delta": "δ = 0,03",
+           "diff": "AURC(samoprovjera) − AURC(XES)   (< 0: samoprovjera bolja)", "delta": "δ = 0,03",
            "u": "logit(u_support)", "share": "udio unutar skupine", "ok": "točni", "bad": "netočni",
-           "true": "zadani uzrok", "pred": "razlog koji daje R3",
+           "true": "zadani uzrok", "pred": "razlog koji daje klasifikator",
            "cls": {"s": "nedostatno", "c": "proturječje", "t": "zastarjelo",
                    "ok": "dokazi u redu"},
            "chg": "promjena odgovora (1 − chrF)", "shown": "obrisan prikazani odlomak",
            "rand": "obrisan slučajni odlomak", "noise": "šum regeneracije",
-           "dec": {M6: "odluke XES-a (M6)", A3: "odluke A3"}},
+           "dec": {M6: "odluke XES-a", A3: "odluke samoprovjere"}},
 }
 
 
