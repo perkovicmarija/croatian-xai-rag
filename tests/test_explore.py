@@ -114,3 +114,17 @@ def test_page_opens(page, run, judge):
     at.session_state["judge_sel"] = judge
     at.run()
     assert not at.exception, [e.value for e in at.exception]
+
+
+def _render_meeting() -> None:
+    from croer.explore import meeting_view
+    meeting_view.page_meeting()
+
+
+@needs_results
+def test_meeting_page_opens():
+    st_testing = pytest.importorskip("streamlit.testing.v1")
+    at = st_testing.AppTest.from_function(_render_meeting, default_timeout=180)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert len(at.tabs) == 9

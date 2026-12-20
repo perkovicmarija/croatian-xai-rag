@@ -515,9 +515,15 @@ def page_history() -> None:
                f"**{x['b0']}**" if x["b0"] else "") + f".  \n{text}")
         if run == "pilot-v1-c2":
             silence_example()
-    st.markdown(
-        f"**{len(inv) + 1}. Veći model, Qwen3.5-27B**: još čeka u redu na superračunalu; kad "
-        "prođe, dodajemo ga istim putem.")
+    if (D.PILOT / "pilot-v2" / "qwen27.jsonl").exists():
+        st.markdown(
+            f"**{len(inv) + 1}. Veći model, Qwen3.5-27B (17. 12.)**: isti pilot-v2 s većim "
+            "generatorom, kao provjera da zaključci ne ovise o veličini modela (bilješka "
+            "`thesis/notes/2026-12-17-pilot-27b-first-look.md`).")
+    else:
+        st.markdown(
+            f"**{len(inv) + 1}. Veći model, Qwen3.5-27B**: još čeka u redu na superračunalu; "
+            "kad prođe, dodajemo ga istim putem.")
     extra = []
     try:
         agr = D.read_json(D.JUDGE_AGREEMENT)
