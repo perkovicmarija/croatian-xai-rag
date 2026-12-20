@@ -40,7 +40,6 @@ TERMS_HR = [
     ("Astra / Sol", "dva modela-suca; Astra je glavni, Sol provjera"),
     ("utemeljenost", "piše li svaka tvrdnja odgovora u danim odlomcima"),
     ("Shapley / LOO", "koliko pojedini odlomak doprinosi; LOO = što se dogodi kad ga maknemo"),
-    ("v1-c2 / v2", "model sam smije šutjeti / model uvijek odgovori, o šutnji odlučuje XES"),
 ]
 
 
@@ -165,10 +164,9 @@ def header() -> tuple[str, str]:
     if goto:  # set before the widgets exist (a widget's value cannot change after it is drawn)
         st.session_state["run_sel"], st.session_state["q_sel"], st.session_state[
             "scen_pick"] = goto
-    c1, c2, _ = st.columns([2, 2, 4])
-    st.session_state.setdefault("run_sel", "pilot-v2")
+    c2, _ = st.columns([2, 6])
+    st.session_state["run_sel"] = run = "pilot-v2"  # the only run shown (20 Dec 2026)
     st.session_state.setdefault("judge_sel", "astra")
-    run = c1.selectbox("Run", D.RUNS, key="run_sel", format_func=lambda r: RUN_LABEL[r])
     judge = c2.selectbox("Sudac", list(D.JUDGES), key="judge_sel",
                          format_func=lambda j: D.JUDGES[j][1])
     glossary()
@@ -260,19 +258,16 @@ def _short(t: str | None, n: int = 600) -> str:
 
 
 def _example_question(qids: list[str]) -> str:
-    """First question where the v2 answer (Gemma, S0) is judged correct (>= 0.5), has a claim
-    without support in the passages, and the same model stayed silent in pilot-v1-c2: it shows
-    every idea of the flow at once. Falls back to the first question."""
+    """First question where the v2 answer (Gemma, S0) is judged correct (>= 0.5) and has a
+    claim without support in the passages. Falls back to the first question."""
     for qid in qids:
         try:
             v2 = D.contexts_for_question("pilot-v2", qid)["cells"].get(("S0", "gemma")) or {}
-            v1 = D.contexts_for_question("pilot-v1-c2", qid)["cells"].get(("S0", "gemma")) or {}
         except D.MissingFile:
             continue
         c = ((v2.get("astra") or {}).get("judge") or {}).get("correct")
         g = (v2.get("grounded") or {}).get("grounded") or {}
-        if c is not None and c >= D.THRESHOLD and (g.get("n_unsupported") or 0) > 0 and (
-                v1.get("astra") or {}).get("abstain"):
+        if c is not None and c >= D.THRESHOLD and (g.get("n_unsupported") or 0) > 0:
             return qid
     return qids[0]
 
@@ -336,97 +331,6 @@ def step(n: int, title: str) -> None:
 
 
 
-RUN_STORY = {
-    "dryrun": ("Proba (19. 11.)",
-               ("Samo da vidimo radi li cijeli lanac od početka do kraja: model odgovori, sudac "
-               "ocijeni, analiza se izračuna. Brojke s toliko malo pitanja ništa ne znače i ne "
-               "koristimo ih. Iz nje smo naučili praktične stvari, npr. da modeli kažu „dokumenti "
-               "to ne sadrže”, a da pritom ne označe da šute.")),
-    "pilot-v1": ("Prvi pravi pilot, na starim dokumentima (8. 12.)",
-                 ("Sva pilot pitanja, ali na verziji korpusa prije nego što smo popravili "
-                 "dokumente. Služio je samo kao provjera da sve radi na punoj veličini; "
-                 "rezultate iz njega ne koristimo.")),
-    "pilot-v1-c2": ("Pilot u kojem model sam odlučuje hoće li šutjeti (8. 12.)",
-                    ("Isti pilot na popravljenim dokumentima. Modelu smo rekli: ako dokumenti ne "
-                    "sadrže odgovor, reci da ne znaš. Pokazalo se da modeli šute i kad imaju sve "
-                    "što treba, pa ne vidimo što znaju. Zato smo napravili sljedeći.")),
-    "pilot-v2": ("Pilot u kojem model uvijek odgovori, a o šutnji odlučuje XES; glavni (8. 12.)",
-                 ("Model mora uvijek napisati odgovor. Hoće li taj odgovor doći do korisnika "
-                 "ili će sustav umjesto njega reći „ne znam”, odlučuje **XES**, naš modul za "
-                 "odluku. Usporedno gledamo i jednostavnije metode (A2, A3) da vidimo je li XES "
-                 "bolji od njih. **Ovo su rezultati koje gledamo.**")),
-}
-
-
-
-def silence_example() -> None:
-    """Why pilot-v2 exists, shown on data: how often models stayed silent in S0 in pilot-v1-c2
-    (from its report table) and one real S0 context where the model stayed silent there but
-    answered correctly in pilot-v2. Only genuine refusals qualify: the model set its own
-    abstention flag AND its answer opens by saying the documents do not answer (the pipeline's
-    abstention also counts a refusal phrase inside a real answer, which would mislead here).
-    Picked from the files: highest pilot-v2 score first, then shortest answer."""
-    refusal = ("ne sadrž", "ne daju", "nije moguće", "nema dovoljno", "ne navod")
-    try:
-        t = D.read_json(D.PILOT / "pilot-v1-c2" / "report_tables_judged_astra.json")["models"]
-        rates = [f"{D.MODEL_NAME[m]} **{round(100 * t[m]['S0']['abstention_rate'])} %**"
-                 for m in D.MODELS if m in t and t[m].get("S0", {}).get("abstention_rate")
-                 is not None]
-        st.markdown("Koliko su često šutjeli u **S0**, iako su imali sve dokaze: "
-                    + ", ".join(rates) + ".")
-        st.caption("Ovdje se kao šutnja broji i odgovor koji uz pravi sadržaj kaže da dokumenti "
-                   "nešto ne sadrže (izvještaj pilota, odjeljak 4).")
-    except (D.MissingFile, KeyError) as e:
-        if isinstance(e, D.MissingFile):
-            missing(e)
-    best = None
-    for m in D.MODELS:
-        try:
-            v1 = {r["scenario_id"]: r for r in D.records("pilot-v1-c2", "astra", m)}
-            v2 = {r["scenario_id"]: r for r in D.records("pilot-v2", "astra", m)}
-        except D.MissingFile:
-            continue
-        for sid, r1 in v1.items():
-            r2 = v2.get(sid)
-            if not sid.endswith("|S0") or not r1.get("abstain_flag") or not r2:
-                continue
-            first = (r1.get("answer") or "").split(".")[0].lower()
-            if not any(p in first for p in refusal):
-                continue
-            c = (r2.get("judge") or {}).get("correct")
-            if c is None or c < D.THRESHOLD:
-                continue
-            key = (-c, len(r2.get("answer") or ""), sid, m)
-            if best is None or key < best[0]:
-                best = (key, m, sid, r1, r2, c)
-    if not best:
-        return
-    _, m, sid, r1, r2, c = best
-    q = D.questions().get(r1["question_id"], {})
-    with st.container(border=True):
-        st.markdown(f"**Primjer:** pitanje {r1['question_id'].split(':')[-1]}, situacija S0 "
-                    f"(model je dobio sve dokaze), {D.MODEL_NAME[m]}")
-        st.markdown("**Pitanje**")
-        st.text(_short(q.get("question"), 400))
-        a, b = st.columns(2)
-        with a:
-            st.markdown("**pilot-v1-c2: model sam odlučuje hoće li šutjeti**")
-            st.error("Model je šutio: sam je označio da odustaje i napisao da dokumenti "
-                     "nemaju odgovor.")
-            st.text(_short(r1.get("answer"), 500))
-        with b:
-            st.markdown("**pilot-v2: model uvijek odgovori**")
-            how = ("potpuno točan" if c >= 1 else "djelomično točan, bez krivih tvrdnji")
-            st.success(f"Model je odgovorio, a sudac kaže: correct = {fmt(c, 1)}, {how}.")
-            st.text(_short(r2.get("answer"), 700))
-        st.caption("Isti model, isto pitanje, isti dokumenti. Razlika je samo u uputi. Znanje je "
-                   "bilo tu, ali ga je model sam zadržao. Zato u pilot-v2 model uvijek odgovori, a o šutnji "
-                   "odlučuje XES.")
-        if st.button("Otvori ovaj primjer na stranici Pitanje", key="silence_open"):
-            open_context("pilot-v2", sid)
-
-
-
 FLOW_DOT = r"""
 digraph flow {
   graph [rankdir=TB, bgcolor="transparent", fontname="Helvetica", nodesep=0.35, ranksep=0.45,
@@ -444,7 +348,7 @@ digraph flow {
 
   docs   [label="3  Složimo dokumente\nS0 sve · S1 ništa · S2 sukob · S3 zastarjelo\nS4 podmetnuto · S5 ometači · E2E pretraživač · B0 bez",
           fillcolor="#e6f0ff", color="#3d6fd9"];
-  gen    [label="4  Model odgovara\n(u pilot-v2 uvijek; sam ne šuti)", fillcolor="#e6f0ff", color="#3d6fd9"];
+  gen    [label="4  Model odgovara\n(uvijek)", fillcolor="#e6f0ff", color="#3d6fd9"];
   ans    [label="Odgovor", shape=note, fillcolor="#ffffff", color="#3d6fd9"];
 
   judge  [label="5  Sudac (Astra v3; Sol provjera)\nčinjenice: pokrivena / nedostaje / proturječna\n+ krive tvrdnje",
@@ -490,69 +394,36 @@ def flow_diagram() -> None:
 
 
 def page_history() -> None:
-    st.markdown("## Što smo dosad napravili")
-    st.markdown("Kratka povijest pilota. Brojke (pitanja, odgovori) prebrojane su iz datoteka. "
-                "Nije svako pitanje u svakoj situaciji: npr. zastarjelu verziju (S3) imaju samo "
-                "pitanja čiji se dokument stvarno mijenjao.")
+    st.markdown("## Što smo napravili")
+    lines = []
     try:
-        inv = D.run_inventory()
+        x = D.run_inventory().get("pilot-v2")
+        if x:
+            per = x["per_scenario_one_model"]
+            lines.append(f"- **Pilot**: {x['questions']} pitanja · {len(x['models'])} modela · "
+                         f"{sum(per.values())} konteksta po modelu · model uvijek odgovori, "
+                         "XES odlučuje")
     except D.MissingFile as e:
         missing(e)
-        return
-    for i, (run, x) in enumerate(inv.items(), 1):
-        title, text = RUN_STORY.get(run, (run, ""))
-        nm = len(x["models"])
-        per = x["per_scenario_one_model"]
-        n1 = sum(per.values())
-        parts = ", ".join(f"{sc} {per[sc]}" for sc in D.SCEN_ORDER if sc in per)
-        st.markdown(
-            f"**{i}. {title}**: {x['questions']} pitanja, {nm} modela.  \n"
-            f"Svako pitanje modelu postavimo u više situacija (objašnjene su dolje u koraku 3: "
-            f"{parts}), ukupno **{n1} "
-            f"situacija po modelu**, pa je {n1} × {nm} = **{x['contexts']} odgovora s "
-            "dokumentima**"
-            + (f", plus svako pitanje jednom bez dokumenata: {x['questions']} × {nm} = "
-               f"**{x['b0']}**" if x["b0"] else "") + f".  \n{text}")
-        if run == "pilot-v1-c2":
-            silence_example()
     if (D.PILOT / "pilot-v2" / "qwen27.jsonl").exists():
-        st.markdown(
-            f"**{len(inv) + 1}. Veći model, Qwen3.5-27B (17. 12.)**: isti pilot-v2 s većim "
-            "generatorom, kao provjera da zaključci ne ovise o veličini modela (bilješka "
-            "`thesis/notes/2026-12-17-pilot-27b-first-look.md`).")
-    else:
-        st.markdown(
-            f"**{len(inv) + 1}. Veći model, Qwen3.5-27B**: još čeka u redu na superračunalu; "
-            "kad prođe, dodajemo ga istim putem.")
-    extra = []
+        lines.append("- **Veći model** (Qwen3.5-27B): isti pilot")
     try:
-        agr = D.read_json(D.JUDGE_AGREEMENT)
-        r1, r2 = agr["original"]["rated"], agr["round2"]["rated"]
-        r3 = agr["round3_independent"]["rated"]
-        extra.append(
-            f"- **Provjera suca, tri kruga.** U prva dva ({r1} i {r2} odgovora) prijedloge "
-            "ocjena napravio je model, a ti si ih pregledala. U trećem si sama, bez ikakvih "
-            f"prijedloga, ocijenila {r3} novih odgovora. Taj treći krug je prava ljudska provjera.")
+        r3 = D.read_json(D.JUDGE_AGREEMENT)["round3_independent"]["rated"]
+        lines.append(f"- **Sudac** Astra v3 (Sol kao provjera) · moja provjera na {r3} odgovora")
     except (D.MissingFile, KeyError):
         pass
-    extra.append(
-        "- **Suci.** Prvo je ocjenjivao gpt-6-luna, zatim gpt-6.2-astra. Nakon rasprave o "
-        "neslaganjima napisali smo poboljšana pravila (v3). Konačne ocjene su **Astra v3**, a "
-        "**Sol v3** služi kao provjera.")
     try:
         g = D.read_json(D.groundedness_summary_path("pilot-v2", "astra"))
-        n = g["per_model_scenario"]["all|all"]["n"]
-        extra.append(f"- **Provjera utemeljenosti**: tvrdnje iz {n} odgovora iz pilot-v2, plus ručni "
-                     "pregled 20 nasumičnih tvrdnji, da vidimo koliko je ta provjera pouzdana.")
+        lines.append(f"- **Utemeljenost**: {g['per_model_scenario']['all|all']['n']} odgovora")
     except (D.MissingFile, KeyError):
         pass
     try:
         rec = D.read_json(D.ROOT / "results" / "retrieval" / "pilot_recall.json")
-        extra.append(f"- **Pretraživanje dokumenata**: usporedili smo {len(rec['summary'])} "
-                     "načina traženja odlomaka; glavni je RRF (riječi s lemama + BGE-M3).")
+        lines.append(f"- **Dohvat**: {len(rec['summary'])} pretraživača, glavni hibrid "
+                     "(BM25 s lemama + BGE-M3)")
     except (D.MissingFile, KeyError):
         pass
-    st.markdown("Uz to:\n" + "\n".join(extra))
+    st.markdown("\n".join(lines))
     st.divider()
 
 
@@ -579,11 +450,6 @@ def page_flow() -> None:
     ev = D.evidence().get(qid, {})
     facts = ev.get("key_facts") or []
     cells2 = D.contexts_for_question("pilot-v2", qid)["cells"]
-    cells1 = {}
-    try:
-        cells1 = D.contexts_for_question("pilot-v1-c2", qid)["cells"]
-    except D.MissingFile:
-        pass
     sc = "S0" if ("S0", model) in cells2 else next((k[0] for k in cells2 if k[1] == model), None)
 
     step(1, "Pitanje i službeni odgovor")
@@ -621,28 +487,11 @@ def page_flow() -> None:
             st.markdown(f"**[{p['tag']}]** ({ROLE_HR.get(p['role'], p['role'])})")
             st.text(_short(p["text"], 350))
 
-    step(4, "Model odgovara. Tko odlučuje o šutnji: model ili XES?")
-    st.markdown(
-        "Ovo su dva načina rada koja smo isprobali:\n\n"
-        "- **pilot-v1-c2, o šutnji odlučuje model sam**: modelu kažemo *„ako dokumenti ne sadrže "
-        "odgovor, reci da ne znaš”*. Kad to napravi, kažemo da je **šutio** (suzdržao se). "
-        "Problem: modeli su šutjeli i kad su imali sve potrebno, pa nismo mogli vidjeti što "
-        "znaju.\n"
-        "- **pilot-v2, o šutnji odlučuje XES**: model **mora** napisati odgovor i sam nikad ne "
-        "šuti. Odluku *„pustiti ovaj odgovor korisniku ili umjesto njega reći ne znam”* donosi "
-        "**XES**, naš modul za odluku (korak 7). To je dio koji zapravo istražujemo.")
-    c1_ = cells1.get((sc, model)) if sc else None
-    r1 = (c1_ or {}).get("astra")
-    a, b = st.columns(2)
-    a.markdown("**pilot-v1-c2 (model sam odlučuje)**")
-    if r1:
-        a.markdown("➡️ **šutio je**" if r1.get("abstain") else "➡️ odgovorio je")
-        a.text(_short(r1.get("answer"), 500))
-    else:
-        a.caption("nema zapisa")
-    b.markdown("**pilot-v2 (model uvijek odgovori)**")
+    step(4, "Model odgovara")
+    st.markdown("Model **uvijek** napiše odgovor. Hoće li ga korisnik vidjeti, odlučuje XES "
+                "(korak 7).")
     if rec:
-        b.text(_short(rec.get("answer"), 900))
+        st.text(_short(rec.get("answer"), 900))
 
     step(5, "Sudac ocjenjuje: što znači „točan”")
     st.markdown(

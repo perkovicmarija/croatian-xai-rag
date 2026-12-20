@@ -8,7 +8,7 @@ app (`docs/review_app.md`): Streamlit from the `review` venv, bound to 127.0.0.1
 Code: `src/croer/explore/`
 - `data.py`: read-only data layer (no Streamlit, no pandas).
 - `views.py`: the six pages (UI text in Croatian).
-- `meeting_view.py`: the walkthrough page "Pilot korak po korak".
+- `meeting_view.py`: the walkthrough page "Pilot".
 - `app.py`: navigation; `__main__.py`: launcher.
 
 Tests: `tests/test_explore.py`. Data tests run in the dev venv (skipped where `results/` is
@@ -78,7 +78,7 @@ Every page has a short "Kako čitati ovu stranicu" note and a "Što znače krati
 short codes (S0–S5, E2E, B0, A1–A5, M1–M5, XES, Oracle) are shown with a friendly name next to
 them (`SCEN_HR`, `METHOD_HR` in `views.py`).
 
-- **Pilot korak po korak** (start page, 20 Dec 2026, for the meeting with the supervisor;
+- **Pilot** (start page, 20 Dec 2026, for the meeting with the supervisor;
    `meeting_view.py`): the pilot in nine tabs, in the order data → versions and outdated
    documents → scenarios → annotation → checks → model answers → grading → XES → plan. Counts
    are read from `corpus_docs.jsonl`, `corpus.jsonl`, `eval.jsonl`, `scenarios.jsonl`,

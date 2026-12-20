@@ -12,7 +12,7 @@ from croer.explore import views as V
 st.set_page_config(page_title="Pregled pilota", layout="wide")
 
 V.PAGES.update({
-    "koraci": st.Page(MV.page_meeting, title="Pilot korak po korak", url_path="koraci",
+    "koraci": st.Page(MV.page_meeting, title="Pilot", url_path="pilot",
                       default=True),
     "tok": st.Page(V.page_flow, title="Kako sve radi", url_path="kako"),
     "uvod": st.Page(V.page_intro, title="Uvod i rezultati", url_path="uvod"),

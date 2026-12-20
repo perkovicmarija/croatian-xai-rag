@@ -31,7 +31,6 @@ SCEN_ROWS = [  # scenario, name, what the model gets, what is right
 ]
 FROZEN = D.PILOT / "pilot-v2" / "xes_frozen_halves.json"
 RECALL = D.ROOT / "results" / "retrieval" / "pilot_recall.json"
-REPORT_V1 = D.PILOT / "pilot-v1-c2" / "report_tables.json"
 REPORT_V2 = D.PILOT / "pilot-v2" / "report_tables_judged_astra_v3.json"
 STEPS = ["1 Podaci", "2 Verzije", "3 Scenariji", "4 Anotacija", "5 Provjere",
          "6 Odgovori", "7 Ocjenjivanje", "8 XES", "9 Plan"]
@@ -184,25 +183,22 @@ def step_checks() -> None:
 
 def step_answers() -> None:
     try:
-        v1 = D.read_json(REPORT_V1)["models"]
+        a = D.analysis("pilot-v2", "astra")
         v2 = D.read_json(REPORT_V2)["models"]
     except D.MissingFile as e:
         V.missing(e)
         return
+    st.caption("vLLM · temperatura 0 · model uvijek odgovori")
     rows = []
     for m in D.MODELS:
-        x1, x2 = v1.get(m, {}), v2.get(m, {})
-        n = sum(x1[s]["n"] for s in ("S0", "S5") if s in x1)
-        ab = sum(x1[s]["n"] * x1[s]["abstention_rate"] for s in ("S0", "S5") if s in x1)
-        s4 = x2.get("S4", {}).get("s4_followed_edit")
+        x = a["models"][m]
+        s4 = v2.get(m, {}).get("S4", {}).get("s4_followed_edit")
         rows.append({"Model": D.MODEL_NAME[m],
-                     "„Reci ako ne znaš”: šuti bez razloga": pct(ab / n) if n else "–",
-                     "„Uvijek odgovori”: preuzme podmetnuto (S4)":
-                         pct(s4) if s4 is not None else "–"})
+                     "Točnih odgovora": f"{x['n_positive']} / {x['n_contexts']}",
+                     "Preuzme podmetnuto (S4)": pct(s4) if s4 is not None else "–"})
     table(rows, "Model")
-    key("Generator uvijek odgovara, a XES odlučuje što se prikazuje")
-    with st.expander("Graf"):
-        figure("pilot_v1c2_vs_v2.png", "bijelo: „reci ako ne znaš” · sivo: „uvijek odgovori”")
+    key("Malo točnih odgovora → treba odlučiti kojem odgovoru vjerovati")
+    link("konteksti", "Svi odgovori")
 
 
 def step_grading() -> None:
