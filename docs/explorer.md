@@ -86,7 +86,7 @@ them (`SCEN_HR`, `METHOD_HR` in `views.py`).
    `judge_agreement.json`, `groundedness.json`, the v3 analysis and `xes_frozen_halves.json`.
    The parsing figures (43 PDFs, 1,204 pages, 495 tables, 86 flagged) exist only in
    `thesis/notes/2026-11-18-full-layout-run.md` and are shown with that source. Each tab links
-   to the page with the detail.
+   to the page with the detail. The XES tab has six sub-tabs: signals (16, by group), all methods (AURC, Astra v3), ablation (`xes_ablation.json`), the fair frozen-halves check, Shapley vs relevance, curves.
 - **Kako sve radi**: a short plain-Croatian history of what was run (dry run,
    pilot-v1, pilot-v1-c2, pilot-v2, 27B pending; judges, judge-check rounds, groundedness,
    retrieval; counts read from the files), then the path of one real pilot question step by step

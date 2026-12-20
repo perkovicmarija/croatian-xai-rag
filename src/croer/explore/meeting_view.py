@@ -346,35 +346,99 @@ def step_grading() -> None:
     link("utemeljenost", "Tvrdnje i tablica 2×2, klik po ćeliji")
 
 
-def step_xes() -> None:
-    st.markdown("### Kada pustiti odgovor korisniku?")
+SIGNALS = [  # (feature, group, what it measures), definitions from croer.decision.features
+    ("r_max", "r", "najveća sličnost pitanja i odlomka (BGE-M3)"),
+    ("r_mean", "r", "prosječna sličnost pitanja i odlomaka"),
+    ("s", "s", "model procijeni: jesu li svi odlomci zajedno dovoljni za odgovor"),
+    ("s_empty", "s", "ista procjena bez ijednog odlomka (koliko model „zna iz glave”)"),
+    ("c_max", "c", "najveća vjerojatnost da si dva odlomka proturječe"),
+    ("c_mean", "c", "prosječna vjerojatnost proturječja među parovima odlomaka"),
+    ("t_invalid_share", "t", "udio odlomaka iz verzije koja ne vrijedi na datum pitanja"),
+    ("a_phi_max", "a", "najveći Shapleyjev doprinos jednog odlomka dostatnosti"),
+    ("a_phi_concentration", "a", "koliko je doprinos skupljen u jednom odlomku"),
+    ("a_phi_neg_sum", "a", "zbroj negativnih doprinosa (odlomci koji odmažu)"),
+    ("a_loo_max", "a", "najveći pad dostatnosti kad se makne jedan odlomak"),
+    ("a_loo_phi_gap", "a", "razlika izostavljanja i Shapleyja (nestabilnost)"),
+    ("a_top_cited", "a", "je li odlomak s najvećim doprinosom i onaj koji model citira"),
+    ("u_mean_logprob", "u", "prosječna log-vjerojatnost riječi odgovora"),
+    ("u_min_logprob", "u", "najmanja log-vjerojatnost riječi odgovora"),
+    ("u_support", "u", "samoprovjera: model procijeni podržavaju li odlomci njegov odgovor"),
+]
+GROUP_HR = {"r": "relevantnost", "s": "dostatnost", "c": "proturječnost",
+            "t": "valjanost dokumenta", "a": "oslonac (Shapley, izostavljanje)",
+            "u": "nesigurnost"}
+METHOD_ROWS = [  # (code in analysis json, name shown, what it is)
+    ("A1", "Odgovori sve", "nasumičan poredak; AURC = udio krivih kad se pusti sve"),
+    ("A0", "Samoprijava generatora", "odgovor sadrži frazu da model ne zna"),
+    ("A2", "Dostatnost", "jedan signal: s"),
+    ("A3", "Samoprovjera", "jedan signal: u_support"),
+    ("A4", "Sigurnost u riječi", "jedan signal: prosječna log-vjerojatnost"),
+    ("A5", "Pomoć odlomaka", "promjena log-vjerojatnosti odgovora s odlomcima i bez njih"),
+    ("M1", "Model: relevantnost", "logistička regresija na r"),
+    ("M2", "Model: + dostatnost", "r + s"),
+    ("M3", "Model izvornog plana", "r + s + proturječnost + valjanost, bez oslonca"),
+    ("M4", "Model: + izostavljanje", "M3 + a_loo_max"),
+    ("M5", "Model: + Shapley", "M3 + Shapleyjeve značajke"),
+    ("XES", "XES", "svih 16 signala"),
+    ("Oracle", "Oracle", "savršeno znanje o točnosti (donja granica rizika)"),
+]
+ABLATION = D.PILOT / "pilot-v2" / "xes_ablation.json"
+KIND_HR = {"single_raw": "jedan signal, sirov", "single_lr": "jedan signal, kroz regresiju",
+           "xes": "cijeli XES", "drop_group": "XES bez jedne skupine",
+           "compact": "kompaktni (samoprovjera + jedan)", "regularisation": "XES, jača regularizacija"}
+
+
+def _ci(v) -> str:
+    return f"[{num(v[0])}; {num(v[1])}]"
+
+
+def xes_signals() -> None:
     st.markdown(
-        "XES dobije pitanje, odlomke i već napisan odgovor i izračuna 16 signala u šest "
-        "skupina: relevantnost (r), dostatnost (s), proturječnost (c), valjanost dokumenta (t), "
-        "oslonac na odlomak (a: Shapleyjeve vrijednosti i izostavljanje odlomka) i nesigurnost "
-        "(u). Logistička regresija od njih daje ocjenu; iznad praga odgovor se prikazuje s "
-        "odlomkom na koji se oslanja, ispod sustav kaže da ne zna i zašto.\n\n"
-        "Mjera je **AURC**: prosječan udio krivih odgovora dok puštamo sve više njih (manje je "
-        "bolje). Usporedba: odgovori sve, samoprovjera (A3: model provjeri podržavaju li "
-        "odlomci njegov odgovor) i XES.")
-    try:
-        a = D.analysis("pilot-v2", "astra")
-    except D.MissingFile as e:
-        V.missing(e)
-        return
+        "XES dobije pitanje, odlomke i **već napisan odgovor** i izračuna 16 signala u šest "
+        "skupina. Logistička regresija od njih daje vjerojatnost da je odgovor točan. Iznad "
+        "praga odgovor se prikazuje s odlomkom na koji se oslanja; ispod sustav kaže da ne zna "
+        "i zašto. Shapleyjeve vrijednosti računaju se točno, preko svih 2^k podskupova odlomaka "
+        "(k ≤ 5, dakle 32 poziva po kontekstu).")
+    st.table(pd.DataFrame([{"Signal": f, "Skupina": f"{g} · {GROUP_HR[g]}", "Što mjeri": w}
+                           for f, g, w in SIGNALS]).set_index("Signal"))
+
+
+def xes_methods(a: dict) -> None:
+    st.markdown(
+        "**AURC**: poredamo odgovore od onog kojem metoda najviše vjeruje i puštamo ih redom; "
+        "AURC je prosječan udio krivih odgovora među puštenima. **Manje je bolje.** Metoda "
+        "lošija od „odgovori sve” ne pomaže. Ocjene su Astra v3, točno = ocjena ≥ 0,5; "
+        "naučeni modeli vrednovani su izostavljanjem jednog pitanja.")
     rows = []
-    for m in D.MODELS:
-        x = a["models"][m]
-        meth = x["methods"]
-        sp = x.get("rq2_spearman_relevance_phi")
-        rows.append({"Model": D.MODEL_NAME[m],
-                     "Točnih / konteksta": f"{x['n_positive']} / {x['n_contexts']}",
-                     "Odgovori sve": meth["A1"]["aurc"], "Samoprovjera (A3)": meth["A3"]["aurc"],
-                     "XES": meth["XES"]["aurc"],
-                     "Spearman relevantnost–Shapley":
-                         sp.get("mean") if isinstance(sp, dict) else sp})
-    st.dataframe(pd.DataFrame(rows).style.format(precision=3, decimal=",", na_rep="–"),
+    for code, name, what in METHOD_ROWS:
+        r = {"Metoda": f"{name} ({'A3' if code == 'A3' else code})", "Što je": what}
+        for m in D.MODELS:
+            x = a["models"][m]["methods"].get(code)
+            r[D.MODEL_NAME[m]] = x["aurc"] if x else None
+        rows.append(r)
+    df = pd.DataFrame(rows)
+    cols = [D.MODEL_NAME[m] for m in D.MODELS]
+    base = df.iloc[0]
+
+    def style(r):
+        out = []
+        for c in df.columns:
+            if c not in cols or r["Metoda"].startswith(("Odgovori sve", "Oracle")):
+                out.append("")
+            elif pd.notna(r[c]) and r[c] > base[c]:
+                out.append("background-color: #f4c7c3")
+            elif pd.notna(r[c]) and r[c] == df[c].iloc[1:-1].min():
+                out.append("font-weight: bold; background-color: #d9ead3")
+            else:
+                out.append("")
+        return out
+    st.dataframe(df.style.apply(style, axis=1).format(precision=3, decimal=",", na_rep="–",
+                                                       subset=cols),
                  hide_index=True, width="stretch")
+    st.caption("Zeleno: najbolja metoda za model. Crveno: lošije od puštanja svih odgovora. "
+               "Točnih odgovora: " + ", ".join(
+                   f"{D.MODEL_NAME[m]} {a['models'][m]['n_positive']} od "
+                   f"{a['models'][m]['n_contexts']}" for m in D.MODELS) + ".")
     meths = {m: a["models"][m]["methods"] for m in D.MODELS}
     a3_wins = [D.MODEL_NAME[m] for m, x in meths.items() if x["A3"]["aurc"] < x["XES"]["aurc"]]
     xes_bad = [D.MODEL_NAME[m] for m, x in meths.items() if x["XES"]["aurc"] > x["A1"]["aurc"]]
@@ -387,40 +451,142 @@ def step_xes() -> None:
     if xes_bad:
         st.markdown("Za " + ", ".join(xes_bad) + " je XES čak lošiji od puštanja svih "
                     "odgovora.")
+    st.markdown("Dodavanje oslonca (M4, M5) izvornom planu (M3) u pilotu ne pomaže dosljedno.")
+
+
+def xes_ablation() -> None:
+    try:
+        ab = D.read_json(ABLATION)
+    except D.MissingFile as e:
+        V.missing(e)
+        return
+    st.markdown(
+        "Svaka varijanta uspoređena je sa samoprovjerom. **Δ < 0 znači bolje od "
+        "samoprovjere.** Interval je 95 % bootstrap po pitanjima. Istraživačka analiza: "
+        "izabrana nakon gledanja istih 30 pitanja.")
+    m = st.radio("Model", D.MODELS, format_func=lambda k: D.MODEL_NAME[k], horizontal=True,
+                 key="mv_abl_model")
+    x = ab["models"][m]
+    st.caption(f"Konteksta {x['n_pooled']} ({x['n_positive_pooled']} točnih). Odgovori sve "
+               f"{num(x['random_aurc'])}, samoprovjera {num(x['a3_aurc'])}, Oracle "
+               f"{num(x['oracle_aurc'])}.")
+    kinds = st.multiselect("Što prikazati", list(KIND_HR), format_func=KIND_HR.get,
+                           default=["xes", "drop_group", "compact", "single_raw"],
+                           key="mv_abl_kinds")
+    rows = [{"Vrsta": KIND_HR.get(r["kind"], r["kind"]), "Varijanta": r["variant"],
+             "AURC": r["aurc"], "Δ prema samoprovjeri": r["diff_vs_a3"],
+             "95 % CI": _ci(r["ci95_diff"])} for r in x["rows"] if r["kind"] in kinds]
+    df = pd.DataFrame(rows)
+    if df.empty:
+        return
+
+    def style(r):
+        c = ("background-color: #d9ead3" if r["Δ prema samoprovjeri"] < 0 else "")
+        return [c if k == "Δ prema samoprovjeri" else "" for k in df.columns]
+    st.dataframe(df.style.apply(style, axis=1).format(
+        {"AURC": lambda v: num(v), "Δ prema samoprovjeri": lambda v: f"{v:+.3f}".replace(".", ",")}),
+        hide_index=True, width="stretch", height=min(40 + 35 * len(df), 700))
+    lines = []
+    for mm in D.MODELS:
+        rr = ab["models"][mm]["rows"]
+        dg = max((r for r in rr if r["kind"] == "drop_group"), key=lambda r: r["aurc"])
+        better = [r["variant"] for r in rr if r["diff_vs_a3"] < 0]
+        lines.append(
+            f"- **{D.MODEL_NAME[mm]}**: najviše škodi izbaciti skupinu "
+            f"**{dg['variant'].replace('XES without ', '')}** ({num(dg['aurc'])}); "
+            + ("bolje od samoprovjere: " + ", ".join(better) if better
+               else "nijedna varijanta nije bolja od samoprovjere") + ".")
+    st.markdown("\n".join(lines))
+    st.markdown(
+        "Sve razlike prema samoprovjeri imaju interval koji uključuje nulu ili su lošije: "
+        "16 signala na 29 pitanja s malo točnih odgovora previše je za učenje.")
+
+
+def xes_fair() -> None:
+    st.markdown(
+        "**Zašto još jedna provjera?** Kod izostavljanja jednog pitanja presjek (intercept) "
+        "regresije u svakom preklopu ovisi o tome koliko je točnih odgovora u izostavljenom "
+        "pitanju (korelacija od −0,93 do −0,97, bilješka `thesis/notes/2026-12-14-xes-ablation-loqo-bias.md`). Pitanje s mnogo točnih odgovora dobije nižu ocjenu, "
+        "što je pristrano prema naučenim modelima, a ne prema samoprovjeri (ona se ne uči). "
+        "Zato: pitanja nasumično podijelimo na pola, model naučimo na jednoj polovici, "
+        "zamrznemo i vrednujemo na drugoj.")
     try:
         fz = D.read_json(FROZEN)
-        rows = []
-        for m in D.MODELS:
-            v = fz["models"][m]["variants"]
-            rows.append({"Model": D.MODEL_NAME[m], **{
-                lab: f"{num(v[k]['mean_diff'])} ({pct(v[k]['share_better'])})"
-                for lab, k in (("cijeli XES", "XES (M6, 16 signals)"),
-                               ("samoprovjera + proturječnost", "u_support + c"))
-                if k in v}})
-        st.markdown(
-            f"**Je li to samo zbog načina vrednovanja?** Izostavljanje jednog pitanja "
-            "pristrano je prema naučenim modelima, pa sam napravila i pošteniju provjeru: "
-            f"{fz['n_splits']} nasumičnih podjela pitanja na pola, model se nauči na jednoj "
-            "polovici, zamrzne i vrednuje na drugoj. U tablici: prosječna razlika AURC-a prema "
-            "samoprovjeri (negativno = bolje od samoprovjere) i u koliko je podjela varijanta "
-            "bolja.")
-        st.table(pd.DataFrame(rows).set_index("Model"))
-        st.markdown(
-            "Samoprovjera ostaje ispred cijelog XES-a. Jedina varijanta koja je često bolja jest "
-            "**samoprovjera + proturječnost**, kandidat za kompaktni XES. To je istraživački "
-            "nalaz (izabran nakon gledanja pilota), pa se provjerava na novim pitanjima.")
-    except (D.MissingFile, KeyError) as e:
-        if isinstance(e, D.MissingFile):
-            V.missing(e)
+    except D.MissingFile as e:
+        V.missing(e)
+        return
+    rows = []
+    for m in D.MODELS:
+        x = fz["models"][m]
+        for k, v in x["variants"].items():
+            rows.append({"Model": D.MODEL_NAME[m], "Varijanta": k,
+                         "prosj. Δ prema samoprovjeri": v["mean_diff"],
+                         "5.–95. percentil": f"[{num(v['p5'])}; {num(v['p95'])}]",
+                         "bolja u podjela": pct(v["share_better"])})
+    df = pd.DataFrame(rows)
+    st.markdown(f"{fz['n_splits']} podjela (seed {fz['seed']}). Δ < 0 = bolje od samoprovjere.")
+
+    def style(r):
+        c = "background-color: #d9ead3" if r["prosj. Δ prema samoprovjeri"] < 0 else ""
+        return [c if k == "prosj. Δ prema samoprovjeri" else "" for k in df.columns]
+    st.dataframe(df.style.apply(style, axis=1).format(
+        {"prosj. Δ prema samoprovjeri": lambda v: f"{v:+.3f}".replace(".", ",")}),
+        hide_index=True, width="stretch")
     st.markdown(
-        "Relevantnost odlomka i njegov Shapleyjev doprinos jedva su povezani: odlomak najsličniji "
-        "pitanju često nije onaj na koji se odgovor oslanja. Zato objašnjenje pokazuje odlomak "
-        "prema Shapleyju, a ne prema relevantnosti.")
-    figure("risk_coverage_astra_v3.png",
-           "Rizik i pokrivenost (Astra v3). A1 = odgovori sve, A2 = dostatnost, "
-           "A3 = samoprovjera.")
-    link("krivulje", "Krivulje i poredak odgovora iza njih")
-    link("simulator", "Simulator: složi kontekst i pogledaj kako XES odlučuje")
+        "Pristranost postoji, ali samoprovjera i u poštenoj provjeri ostaje ispred cijelog "
+        "XES-a. **Samoprovjera + proturječnost** jedina je češće bolja: kandidat za kompaktni "
+        "XES, koji se provjerava na novim pitanjima.")
+
+
+def xes_explain(a: dict) -> None:
+    st.markdown(
+        "Shapleyjeva vrijednost odlomka govori koliko taj odlomak doprinosi procjeni da su "
+        "dokazi dovoljni, prosječno preko svih podskupova ostalih odlomaka. Izostavljanje "
+        "(LOO) gleda samo što se dogodi kad se makne baš taj odlomak.")
+    rows = []
+    for m in D.MODELS:
+        sp = a["models"][m].get("rq2_spearman_relevance_phi")
+        if isinstance(sp, dict):
+            rows.append({"Model": D.MODEL_NAME[m], "Spearman relevantnost–Shapley": sp["mean"],
+                         "konteksta": sp.get("n")})
+    if rows:
+        st.dataframe(pd.DataFrame(rows).style.format(
+            {"Spearman relevantnost–Shapley": lambda v: num(v, 2)}),
+            hide_index=True, width="stretch")
+    st.markdown(
+        "Relevantnost i Shapley jedva su povezani: odlomak najsličniji pitanju često nije onaj "
+        "na koji se odgovor oslanja. Zato objašnjenje uz prikazan odgovor bira odlomak prema "
+        "Shapleyju, a ne prema relevantnosti. Vjernost i stabilnost tog izbora vrednuju se u "
+        "glavnom eksperimentu.")
+    link("pitanje", "Shapley i izostavljanje po odlomku za bilo koji kontekst")
+    link("simulator", "Simulator: promijeni kontekst i pogledaj kako se mijenjaju signali i "
+                      "odluka")
+
+
+def step_xes() -> None:
+    st.markdown("### Kada pustiti odgovor korisniku?")
+    try:
+        a = D.analysis("pilot-v2", "astra")
+    except D.MissingFile as e:
+        V.missing(e)
+        return
+    tabs = st.tabs(["Signali", "Sve metode (AURC)", "Ablacija", "Poštena provjera",
+                    "Objašnjenja (Shapley)", "Krivulje"])
+    with tabs[0]:
+        xes_signals()
+    with tabs[1]:
+        xes_methods(a)
+    with tabs[2]:
+        xes_ablation()
+    with tabs[3]:
+        xes_fair()
+    with tabs[4]:
+        xes_explain(a)
+    with tabs[5]:
+        figure("risk_coverage_astra_v3.png",
+               "Rizik i pokrivenost (Astra v3). A1 = odgovori sve, A2 = dostatnost, "
+               "A3 = samoprovjera.")
+        link("krivulje", "Interaktivne krivulje i poredak odgovora iza njih")
 
 
 def step_plan() -> None:
