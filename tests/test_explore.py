@@ -127,4 +127,4 @@ def test_meeting_page_opens():
     at = st_testing.AppTest.from_function(_render_meeting, default_timeout=180)
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert len(at.tabs) == 15  # nine steps + six XES sub-tabs
+    assert len(at.tabs) == 12  # nine steps + three XES sub-tabs
