@@ -146,10 +146,10 @@ LBL = {
         "ann_head": ["", "Broj"],
         "ann": ["Pitanja u pilotu", "Ključne činjenice u nacrtu",
                 "zadržane / ispravljene / odbačene / dodane", "Konačne ključne činjenice",
-                "podržane / nepodržane / proturječene korpusom", "Zlatni odlomci",
-                "Zlatnih odlomaka po pitanju, medijan (maksimum)",
+                "podržane / nepodržane / proturječene korpusom", "Referentni odlomci",
+                "Referentnih odlomaka po pitanju, medijan (maksimum)",
                 "Pitanja bez dokaza u korpusu",
-                ("Zlatni odlomci pronađeni među kandidatima dohvata / preko teksta odgovora / "
+                ("Referentni odlomci pronađeni među kandidatima dohvata / preko teksta odgovora / "
                 "slobodnom pretragom")],
         "sc_head": ["Scenarij", "Izgrađen, samo službeni tekst", "Izgrađen, s umjetnom izmjenom",
                     "Nije primjenjiv"],
