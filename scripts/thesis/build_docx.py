@@ -58,11 +58,14 @@ MAX_FIG_HEIGHT = Cm(9.5)
 # file stem, unnumbered?, English title, Croatian title (thesis/outline.md)
 CHAPTERS = [
     ("01_introduction", True, "Introduction", "Uvod"),
-    ("02_background", False, "Background and related work", "Pozadina i srodni radovi"),
-    ("03_data", False, "Data: CroER-Bench", "Podaci: CroER-Bench"),
-    ("04_method", False, "Methodology", "Metodologija"),  # with the experimental protocol
-    ("06_results", False, "Results", "Rezultati"),  # with explanations and error analysis
-    ("09_discussion", False, "Discussion", "Rasprava"),
+    ("02_background", False, "Theoretical background and related work",
+     "Teorijska pozadina i srodni radovi"),
+    ("03_data", False, "CroER-Bench: dataset and evaluation scenarios",
+     "CroER-Bench: skup podataka i scenariji vrednovanja"),
+    ("04_method", False, "XES and evaluation methodology",
+     "XES i metodologija vrednovanja"),  # with the experimental protocol
+    ("06_results", False, "Experimental results", "Eksperimentalni rezultati"),  # with explanations and error analysis
+    ("09_discussion", False, "Discussion and limitations", "Rasprava i ograničenja"),
     ("10_conclusion", True, "Conclusion", "Zaključak"),
     ("11_references", True, "References", "Literatura"),
     ("12_ai_statement", True, "AI-use statement", "Izjava o korištenju umjetne inteligencije"),
