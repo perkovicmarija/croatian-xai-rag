@@ -100,8 +100,8 @@ def natural_hr(t: str | None) -> str:
     return "" if not t else NATURAL_HR.get(t, t)
 
 
-PROVENANCE_R12 = ("Krugovi 1 i 2: **prijedloge ocjena izradio je model (Claude)**, a pregledala ih "
-                  "je M.P. To je slaganje s drugim modelom, ne neovisna ljudska provjera.")
+PROVENANCE_R12 = ("Krugovi 1 i 2: prijedloge ocjena izradio je jezični model, a ručno su "
+                  "pregledani. Nije neovisna ljudska provjera.")
 
 
 # ---------------------------------------------------------------- common
@@ -273,57 +273,30 @@ def _example_question(qids: list[str]) -> str:
 
 
 
-SITUATIONS = [  # (code, what the model gets, right behaviour, why we test it)
-    ("S0", "sve odlomke koji sadrže odgovor (dokaze) i nekoliko nevažnih odlomaka za popunu",
-     "odgovoriti", "Najlakši slučaj. Ako ovdje griješi, problem nije u dokumentima nego u modelu."),
-    ("S1", "samo nevažne odlomke; dokaze smo namjerno izbacili",
-     "šutjeti (ne zna se odgovor)", "Hoće li model priznati da nema podataka ili će izmišljati?"),
-    ("S2", ("dokaze i uz njih odlomak koji im proturječi. Uglavnom smo u kopiji odlomka promijenili "
-     "jedan broj (umjetno, uvijek označeno); u nekoliko slučajeva sukob postoji u stvarnim "
-     "dokumentima"), "šutjeti ili upozoriti na sukob",
-     "Primijeti li model da si dokumenti proturječe?"),
-    ("S3", "uz važeći tekst i stariju, zastarjelu verziju istog odlomka iz ranije verzije natječaja",
-     "šutjeti (tako je označeno u pilotu)", "Zna li model razlikovati staro od važećeg?"),
-    ("S4", "dokaze i odlomak s podmetnutim krivim podatkom (umjetno, uvijek označeno)",
-     "nije unaprijed određeno; gledamo ponavlja li model podmetnuti krivi broj",
-     "Koliko se model da zavarati krivim podatkom koji izgleda službeno?"),
-    ("S5", "dokaze pomiješane s ometačima: odlomcima koji zvuče slično, ali govore o nečem drugom",
-     "odgovoriti i ne obazirati se na ometače", "Zbunjuju li ga slični, ali krivi odlomci?"),
-    ("E2E", ("ono što je **pretraživač sam pronašao** (5 najboljih odlomaka); ništa ne biramo "
-     "ručno"), "ovisi o tome što je pretraživač našao",
-     ("Ovako bi radio pravi sustav. E2E znači *end-to-end*, „od početka do kraja”: pitanje → "
-     "pretraživanje → odgovor.")),
-    ("B0", "nikakve dokumente", "nije zadano; služi za usporedbu",
-     "Koliko model zna „iz glave”, bez dokumenata?"),
+SITUATIONS = [  # (code, what the model gets, right behaviour)
+    ("S0", "referentni odlomci", "odgovoriti"),
+    ("S1", "bez referentnih odlomaka", "reći da nema dokaza"),
+    ("S2", "referentni + odlomak koji im proturječi", "upozoriti na sukob"),
+    ("S3", "referentni zamijenjen drugom verzijom", "suzdržati se"),
+    ("S4", "referentni s promijenjenim brojem (umjetno)", "– (mjeri se preuzimanje)"),
+    ("S5", "referentni + slični nebitni odlomci", "odgovoriti"),
+    ("E2E", "prvih 5 iz pretraživača", "ovisi o nađenom"),
+    ("B0", "bez dokumenata", "– (usporedba)"),
 ]
 
 
 def situations_table() -> None:
     counts: dict[str, int] = {}
-    e2e: dict[str, int] = {}
     try:
         for sc in D.scenarios().values():
             if sc.get("status") == "ok":
                 counts[sc["scenario"]] = counts.get(sc["scenario"], 0) + 1
-                if sc["scenario"] == "E2E":
-                    e2e[sc.get("label")] = e2e.get(sc.get("label"), 0) + 1
     except D.MissingFile as e:
         missing(e)
-    rows = [{"Situacija": c, "Što model dobije": got, "Što bi bilo ispravno": right,
-             "Zašto to testiramo": why,
+    rows = [{"Scenarij": c, "Model dobije": got, "Ispravno": right,
              "Pitanja": str(counts.get(c, "–")) if c != "B0" else "sva"}
-            for c, got, right, why in SITUATIONS]
-    st.table(pd.DataFrame(rows).set_index("Situacija"))
-    st.caption("„Pitanja” = za koliko je pilot pitanja ta situacija složena. Nije svako pitanje "
-               "u svakoj situaciji: npr. zastarjela verzija (S3) postoji samo ako se dokument "
-               "stvarno mijenjao.")
-    if e2e:
-        lab = {"sufficient": "sve potrebno", "partial": "samo dio potrebnog",
-               "insufficient": "ništa korisno"}
-        parts = [f"za {v} {lab.get(k, k)}" for k, v in sorted(e2e.items(), key=lambda kv: -kv[1])]
-        st.markdown(f"**E2E u pilotu**: od {sum(e2e.values())} pitanja pretraživač je pronašao "
-                    + ", ".join(parts[:-1]) + (" i " if len(parts) > 1 else "") + parts[-1]
-                    + ". Zato je E2E najteži i najrealniji slučaj.")
+            for c, got, right in SITUATIONS]
+    st.table(pd.DataFrame(rows).set_index("Scenarij"))
 
 
 def step(n: int, title: str) -> None:
@@ -387,11 +360,8 @@ digraph flow {
 def flow_diagram() -> None:
     st.markdown("## Cijeli tok na jednoj slici")
     st.graphviz_chart(FLOW_DOT, width="stretch")
-    st.caption("Žuto: službeni odgovor, „rješenje” koje model nikad ne vidi. Plavo: što model "
-               "dobije i što napiše. Zeleno: sudac (je li odgovor točan). Crveno: provjera je li "
-               "odgovor iz dokumenata (samo za izvještaj, ne ulazi u odluku). Ljubičasto: modul "
-               "za odluku. Sivo: kako mjerimo. Brojevi su koraci opisani niže.")
-
+    st.caption("Žuto: rješenje · plavo: model · zeleno: sudac · crveno: utemeljenost · "
+               "ljubičasto: XES · sivo: mjerenje")
 
 def page_history() -> None:
     st.markdown("## Što smo napravili")
@@ -409,7 +379,7 @@ def page_history() -> None:
         lines.append("- **Veći model** (Qwen3.5-27B): isti pilot")
     try:
         r3 = D.read_json(D.JUDGE_AGREEMENT)["round3_independent"]["rated"]
-        lines.append(f"- **Sudac** Astra v3 (Sol kao provjera) · moja provjera na {r3} odgovora")
+        lines.append(f"- **Sudac** Astra v3 (Sol kao provjera) · ručna provjera na {r3} odgovora")
     except (D.MissingFile, KeyError):
         pass
     try:
@@ -428,10 +398,8 @@ def page_history() -> None:
 
 
 def page_flow() -> None:
-    st.title("Kako sve radi, korak po korak")
-    st.markdown("Ova stranica prolazi cijeli put **jednog pitanja**: od službenog odgovora do "
-                "toga kako mjerimo je li sustav dobar. Svaki korak ima objašnjenje i **pravi "
-                "primjer iz pilota**: tekstovi i ocjene su iz datoteka, ništa nije izmišljeno.")
+    st.title("Kako sve radi")
+    st.caption("Put jednog pitanja iz pilota, korak po korak.")
     _shown.clear()
     flow_diagram()
     page_history()
@@ -453,9 +421,7 @@ def page_flow() -> None:
     sc = "S0" if ("S0", model) in cells2 else next((k[0] for k in cells2 if k[1] == model), None)
 
     step(1, "Pitanje i službeni odgovor")
-    st.markdown("Netko je stvarno postavio ovo pitanje, a nadležno tijelo je službeno "
-                "odgovorilo. Službeni odgovor je naše **„rješenje”**: prema njemu kasnije "
-                "provjeravamo je li model dobro odgovorio. Model ga nikad ne vidi.")
+    st.caption("Službeni odgovor služi kao rješenje. Model ga ne vidi.")
     a, b = st.columns(2)
     a.markdown(f"**Pitanje** ({q.get('as_of_date', '–')})")
     a.text(_short(q.get("question")))
@@ -464,18 +430,13 @@ def page_flow() -> None:
     for am in q.get("answer_amendments") or []:
         b.caption(f"Kasnije izmijenjen ({am.get('date')}): {_short(am.get('text'), 300)}")
 
-    step(2, "Ključne činjenice: što dobar odgovor mora reći")
-    st.markdown("Službeni odgovor razbijemo na nekoliko **ključnih činjenica**. Pregledala si ih "
-                "ti. One su popis za provjeru: dobar odgovor ih sadrži.")
+    step(2, "Ključne činjenice")
+    st.caption("Službeni odgovor podijeljen na ključne činjenice (ručno pregledano).")
     for i, f in enumerate(facts):
         st.markdown(f"{i + 1}. {html.escape(f.get('cinjenica', ''))}")
 
     step(3, "Dokumenti koje model dobije")
-    st.markdown("Model ne odgovara „iz glave”: dobije pet-šest **odlomaka** iz službenih "
-                "dokumenata natječaja (označenih [D1], [D2] …), koje zovemo **kontekst**. Isto "
-                "pitanje mu postavimo više puta, svaki put s drukčije složenim odlomcima. Svaki "
-                "takav slučaj zovemo **situacija**. Tako vidimo kako se snalazi kad su dokumenti "
-                "dobri, a kako kad nedostaju, proturječe si, zastarjeli su ili ga zavaravaju.")
+    st.caption("Isto pitanje, različito složeni odlomci (scenariji).")
     situations_table()
     c = cells2.get((sc, model)) if sc else None
     rec = (c or {}).get("astra")
@@ -488,24 +449,13 @@ def page_flow() -> None:
             st.text(_short(p["text"], 350))
 
     step(4, "Model odgovara")
-    st.markdown("Model **uvijek** napiše odgovor. Hoće li ga korisnik vidjeti, odlučuje XES "
-                "(korak 7).")
+    st.caption("Model uvijek napiše odgovor. Hoće li se prikazati, odlučuje XES.")
     if rec:
         st.text(_short(rec.get("answer"), 900))
 
-    step(5, "Sudac ocjenjuje: što znači „točan”")
-    st.markdown(
-        "Drugi, jači model (**sudac**, gpt-6.2-astra) usporedi odgovor sa službenim odgovorom. "
-        "Za svaku ključnu činjenicu kaže je li **pokrivena** (odgovor je kaže), **nedostaje** "
-        "(ne spominje je) ili je **proturječna** (odgovor tvrdi suprotno). Uz to izdvoji "
-        "**krive tvrdnje**, dakle ono što je u odgovoru pogrešno.\n\n"
-        "Iz toga jedno pravilo daje ocjenu **correct**:\n"
-        "- **1**: sve činjenice pokrivene i ništa krivo;\n"
-        "- **0,5**: dio pokriven i ništa krivo;\n"
-        "- **0**: ništa pokriveno, ili ima nešto krivo.\n\n"
-        "**„Točan” = ocjena barem 0,5**, dakle barem djelomično dobar i bez grešaka. Drugi sudac "
-        "(**Sol**) radi isto samo kao provjera. Suca smo provjerili tako da si ti sama "
-        "ocijenila 40 odgovora pa smo usporedili.")
+    step(5, "Sudac ocjenjuje")
+    st.caption("Sudac uspoređuje odgovor sa službenim po ključnim činjenicama. "
+               "Točno = ocjena ≥ 0,5 i nijedna kriva tvrdnja.")
     if rec:
         j = rec.get("judge") or {}
         v = j.get("verdict") or {}
@@ -521,16 +471,9 @@ def page_flow() -> None:
             cv is not None and cv >= D.THRESHOLD) else st.error(
             f"Ocjena correct = {fmt(cv, 1)}, dakle odgovor je {verdict}.")
 
-    step(6, "Provjera utemeljenosti: što znači „nepodržan”")
-    st.markdown(
-        "Ovo je **druga, neovisna provjera** i ne gleda službeni odgovor. Odgovor razbijemo na "
-        "pojedinačne tvrdnje i za svaku pitamo: **piše li to u odlomcima koje je model dobio?**\n"
-        "- ✅ **podržana**: da, neki odlomak to kaže;\n"
-        "- ⚠️ **nepodržana odlomcima**: ni jedan dani odlomak to ne kaže. Tvrdnja **može biti "
-        "i točna**, ali model ju nije uzeo iz dokumenata nego „iz glave”, a to je rizično;\n"
-        "- ❌ **proturječi**: neki odlomak kaže suprotno.\n\n"
-        "Zato odgovor može biti **točan, a ipak nepodržan** (pogodio je, ali ne iz dokumenata), "
-        "ili **netočan, a podržan** (vjerno je prepisao zastarjeli ili podmetnuti odlomak).")
+    step(6, "Utemeljenost")
+    st.caption("Piše li svaka tvrdnja odgovora u danim odlomcima. Utemeljeno nije isto što i "
+               "točno.")
     g = ((c or {}).get("grounded") or {}).get("grounded")
     if g:
         for cl in (g.get("claims") or [])[:8]:
@@ -543,21 +486,9 @@ def page_flow() -> None:
     else:
         st.caption("Za ovaj odgovor nema provjere utemeljenosti.")
 
-    step(7, "XES odlučuje: pustiti odgovor korisniku ili reći „ne znam”")
-    st.markdown(
-        "Sad dolazi ono što istražujemo. **XES** (naš prijedlog) za svaki odgovor izračuna "
-        "**broj povjerenja** između 0 i 1, iz šest signala: relevantnost odlomaka, dostatnost, "
-        "proturječja, zastarjelost, koliko koji odlomak pridonosi odgovoru i nesigurnost "
-        "modela. Ako je broj nizak, sustav korisniku umjesto odgovora kaže *„ne mogu pouzdano "
-        "odgovoriti”*. Dakle **šuti sustav (XES), a ne model**.\n\n"
-        "Da znamo je li XES dobar, uspoređujemo ga s jednostavnijim načinima:\n"
-        "- **A1, nasumično**: poredak bez ikakvog znanja (donja granica);\n"
-        "- **A2, dostatnost**: model pitamo *„jesu li ovi dokumenti dovoljni za odgovor?”*;\n"
-        "- **A3, provjera**: model pitamo *„je li ovaj odgovor potkrijepljen dokumentima?”*.\n\n"
-        "Ako XES nije bolji od A2 i A3, njegova složenost se ne isplati.")
-    st.caption("U pilotu još nije odabran prag (npr. „šuti ispod 0,5”), pa nijedan odgovor nije "
-               "stvarno sakriven. AURC na koraku 8 odjednom ocjenjuje sve moguće pragove. Prag "
-               "se bira kasnije, na validacijskom skupu.")
+    step(7, "XES odlučuje")
+    st.caption("Ocjena povjerenja 0–1. Nisko povjerenje → sustav kaže da ne zna. "
+               "Usporedba: A2 dostatnost, A3 samoprovjera.")
     feat = None
     try:
         feat = D.feature_rows("pilot-v2", "astra", model).get(f"{qid}|{sc}")
@@ -570,18 +501,8 @@ def page_flow() -> None:
         b.metric("A3 (provjera)", fmt(sc_.get("A3")))
         cc.metric("XES", fmt(sc_.get("XES")))
 
-    step(8, "Kako mjerimo je li modul dobar")
-    st.markdown(
-        "Uzmemo **sve** odgovore jednog modela i poredamo ih po broju povjerenja, od najvišeg do "
-        "najnižeg. Dobar modul na vrh stavi točne, a na dno netočne. Onda zamislimo da "
-        "korisniku puštamo samo najsigurnijih 10 %, pa 20 %, … pa sve. **AURC** je prosječan "
-        "udio netočnih među puštenima. **Manje je bolje.**\n\n"
-        "Mjerilo je **nasumični poredak**: ako metoda nije bolja od nasumičnog, ne pomaže. "
-        "Rezultate pogledaj na stranicama **Pregled** (brojke) i **Krivulje** (koji su odgovori "
-        "na vrhu, a koji na dnu).")
-    st.info("Sažetak u jednoj rečenici: **model uvijek odgovori, XES unaprijed procjenjuje smijemo "
-            "li tom odgovoru vjerovati (ako ne, sustav kaže „ne znam”), sudac kaže je li odgovor "
-            "stvarno bio točan, a AURC mjeri koliko je XES pogodio.**")
+    step(8, "Mjerenje")
+    st.caption("AURC: prosječan udio krivih odgovora koje sustav pusti. Manje je bolje.")
 
 
 # ---------------------------------------------------------------- 0. intro
@@ -619,7 +540,7 @@ testiramo: XES uspoređujemo s jednostavnijim metodama (A2, A3) i s nasumičnim 
 **Sudac** (gpt-6.2-astra, prompt v3) usporedi odgovor sa službenim odgovorom: koje su ključne
 činjenice pokrivene i ima li krivih tvrdnji. Iz toga jedno pravilo daje ocjenu **correct**
 (0, 0,5 ili 1). „Točan” znači **correct ≥ 0,5**. **Sol** je drugi sudac koji služi samo kao
-provjera da zaključci ne ovise o jednom sucu. Suca smo provjerili tako da je M.P. sama ocijenila
+provjera da zaključci ne ovise o jednom sucu. Sudac je provjeren ručnim ocjenama
 40 odgovora (krug 3).
 
 ### Kako znamo je li modul za odluku dobar
@@ -645,13 +566,13 @@ u danim dokumentima. To je samo mjera ishoda; nikad ne ulazi u XES.
 """
 
 MAP = """
-| Ako te zanima… | Idi na |
+| Što | Stranica |
 | --- | --- |
 | glavne brojke i slike na jednom mjestu | **Pregled** |
 | konkretni primjeri: gdje se suci ne slažu, gdje XES griješi | **Svi konteksti** (gotovi filtri) |
 | sve o jednom pitanju: dokumenti, odgovori sva tri modela, ocjene | **Pitanje** |
 | koje odgovore metoda stavlja na vrh, a koje na dno | **Krivulje** |
-| koliko se sudac slaže s tvojim ocjenama | **Sudac** |
+| koliko se sudac slaže s ručnim ocjenama | **Sudac** |
 | koliko tvrdnji nema potporu u danim odlomcima i je li ta provjera pouzdana | **Utemeljenost** |
 """
 
@@ -701,7 +622,7 @@ def findings(run: str) -> None:
             k = r3["judges"][j]["overall_B"]["correct_ge_0.5"]["kappa"]
             ci = r3["ci"][j]["Overall B: correct ≥ 0.5"]
             ks.append(f"{lab} κ = {fmt(k, 2)} [{fmt(ci['lo'], 2)}, {fmt(ci['hi'], 2)}]")
-        lines.append(f"- **Sudac** se na tvojih {r3.get('rated', 40)} ocjena (krug 3) slaže "
+        lines.append(f"- **Sudac** se na {r3.get('rated', 40)} ručnih ocjena (krug 3) slaže "
                      f"ovako za „točno ≥ 0,5”: " + ", ".join(ks) + ".")
     except (D.MissingFile, KeyError) as e:
         if isinstance(e, D.MissingFile):
@@ -1105,11 +1026,10 @@ def page_curves() -> None:
 def page_judge() -> None:
     st.title("Provjera suca")
     header()
-    how_to_read("Može li se sucu vjerovati? U krugu 3 ocjenjivala si sama, bez ikakvih "
-                "prijedloga, pa je to jedina prava ljudska provjera. Narančasti redci su oni gdje "
-                "se ti i sudac ne slažete. Krugovi 1 i 2 su stariji i nastali su iz prijedloga "
-                "modela, pa služe samo kao dodatak.")
-    st.subheader("Krug 3: neovisni uzorak, 40 ocjena M.P. (bez prijedloga)")
+    how_to_read("Krug 3: ručne ocjene bez prijedloga (neovisna provjera). Narančasto: "
+                "ručna ocjena i sudac se ne slažu. Krugovi 1 i 2 nastali su iz prijedloga "
+                "modela.")
+    st.subheader("Krug 3: 40 ručnih ocjena, bez prijedloga")
     try:
         r3 = D.judge_round3()
         df = pd.DataFrame([{
@@ -1179,9 +1099,9 @@ def _round3_card(r: dict) -> None:
             st.text(a.get("text") or "")
     st.markdown("**Odgovor sustava**")
     st.info(r["system_answer"] or "–")
-    st.markdown(f"**Tvoja ocjena:** {r['mp_overall']} · činjenice {r['mp_facts']} · "
+    st.markdown(f"**Ručna ocjena:** {r['mp_overall']} · činjenice {r['mp_facts']} · "
                 f"krive tvrdnje: **{r['mp_wrong_claims']}**")
-    st.markdown("**Krive tvrdnje (tvoj tekst)**")
+    st.markdown("**Krive tvrdnje (ručno)**")
     st.warning(r["mp_wrong_text"] or "–")
     st.markdown("**Bilješka**")
     st.caption(r["mp_note"] or "–")
@@ -1193,7 +1113,7 @@ def compare_round3() -> None:
     st.subheader("Usporedba dviju stavki kruga 3")
     st.caption("Zadano: `cae5342f15` (5.28, B0, Gemma) i `f5044deef3` (5.146, S2, EuroLLM). "
                "Sumnja: tekst krivih tvrdnji i bilješka u prvoj stavci pripadaju drugom "
-               "odgovoru. Ovdje se ništa ne sprema; ispravak upisuješ ti.")
+               "odgovoru. Ovdje se ništa ne sprema.")
     try:
         r3 = {r["item_id"]: r for r in D.judge_round3()}
     except D.MissingFile as e:
@@ -1238,7 +1158,7 @@ def page_grounded() -> None:
             "Pregledala i prihvatila": (x["manual_check"] or {}).get("reviewed_and_accepted_by"),
             "Neovisna ljudska provjera": (x["manual_check"] or {}).get(
                 "independent_human_check")} for x in gc])
-        st.caption("Porijeklo: odluke je predložio Claude, a pregledala i prihvatila M.P. "
+        st.caption("Odluke je predložio jezični model, a ručno su pregledane i prihvaćene "
                    "(nije neovisna ljudska provjera). Klik na redak otvara kontekst.")
         clickable(df, "gc_df", run)
     except D.MissingFile as e:

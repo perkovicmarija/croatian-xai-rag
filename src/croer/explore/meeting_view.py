@@ -89,7 +89,7 @@ def step_annotation() -> None:
     metrics([("Ključnih činjenica", facts), ("Referentnih odlomaka", gold)])
     if gold:
         out = gold - src.get("candidate", 0)
-        key(f"Model predloži, ja odlučim · {pct(out / gold)} odlomaka pretraživači ne nađu")
+        key(f"Model predloži, čovjek odluči · {pct(out / gold)} odlomaka pretraživači ne nađu")
 
 
 def step_retrieval() -> None:
@@ -111,11 +111,11 @@ def step_answers() -> None:
 def step_grading() -> None:
     r3 = D.read_json(D.JUDGE_AGREEMENT)["round3_independent"]
     g = D.read_json(D.groundedness_summary_path("pilot-v2", "astra"))["per_model_scenario"]
-    metrics([("Sudac vs. moje ocjene (κ)",
+    metrics([("Sudac vs. ručne ocjene (κ)",
               num(r3["judges"]["astra_v3"]["overall_B"]["correct_ge_0.5"]["kappa"]))]
             + [(f"{D.MODEL_NAME[m]}: izvan odlomaka", pct(g[f"{m}|all"]["share_ungrounded"]))
                for m in D.MODELS if f"{m}|all" in g])
-    key("Sudac se slaže sa mnom · postotak = odgovori s barem jednom tvrdnjom koje nema u "
+    key("Sudac se slaže s ručnim ocjenama · postotak = odgovori s barem jednom tvrdnjom koje nema u "
         "odlomcima")
 
 
