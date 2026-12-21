@@ -10,7 +10,11 @@
    claim not supported"), pilot-v2 context answers.
 3. RAGAS faithfulness as a confidence signal: AURC on the pooled controlled contexts of the
    pilot analysis (labels from the Astra v3 judge), alone and combined with u_support
-   (leave-one-question-out logistic regression, as for XES).
+   (leave-one-question-out logistic regression, as for XES), and its Spearman correlation with
+   u_support.
+4. Language of the claims RAGAS writes (its prompts are English, the texts Croatian): a
+   function-word count per claim, Croatian (diacritics or Croatian function words) vs English
+   (at least two English function words). A rough heuristic, reported as such.
 
     apptainer exec -B /lustre --env PYTHONPATH=$PWD/src:$PWD/scripts/pilot $SIF \
         $WORK/venvs/pilot/bin/python scripts/pilot/ragas_compare.py [--ragas luna]
@@ -21,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 
 import numpy as np
 from analyze import loqo_scores  # sibling script
@@ -119,8 +124,11 @@ def correctness(tag: str, R: dict) -> dict:
         scorers = {f"judge_{j}": [jcorrect(J[i]) for i in ids] for j, J in js.items()}
         for k in ("fc_f1", "fc_precision", "fc_recall"):
             scorers[f"ragas_{k}"] = [rr[i][k] if rr[i][k] is not None else 0.0 for i in ids]
+        f1 = scorers["ragas_fc_f1"]
         res[name] = {"n_rated": len(rated), "n_used": len(ids),
                      "human_correct_share": float(np.mean([x >= 0.5 for x in h])) if h else None,
+                     "ragas_f1_ge_0.5_share": float(np.mean([x >= 0.5 for x in f1])) if f1 else None,
+                     "ragas_f1_zero_share": float(np.mean([x == 0 for x in f1])) if f1 else None,
                      "scorers": {n: measures(h, s) for n, s in scorers.items()}}
         if name.startswith("round3"):
             res[name]["ci95"] = {n: boot_ci(h, s) for n, s in scorers.items()}
@@ -164,8 +172,35 @@ def faith_signal(R: dict) -> dict:
         sc = {k: np.array([r["scores"][k] for r in rows]) for k in ("A1", "A3", "XES")}
         sc["RAGAS_faith"] = np.nan_to_num(faith, nan=-1e9)
         sc["A3+RAGAS_faith"] = loqo_scores(np.column_stack([u, faith]), y, groups)
+        ok = ~np.isnan(faith) & ~np.isnan(u)
         res[m] = {"n": len(rows), "n_faith_missing": int(np.isnan(faith).sum()),
+                  "spearman_u_support_faith": spearman(u[ok], faith[ok]),
                   "aurc": {k: aurc(v, y) for k, v in sc.items()}}
+    return res
+
+
+HR_WORDS = re.compile(r"[čćžšđČĆŽŠĐ]|\b(je|su|se|na|za|od|ili|nije|prema|koji|koja|koje)\b")
+EN_WORDS = re.compile(r"\b(the|is|are|of|and|must|be|for|to|in)\b")
+
+
+def claim_language(R: dict) -> dict:
+    """Share of claims written in English, per kind of claim (pilot-v2 rows only)."""
+    res = {}
+    for kind, field in (("faithfulness statements", "faith_statements"),
+                        ("factual correctness, answer claims", "fc_answer_claims"),
+                        ("factual correctness, reference claims", "fc_reference_claims")):
+        n = en = hr = 0
+        for (run, _m, _s), r in R.items():
+            if run != "pilot-v2":
+                continue
+            for c in r.get(field) or []:
+                t = c.get("statement", "") if isinstance(c, dict) else str(c)
+                is_hr, is_en = bool(HR_WORDS.search(t)), len(EN_WORDS.findall(t)) >= 2
+                n += 1
+                en += is_en and not is_hr
+                hr += is_hr and not is_en
+        res[kind] = {"n": n, "english_share": en / n if n else None,
+                     "croatian_share": hr / n if n else None}
     return res
 
 
@@ -197,11 +232,21 @@ def report(out: dict) -> list[str]:
                   f"{fmt(r['ragas_any_unsupported'])} | {fmt(r['kappa_any_unsupported'])} | "
                   f"{fmt(r['spearman'])} |")
     md += ["", "## RAGAS faithfulness as a confidence signal (AURC, lower is better)", "",
-           "| Model | n | A1 | A3 | XES | RAGAS faith | A3 + RAGAS faith |", "|---|---|---|---|---|---|---|"]
+           ("| Model | n | A1 | A3 | XES | RAGAS faith | A3 + RAGAS faith | "
+            "Spearman(u_support, faith) |"), "|---|---|---|---|---|---|---|---|"]
     for m, r in out["signal"].items():
         a = r["aurc"]
         md.append(f"| {m} | {r['n']} | {fmt(a['A1'], 3)} | {fmt(a['A3'], 3)} | {fmt(a['XES'], 3)} "
-                  f"| {fmt(a['RAGAS_faith'], 3)} | {fmt(a['A3+RAGAS_faith'], 3)} |")
+                  f"| {fmt(a['RAGAS_faith'], 3)} | {fmt(a['A3+RAGAS_faith'], 3)} "
+                  f"| {fmt(r['spearman_u_support_faith'])} |")
+    r3 = out["correctness"].get("round3_independent", {})
+    md += ["", (f"Round 3: RAGAS F1 ≥ 0.5 for {fmt(r3.get('ragas_f1_ge_0.5_share'))} of the answers "
+                f"(rater: {fmt(r3.get('human_correct_share'))}); F1 = 0 for "
+                f"{fmt(r3.get('ragas_f1_zero_share'))}."),
+           "", "## Language of the claims RAGAS writes (heuristic)", "",
+           "| Claims | n | English | Croatian |", "|---|---|---|---|"]
+    for k, r in out["claim_language"].items():
+        md.append(f"| {k} | {r['n']} | {fmt(r['english_share'])} | {fmt(r['croatian_share'])} |")
     return md
 
 
@@ -212,7 +257,8 @@ def main() -> None:
     R = ragas_rows(a.ragas)
     meta = json.loads((PILOT / "pilot-v2" / f"ragas_{a.ragas}" / "meta.json").read_text())
     out = {"ragas_tag": a.ragas, "ragas_meta": meta, "correctness": correctness(a.ragas, R),
-           "groundedness": grounded_vs_faith(R), "signal": faith_signal(R)}
+           "groundedness": grounded_vs_faith(R), "signal": faith_signal(R),
+           "claim_language": claim_language(R)}
     (PILOT / f"ragas_compare_{a.ragas}.json").write_text(
         json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
     md = report(out)
