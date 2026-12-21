@@ -259,12 +259,12 @@ def number(chapters: list[tuple[int | None, list[tuple]]], lang: str) -> dict[st
             elif b[0] == "caption":
                 tab += 1
                 lab = LABEL.search(b[1])
-                if lab:
-                    refs[lab.group(1)] = f"{W['table']} {chap_no}.{tab}"
+                if lab:  # unnumbered chapter (Introduction): the table number alone
+                    refs[lab.group(1)] = f"{W['table']} " + (f"{chap_no}.{tab}" if chap_no else f"{tab}")
             elif b[0] == "fig":
                 fig += 1
                 if b[3]:
-                    refs[b[3]] = f"{W['figure']} {chap_no}.{fig}"
+                    refs[b[3]] = f"{W['figure']} " + (f"{chap_no}.{fig}" if chap_no else f"{fig}")
             elif b[0] == "math" and b[2]:
                 eq += 1
                 refs[b[2]] = f"({chap_no}.{eq})"
@@ -508,12 +508,12 @@ def field(par, instr: str, value: str) -> None:
     fld("end")
 
 
-def caption(doc, word: str, chap_no: int, n: int, text: str, keep: bool = False) -> None:
+def caption(doc, word: str, chap_no: int | None, n: int, text: str, keep: bool = False) -> None:
     """Plain-text number (computed here, like the cross-references): LibreOffice, used for the
     PDF preview, renders Word's chapter-number field (STYLEREF \\s) as the heading text. In the
     final Word version the captions can be turned into Insert Caption fields."""
     p = doc.add_paragraph(style="Caption")
-    p.add_run(f"{word} {chap_no}.{n}. ")
+    p.add_run(f"{word} {chap_no}.{n}. " if chap_no else f"{word} {n}. ")
     add_runs(p, text)
     p.paragraph_format.keep_with_next = keep  # a table caption stays with its table
 
@@ -948,7 +948,7 @@ def build(lang: str, defer: dict[str, int] | None = None) -> Path:
             elif kind == "table":
                 tab += 1
                 if pending is not None:
-                    caption(doc, W["cap_table"], chap_no or 0, tab, resolve(pending, refs), keep=True)
+                    caption(doc, W["cap_table"], chap_no, tab, resolve(pending, refs), keep=True)
                     pending = None
                 table(doc, b[1], refs)
             elif kind == "fig":
@@ -963,7 +963,7 @@ def build(lang: str, defer: dict[str, int] | None = None) -> Path:
                         pic.height = MAX_FIG_HEIGHT
                 else:
                     p.add_run(f"[missing figure: {b[2]}]")
-                caption(doc, W["cap_figure"], chap_no or 0, fig, resolve(b[1], refs))
+                caption(doc, W["cap_figure"], chap_no, fig, resolve(b[1], refs))
             prev = kind
     BUILD.mkdir(parents=True, exist_ok=True)
     out = BUILD / f"thesis_{lang}.docx"

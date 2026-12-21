@@ -1,6 +1,7 @@
 """Candidate figures from the figure audit of 18 Dec 2026, in English and Croatian, drawn from
 existing result files only (read-only; no model or judge calls, no new bootstrap, nothing on the
-test split). They are written to a separate folder and are not yet used in the thesis text:
+test split). They are written to a separate folder; m6_coefficients is used in the thesis (error
+analysis, 21 Dec 2026), the others are not:
 
 - signals_vs_a3: validation AURC of each of the 16 single signals minus AURC(A3), with the 95 %
   cluster-bootstrap interval over questions stored by xes_main.py; filled marker = interval

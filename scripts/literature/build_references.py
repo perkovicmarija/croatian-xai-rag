@@ -68,8 +68,13 @@ DOI = {  # key: doi
 # geifman2019biasreduced (ICLR 2019 header of the PDF), deyoung2020eraser (ACL Anthology
 # 2020.acl-main.408) and parker2007stratification (Crossref DOI; BMC Bioinformatics header of the
 # PDF) checked against the paper and the official page, and the cited claims read in the PDF
-TO_VERIFY = {"airola2011auc", "efron1993bootstrap", "field2007bootstrapping",
-             "shapley1953value"}
+# efron1993bootstrap, field2007bootstrapping, shapley1953value: title, authors, year and venue
+# checked against their Crossref records (DOI) on 21 Dec 2026; they are cited only for the method
+# their titles name (bootstrap, cluster bootstrap, Shapley value)
+TO_VERIFY = {"airola2011auc"}
+# Crossref records without authors: authors from the first page of the PDF (21 Dec 2026)
+AUTHORS_FROM_PDF = {"kuzman2024pandachat": "Kuzman, Taja and Pavleska, Tanja and Rupnik, Urban "
+                                           "and Cigoj, Primož"}
 # arXiv ids fetched into a separate cache file, so the main arxiv.xml is not refetched
 ARXIV_EXTRA = {"geifman2017selective": "1705.08500", "geifman2019biasreduced": "1805.08206"}
 ARXIV_EXTRA2 = {"martins2025eurollm9b": "2506.04079"}  # a third cache file (21 Dec 2026)
@@ -161,7 +166,8 @@ MANUAL = {
   address = {Vara{\\v{z}}din, Croatia},
   year = {2024},
   url = {http://archive.ceciis.foi.hr/public/conferences/2024/Proceedings/S6/S6P3.pdf},
-  note = {Title and authors from the PDF; the model is published as HR-GPT Beta. Pages [CITATION NEEDED]}
+  pages = {225--232},
+  note = {Title, authors and pages from the PDF (printed page numbers 225-232); the model is published as HR-GPT Beta}
 }""",
     "eklund2026thesis": """@mastersthesis{eklund2026thesis,
   title = {[CITATION NEEDED: title]},
@@ -248,6 +254,8 @@ def from_crossref(key: str, doi: str, arx: dict) -> str:
                    " ".join((m.get("title") or [""])[0].split()))
     authors = " and ".join(f"{a.get('family', '')}, {a.get('given', '')}".strip(", ")
                            for a in m.get("author", []))
+    if not authors and key in AUTHORS_FROM_PDF:
+        authors = AUTHORS_FROM_PDF[key]
     if not authors and key in ARXIV_ID:  # Crossref record without authors: arXiv list
         authors = " and ".join(name(a) for a in arx[ARXIV_ID[key]]["authors"])
     ct = html.unescape((m.get("container-title") or [""])[0])
