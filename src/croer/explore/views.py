@@ -310,62 +310,20 @@ def step(n: int, title: str) -> None:
 
 FLOW_DOT = r"""
 digraph flow {
-  graph [rankdir=TB, bgcolor="transparent", fontname="Helvetica", nodesep=0.35, ranksep=0.45,
-         pad=0.2];
-  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, penwidth=1.2,
-         margin="0.18,0.08"];
-  edge  [fontname="Helvetica", fontsize=9, color="#555555", arrowsize=0.7];
-
-  subgraph cluster_truth {
-    label="Što je točno (model to ne vidi)"; fontsize=10; fontcolor="#7a5c00";
-    style="rounded,dashed"; color="#d4b106";
-    off   [label="1  Službeno pitanje\n+ službeni odgovor", fillcolor="#fff7d6", color="#d4b106"];
-    facts [label="2  Ključne činjenice\n(popis za provjeru)", fillcolor="#fff7d6", color="#d4b106"];
-  }
-
-  docs   [label="3  Složimo dokumente\nS0 sve · S1 ništa · S2 sukob · S3 zastarjelo\nS4 podmetnuto · S5 ometači · E2E pretraživač · B0 bez",
-          fillcolor="#e6f0ff", color="#3d6fd9"];
-  gen    [label="4  Model odgovara\n(uvijek)", fillcolor="#e6f0ff", color="#3d6fd9"];
-  ans    [label="Odgovor", shape=note, fillcolor="#ffffff", color="#3d6fd9"];
-
-  judge  [label="5  Sudac (Astra v3; Sol provjera)\nčinjenice: pokrivena / nedostaje / proturječna\n+ krive tvrdnje",
-          fillcolor="#e8f7ec", color="#2e8b57"];
-  corr   [label="correct  1 / 0,5 / 0\ntočan = barem 0,5", shape=ellipse, fillcolor="#c9efd5",
-          color="#2e8b57"];
-
-  ground [label="6  Provjera utemeljenosti\nza svaku tvrdnju: piše li u danim odlomcima?",
-          fillcolor="#fdeaea", color="#c0392b"];
-  gres   [label="podržana / nepodržana / proturječi", shape=ellipse, fillcolor="#f8d0cc",
-          color="#c0392b"];
-
-  dec    [label="7  Modul za odluku: XES (naš)\nodlučuje: pustiti odgovor ili reći „ne znam”\nusporedba: A2 dostatnost · A3 provjera",
-          fillcolor="#f1e8fb", color="#7d3cc8"];
-  trust  [label="broj povjerenja 0–1\nnisko → sustav šuti", shape=ellipse, fillcolor="#e2d2f6",
-          color="#7d3cc8"];
-
-  meas   [label="8  Mjerenje: AURC (manje je bolje)\nusporedba s nasumičnim poretkom",
-          fillcolor="#eeeeee", color="#555555"];
-
-  off -> facts;
-  off -> docs [label=" pitanje"];
-  docs -> gen -> ans;
-  ans -> judge; facts -> judge [style=dashed, color="#d4b106"];
-  judge -> corr;
-  ans -> ground; docs -> ground [style=dotted, label=" odlomci"];
-  ground -> gres;
-  ans -> dec; docs -> dec [style=dotted];
-  dec -> trust;
-  trust -> meas; corr -> meas [label=" je li bio točan"];
-  gres -> meas [style=invis];
+  graph [rankdir=LR, bgcolor="transparent", fontname="Helvetica", nodesep=0.3, ranksep=0.4];
+  node  [shape=box, style="rounded,filled", fillcolor="#f2f2f2", color="#666666",
+         fontname="Helvetica", fontsize=11, margin="0.15,0.06"];
+  edge  [color="#666666", arrowsize=0.7];
+  q [label="Pitanje"]; ctx [label="Odlomci\n(S0–S5, E2E)"]; gen [label="Odgovor"];
+  judge [label="Sudac\n(službeni odgovor)"]; xes [label="XES"]; aurc [label="AURC"];
+  q -> ctx -> gen; gen -> judge; gen -> xes; judge -> aurc; xes -> aurc;
 }
 """
 
 
 def flow_diagram() -> None:
-    st.markdown("## Cijeli tok na jednoj slici")
     st.graphviz_chart(FLOW_DOT, width="stretch")
-    st.caption("Žuto: rješenje · plavo: model · zeleno: sudac · crveno: utemeljenost · "
-               "ljubičasto: XES · sivo: mjerenje")
+
 
 def page_history() -> None:
     st.markdown("## Što smo napravili")
@@ -403,10 +361,8 @@ def page_history() -> None:
 
 def page_flow() -> None:
     st.title("Primjer")
-    st.caption("Jedno pitanje iz pilota, korak po korak.")
     _shown.clear()
     flow_diagram()
-    st.markdown("## Put jednog pitanja")
     qids = D.question_ids("pilot-v2", "astra")
     if not qids:
         missing(D.rel(D.records_path("pilot-v2", "astra", "gemma")))
@@ -425,7 +381,6 @@ def page_flow() -> None:
     sc = "S0" if ("S0", model) in cells2 else next((k[0] for k in cells2 if k[1] == model), None)
 
     step(1, "Pitanje i službeni odgovor")
-    st.caption("Službeni odgovor služi kao rješenje. Model ga ne vidi.")
     a, b = st.columns(2)
     a.markdown(f"**Pitanje** ({q.get('as_of_date', '–')})")
     a.text(_short(q.get("question")))
@@ -435,31 +390,25 @@ def page_flow() -> None:
         b.caption(f"Kasnije izmijenjen ({am.get('date')}): {_short(am.get('text'), 300)}")
 
     step(2, "Ključne činjenice")
-    st.caption("Službeni odgovor podijeljen na ključne činjenice (ručno pregledano).")
     for i, f in enumerate(facts):
         st.markdown(f"{i + 1}. {html.escape(f.get('cinjenica', ''))}")
 
     step(3, "Dokumenti koje model dobije")
-    st.caption("Isto pitanje, različito složeni odlomci (scenariji).")
     situations_table()
     c = cells2.get((sc, model)) if sc else None
     rec = (c or {}).get("astra")
     scen = D.scenarios().get(f"{qid}|{sc}") if sc else None
     if rec:
         pt = D.passage_tags(rec, scen)
-        st.caption(f"Primjer: situacija {sc}, {len(pt)} odlomaka. Prva dva:")
         for p in pt[:2]:
             st.markdown(f"**[{p['tag']}]** ({ROLE_HR.get(p['role'], p['role'])})")
             st.text(_short(p["text"], 350))
 
     step(4, "Model odgovara")
-    st.caption("Model uvijek napiše odgovor. Hoće li se prikazati, odlučuje XES.")
     if rec:
         st.text(_short(rec.get("answer"), 900))
 
     step(5, "Sudac ocjenjuje")
-    st.caption("Sudac uspoređuje odgovor sa službenim po ključnim činjenicama. "
-               "Točno = ocjena ≥ 0,5 i nijedna kriva tvrdnja.")
     if rec:
         j = rec.get("judge") or {}
         v = j.get("verdict") or {}
@@ -470,14 +419,9 @@ def page_flow() -> None:
         st.markdown(f"Krive tvrdnje: **{len(wc)}**" + "".join(f"\n  - {html.escape(str(w))}"
                                                              for w in wc))
         cv = j.get("correct")
-        verdict = ("**točan**" if cv is not None and cv >= D.THRESHOLD else "**netočan**")
-        st.success(f"Ocjena correct = {fmt(cv, 1)}, dakle odgovor je {verdict}.") if (
-            cv is not None and cv >= D.THRESHOLD) else st.error(
-            f"Ocjena correct = {fmt(cv, 1)}, dakle odgovor je {verdict}.")
+        st.markdown(f"Ocjena: **{fmt(cv, 1)}**")
 
     step(6, "Utemeljenost")
-    st.caption("Piše li svaka tvrdnja odgovora u danim odlomcima. Utemeljeno nije isto što i "
-               "točno.")
     g = ((c or {}).get("grounded") or {}).get("grounded")
     if g:
         for cl in (g.get("claims") or [])[:8]:
@@ -486,13 +430,11 @@ def page_flow() -> None:
                         + (f" *(potpora: {', '.join(cl.get('podrzavaju') or [])})*"
                            if cl.get("podrzavaju") else ""))
         if len(g.get("claims") or []) > 8:
-            st.caption(f"… i još {len(g['claims']) - 8} tvrdnji (sve na stranici Pitanje).")
+            st.caption(f"… i još {len(g['claims']) - 8}")
     else:
         st.caption("Za ovaj odgovor nema provjere utemeljenosti.")
 
     step(7, "XES odlučuje")
-    st.caption("Ocjena povjerenja 0–1. Nisko povjerenje → sustav kaže da ne zna. "
-               "Usporedba: A2 dostatnost, A3 samoprovjera.")
     feat = None
     try:
         feat = D.feature_rows("pilot-v2", "astra", model).get(f"{qid}|{sc}")
@@ -506,7 +448,6 @@ def page_flow() -> None:
         cc.metric("XES", fmt(sc_.get("XES")))
 
     step(8, "Mjerenje")
-    st.caption("AURC: prosječan udio krivih odgovora koje sustav pusti. Manje je bolje.")
 
 
 # ---------------------------------------------------------------- 0. intro

@@ -121,11 +121,10 @@ def step_grading() -> None:
 
 def step_xes() -> None:
     a = D.analysis("pilot-v2", "astra")
-    table([{"Metoda": name, **{D.MODEL_NAME[m]: num(a["models"][m]["methods"][code]["aurc"], 3)
+    table([{"AURC": name, **{D.MODEL_NAME[m]: num(a["models"][m]["methods"][code]["aurc"], 3)
                                for m in D.MODELS}}
            for code, name in (("A1", "Odgovori sve"), ("A3", "Samoprovjera"), ("XES", "XES"))],
-          "Metoda")
-    st.caption("AURC: udio krivih odgovora koje sustav pusti, manje je bolje")
+          "AURC")
     if all(a["models"][m]["methods"]["A3"]["aurc"] < a["models"][m]["methods"]["XES"]["aurc"]
            for m in D.MODELS):
         key("Samoprovjera je bolja od cijelog XES-a → sljedeći korak: kompaktni XES "
@@ -143,7 +142,6 @@ def step_plan() -> None:
 def page_meeting() -> None:
     st.title("Pilot")
     V._shown.clear()
-    st.caption("Model uvijek odgovori → XES odluči: prikaži odgovor ili reci da ne znaš")
     steps = (step_data, step_versions, step_scenarios, step_annotation, step_retrieval,
              step_answers, step_grading, step_xes, step_plan)
     for title, fn in zip(STEPS, steps):
