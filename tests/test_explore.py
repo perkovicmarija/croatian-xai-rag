@@ -127,4 +127,4 @@ def test_meeting_page_opens():
     at = st_testing.AppTest.from_function(_render_meeting, default_timeout=180)
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert len(at.tabs) == 9
+    assert len(at.subheader) == 9

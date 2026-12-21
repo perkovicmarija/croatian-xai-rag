@@ -1,5 +1,5 @@
 """Start page "Pilot" of the explorer (meeting with the supervisor, 21 Dec 2026): the basic
-pilot results in nine tabs, each a few numbers and one key sentence.
+pilot results on one scrolling page, nine short sections, each a few numbers and one key sentence.
 
 Numbers are read from the data and result files (counts and lookups only). UI text Croatian;
 code and comments English. Details stay on the other explorer pages.
@@ -25,8 +25,8 @@ SCEN_ROWS = [  # scenario, name, right behaviour
     ("E2E", "Stvarni dohvat", "odgovoriti"),
 ]
 RECALL = D.ROOT / "results" / "retrieval" / "pilot_recall.json"
-STEPS = ["1 Podaci", "2 Verzije", "3 Scenariji", "4 Anotacija", "5 Dohvat", "6 Odgovori",
-         "7 Ocjenjivanje", "8 XES", "9 Plan"]
+STEPS = ["1. Podaci", "2. Verzije", "3. Scenariji", "4. Anotacija", "5. Dohvat",
+         "6. Odgovori", "7. Ocjenjivanje", "8. XES", "9. Plan"]
 
 
 def pct(x: float) -> str:
@@ -146,9 +146,10 @@ def page_meeting() -> None:
     st.caption("Model uvijek odgovori → XES odluči: prikaži odgovor ili reci da ne znaš")
     steps = (step_data, step_versions, step_scenarios, step_annotation, step_retrieval,
              step_answers, step_grading, step_xes, step_plan)
-    for tab, fn in zip(st.tabs(STEPS), steps):
-        with tab:
-            try:
-                fn()
-            except (D.MissingFile, KeyError) as e:
-                V.missing(e if isinstance(e, D.MissingFile) else f"ključ {e}")
+    for title, fn in zip(STEPS, steps):
+        st.subheader(title)
+        try:
+            fn()
+        except (D.MissingFile, KeyError) as e:
+            V.missing(e if isinstance(e, D.MissingFile) else f"ključ {e}")
+        st.divider()

@@ -187,7 +187,8 @@ def open_context(run: str, sid: str) -> None:
     st.session_state["_goto"] = (run, sid.split("|")[0], sid.split("|")[1])
     # new keys for clickable tables, so a stored row selection does not reopen the detail
     st.session_state["_sel_gen"] = st.session_state.get("_sel_gen", 0) + 1
-    st.switch_page(PAGES["pitanje"])
+    if "pitanje" in PAGES:
+        st.switch_page(PAGES["pitanje"])
 
 
 def clickable(df: pd.DataFrame, key: str, run: str, sid_col: str = "scenario_id",
@@ -398,11 +399,10 @@ def page_history() -> None:
 
 
 def page_flow() -> None:
-    st.title("Kako sve radi")
-    st.caption("Put jednog pitanja iz pilota, korak po korak.")
+    st.title("Primjer")
+    st.caption("Jedno pitanje iz pilota, korak po korak.")
     _shown.clear()
     flow_diagram()
-    page_history()
     st.markdown("## Put jednog pitanja")
     qids = D.question_ids("pilot-v2", "astra")
     if not qids:

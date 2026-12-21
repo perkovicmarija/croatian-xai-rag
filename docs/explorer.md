@@ -43,6 +43,9 @@ On the Supek login node, from `~/croatian-xai-rag`:
 PYTHONPATH=src $WORK/venvs/review/bin/python -m croer.explore
 ```
 
+The menu shows two pages, **Pilot** (basic results, one scrolling page) and **Primjer** (one
+question step by step). Add `--all` to show every detail page listed below.
+
 It prints `Open: http://127.0.0.1:<port>/?token=<token>`. The port is the first free one from
 8601 (so it does not clash with the review app on 8501). Stop with Ctrl+C.
 
