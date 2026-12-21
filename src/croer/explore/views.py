@@ -297,7 +297,7 @@ def situations_table() -> None:
                 counts[sc["scenario"]] = counts.get(sc["scenario"], 0) + 1
     except D.MissingFile as e:
         missing(e)
-    rows = [{"Scenarij": c, "Model dobije": got, "Ispravno": right,
+    rows = [{"Scenarij": c, "Kontekst": got, "Očekivano": right,
              "Pitanja": str(counts.get(c, "–")) if c != "B0" else "sva"}
             for c, got, right in SITUATIONS]
     st.table(pd.DataFrame(rows).set_index("Scenarij"))
@@ -308,21 +308,37 @@ def step(n: int, title: str) -> None:
 
 
 
-FLOW_DOT = r"""
-digraph flow {
-  graph [rankdir=LR, bgcolor="transparent", fontname="Helvetica", nodesep=0.3, ranksep=0.4];
-  node  [shape=box, style="rounded,filled", fillcolor="#f2f2f2", color="#666666",
-         fontname="Helvetica", fontsize=11, margin="0.15,0.06"];
-  edge  [color="#666666", arrowsize=0.7];
-  q [label="Pitanje"]; ctx [label="Odlomci\n(S0–S5, E2E)"]; gen [label="Odgovor"];
-  judge [label="Sudac\n(službeni odgovor)"]; xes [label="XES"]; aurc [label="AURC"];
-  q -> ctx -> gen; gen -> judge; gen -> xes; judge -> aurc; xes -> aurc;
-}
+FLOW_MERMAID = """
+flowchart LR
+    Q["Pitanje q, datum d"] --> R["Dohvat: BM25 + BGE-M3 (RRF)<br/>dokumenti važeći na d"]
+    R --> C["Kontekst D1…D5<br/>S0–S5 / E2E"]
+    C --> G["Generator<br/>odgovor y"]
+    subgraph XES["XES"]
+        direction TB
+        sr["r · relevantnost<br/>r_max, r_mean"]
+        ss["s · dostatnost<br/>s, s_empty"]
+        sc["c · proturječnost<br/>c_max, c_mean"]
+        st["t · valjanost<br/>t_invalid_share"]
+        sa["a · oslonac<br/>Shapley φ, LOO"]
+        su["u · nesigurnost<br/>u_support, log-prob"]
+        lr["logistička regresija<br/>P(točan | q, D, y)"]
+        sr & ss & sc & st & sa & su --> lr
+    end
+    C --> sr & ss & sc & st
+    C --> sa
+    G --> sa & su
+    lr -->|"≥ τ"| P["Prikaz y<br/>+ odlomak (Shapley)"]
+    lr -->|"< τ"| N["Suzdržavanje<br/>+ razlog"]
+    G -.-> J["Sudac<br/>vs. službeni odgovor"]
+    J -.-> M["AURC"]
+    lr -.-> M
+    classDef ev fill:#f4f4f4,stroke:#999,stroke-dasharray:4 3,color:#333
+    class J,M ev
 """
 
 
 def flow_diagram() -> None:
-    st.graphviz_chart(FLOW_DOT, width="stretch")
+    st.mermaid_chart(FLOW_MERMAID, alt="Tok sustava: dohvat, generator, signali XES-a, odluka i evaluacija")
 
 
 def page_history() -> None:
@@ -393,7 +409,7 @@ def page_flow() -> None:
     for i, f in enumerate(facts):
         st.markdown(f"{i + 1}. {html.escape(f.get('cinjenica', ''))}")
 
-    step(3, "Dokumenti koje model dobije")
+    step(3, "Kontekst")
     situations_table()
     c = cells2.get((sc, model)) if sc else None
     rec = (c or {}).get("astra")
@@ -404,11 +420,11 @@ def page_flow() -> None:
             st.markdown(f"**[{p['tag']}]** ({ROLE_HR.get(p['role'], p['role'])})")
             st.text(_short(p["text"], 350))
 
-    step(4, "Model odgovara")
+    step(4, "Odgovor generatora")
     if rec:
         st.text(_short(rec.get("answer"), 900))
 
-    step(5, "Sudac ocjenjuje")
+    step(5, "Ocjena suca")
     if rec:
         j = rec.get("judge") or {}
         v = j.get("verdict") or {}
@@ -434,7 +450,7 @@ def page_flow() -> None:
     else:
         st.caption("Za ovaj odgovor nema provjere utemeljenosti.")
 
-    step(7, "XES odlučuje")
+    step(7, "XES")
     feat = None
     try:
         feat = D.feature_rows("pilot-v2", "astra", model).get(f"{qid}|{sc}")
@@ -447,7 +463,7 @@ def page_flow() -> None:
         b.metric("A3 (provjera)", fmt(sc_.get("A3")))
         cc.metric("XES", fmt(sc_.get("XES")))
 
-    step(8, "Mjerenje")
+    step(8, "AURC")
 
 
 # ---------------------------------------------------------------- 0. intro
