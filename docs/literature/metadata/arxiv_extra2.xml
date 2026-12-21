@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/icxl07FHUz9t8+MLXD/+1jzlcrg</id>
+  <title>arXiv Query: search_query=&amp;id_list=2506.04079&amp;start=0&amp;max_results=100</title>
+  <updated>2026-12-21T17:13:55Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=100&amp;id_list=2506.04079" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>100</opensearch:itemsPerPage>
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2506.04079v2</id>
+    <title>EuroLLM-9B: Technical Report</title>
+    <updated>2025-06-16T18:23:31Z</updated>
+    <link href="https://arxiv.org/abs/2506.04079v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2506.04079v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This report presents EuroLLM-9B, a large language model trained from scratch to support the needs of European citizens by covering all 24 official European Union languages and 11 additional languages. EuroLLM addresses the issue of European languages being underrepresented and underserved in existing open large language models. We provide a comprehensive overview of EuroLLM-9B's development, including tokenizer design, architectural specifications, data filtering, and training procedures. We describe the pre-training data collection and filtering pipeline, including the creation of EuroFilter, an AI-based multilingual filter, as well as the design of EuroBlocks-Synthetic, a novel synthetic dataset for post-training that enhances language coverage for European languages. Evaluation results demonstrate EuroLLM-9B's competitive performance on multilingual benchmarks and machine translation tasks, establishing it as the leading open European-made LLM of its size. To support open research and adoption, we release all major components of this work, including the base and instruction-tuned models, the EuroFilter classifier, and the synthetic post-training dataset.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-06-04T15:43:31Z</published>
+    <arxiv:comment>56 pages</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Pedro Henrique Martins</name>
+    </author>
+    <author>
+      <name>João Alves</name>
+    </author>
+    <author>
+      <name>Patrick Fernandes</name>
+    </author>
+    <author>
+      <name>Nuno M. Guerreiro</name>
+    </author>
+    <author>
+      <name>Ricardo Rei</name>
+    </author>
+    <author>
+      <name>Amin Farajian</name>
+    </author>
+    <author>
+      <name>Mateusz Klimaszewski</name>
+    </author>
+    <author>
+      <name>Duarte M. Alves</name>
+    </author>
+    <author>
+      <name>José Pombal</name>
+    </author>
+    <author>
+      <name>Nicolas Boizard</name>
+    </author>
+    <author>
+      <name>Manuel Faysse</name>
+    </author>
+    <author>
+      <name>Pierre Colombo</name>
+    </author>
+    <author>
+      <name>François Yvon</name>
+    </author>
+    <author>
+      <name>Barry Haddow</name>
+    </author>
+    <author>
+      <name>José G. C. de Souza</name>
+    </author>
+    <author>
+      <name>Alexandra Birch</name>
+    </author>
+    <author>
+      <name>André F. T. Martins</name>
+    </author>
+  </entry>
+</feed>

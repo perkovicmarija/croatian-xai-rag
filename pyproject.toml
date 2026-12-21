@@ -52,3 +52,7 @@ line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# descriptive error-analysis scripts kept as they were run (outputs verified identical, 21 Dec 2026)
+"scripts/main/error_analysis/*.py" = ["SIM115", "SIM102", "UP031", "B023", "BLE001"]

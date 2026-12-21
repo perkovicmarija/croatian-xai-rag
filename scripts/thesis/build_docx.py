@@ -66,10 +66,8 @@ CHAPTERS = [
     ("10_conclusion", True, "Conclusion", "Zaključak"),
     ("11_references", True, "References", "Literatura"),
     ("12_ai_statement", True, "AI-use statement", "Izjava o korištenju umjetne inteligencije"),
-    # appendix (FER template: "Privitak", after the AI-use statement): a string instead of True
-    # is its letter; it has no numbered sections (Word would continue the chapter numbering),
-    # its tables and figures are numbered A.1, A.2, ...
-    ("13_appendix_prompts", "A", "Appendix A", "Privitak A"),
+    # no appendix (Marija, 21 Dec 2026). An appendix would be added here with a letter string
+    # instead of True (FER template: "Privitak", after the AI-use statement).
 ]
 # front matter of the FER template (thesis/word_format.md): the cover is kept and filled in,
 # the blank page, the section break and the abstract headings are kept; the template's

@@ -1,0 +1,18 @@
+#!/bin/bash
+# Error analysis of chapter "Error analysis" (validation only, descriptive): reruns the three
+# scripts that were first run from scratch on 17 Dec 2026 (PBS 2287697, 2287791), now from the
+# repository; outputs in results/main/main-v1/error_analysis/. CPU only, no model is loaded
+# (yesno_check reads tokenizers and the LLM cache).
+#PBS -N error_analysis
+#PBS -q cpu-test
+#PBS -l select=1:ncpus=2:mem=32GB
+#PBS -l walltime=01:00:00
+#PBS -j oe
+cd $PBS_O_WORKDIR
+mkdir -p results/main/main-v1/error_analysis
+SIF=/lustre/scratch/mperkovi2/containers/vllm-0.32.0-cu129.sif
+PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/main/error_analysis/error_dump.py
+PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/main/error_analysis/c_signal.py
+export HF_HOME=/lustre/scratch/mperkovi2/hf_cache HF_HUB_OFFLINE=1
+apptainer exec -B /lustre --env PYTHONPATH=$PBS_O_WORKDIR/src:$PBS_O_WORKDIR/scripts/supek/shims \
+  $SIF python3 scripts/main/error_analysis/yesno_check.py
