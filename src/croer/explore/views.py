@@ -258,6 +258,9 @@ def _short(t: str | None, n: int = 600) -> str:
     return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + " …"
 
 
+EXAMPLE_Q = "npoo_ki:5.153"  # "can we still apply?": short, everyday, all three models correct
+
+
 def _example_question(qids: list[str]) -> str:
     """First question where the v2 answer (Gemma, S0) is judged correct (>= 0.5) and has a
     claim without support in the passages. Falls back to the first question."""
@@ -409,7 +412,8 @@ def page_flow() -> None:
         missing(D.rel(D.records_path("pilot-v2", "astra", "gemma")))
         return
     if "flow_q" not in st.session_state:
-        st.session_state["flow_q"] = _example_question(qids)
+        st.session_state["flow_q"] = (EXAMPLE_Q if EXAMPLE_Q in qids
+                                      else _example_question(qids))
     c1, c2 = st.columns(2)
     qid = c1.selectbox("Primjer: pitanje", qids, key="flow_q",
                        format_func=lambda x: x.split(":")[-1])
