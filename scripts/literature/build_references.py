@@ -59,6 +59,7 @@ DOI = {  # key: doi
     "field2007bootstrapping": "10.1111/j.1467-9868.2007.00593.x",
     "efron1993bootstrap": "10.1007/978-1-4899-4541-9",
     "shapley1953value": "10.1515/9781400881970-018",
+    "tian2026predicting": "10.1007/978-3-032-21289-4_24",
 }
 # statistics and evaluation references requested by Marija (17 Dec 2026); she checks each by DOI
 # or on the publisher's page, and the "to verify" note stays until she has done so
@@ -78,6 +79,12 @@ AUTHORS_FROM_PDF = {"kuzman2024pandachat": "Kuzman, Taja and Pavleska, Tanja and
 # arXiv ids fetched into a separate cache file, so the main arxiv.xml is not refetched
 ARXIV_EXTRA = {"geifman2017selective": "1705.08500", "geifman2019biasreduced": "1805.08206"}
 ARXIV_EXTRA2 = {"martins2025eurollm9b": "2506.04079"}  # a third cache file (21 Dec 2026)
+# 22 Dec 2026 (after the fifth review; PDFs read, notes in docs/literature/notes/): a fourth
+# cache file
+ARXIV_EXTRA3 = {"kuhn2023semantic": "2302.09664", "zheng2023judging": "2306.05685",
+                "guo2017calibration": "1706.04599", "tian2026predicting": "2601.14546"}
+# 22 Dec 2026, later (identifier given by the reviewer, checked on arXiv, PDF read): a fifth file
+ARXIV_EXTRA4 = {"phalod2026selfverification": "2605.02915"}
 ARXIV_ID = {  # arXiv id for every key that has one (url/eprint; authors for ARXIV_ONLY)
     "chen2024rgb": "2309.01431", "es2024ragas": "2309.15217", "vu2024freshllms": "2310.03214",
     "asai2024selfrag": "2310.11511", "parcalabescu2024faithfulness": "2311.07466",
@@ -96,43 +103,61 @@ ARXIV_ID = {  # arXiv id for every key that has one (url/eprint; authors for ARX
     "goswami2025haltrag": "2509.07475", "jain2026missing": "2512.06476",
     "ramos2026eurollm22b": "2602.05879", "bouke2026gasp": "2607.04223",
     "ljubesic2021bertic": "2104.09243", "martins2025eurollm9b": "2506.04079",
+    **ARXIV_EXTRA3, **ARXIV_EXTRA4,
 }
 # conference papers without DOI or Anthology entry: venue verified on the official page
 VENUES = {
-    "asai2024selfrag": ("inproceedings", "The Twelfth International Conference on Learning "
-                        "Representations (ICLR 2024)", 2024,
-                        "https://proceedings.iclr.cc/paper_files/paper/2024/hash/"
-                        "25f7be9694d7b32d5cc670927b8091e1-Abstract-Conference.html", ""),
-    "joren2025sufficient": ("inproceedings", "The Thirteenth International Conference on "
-                            "Learning Representations (ICLR 2025)", 2025,
-                            "https://proceedings.iclr.cc/paper_files/paper/2025/hash/"
-                            "33dffa2e3d2ab74a783d1a8c292f66d9-Abstract-Conference.html", ""),
-    "song2025trustscore": ("inproceedings", "The Thirteenth International Conference on Learning "
-                           "Representations (ICLR 2025)", 2025,
-                           "https://proceedings.iclr.cc/paper_files/paper/2025/hash/"
-                           "4c88827decab6c046b881a2c3a99c76f-Abstract-Conference.html", "Oral"),
-    "liu2025attribot": ("inproceedings", "The Thirteenth International Conference on Learning "
-                        "Representations (ICLR 2025)", 2025,
+    "asai2024selfrag": ("inproceedings", ("The Twelfth International Conference on Learning "
+                        "Representations (ICLR 2024)"), 2024,
+                        ("https://proceedings.iclr.cc/paper_files/paper/2024/hash/"
+                        "25f7be9694d7b32d5cc670927b8091e1-Abstract-Conference.html"), ""),
+    "joren2025sufficient": ("inproceedings", ("The Thirteenth International Conference on "
+                            "Learning Representations (ICLR 2025)"), 2025,
+                            ("https://proceedings.iclr.cc/paper_files/paper/2025/hash/"
+                            "33dffa2e3d2ab74a783d1a8c292f66d9-Abstract-Conference.html"), ""),
+    "song2025trustscore": ("inproceedings", ("The Thirteenth International Conference on Learning "
+                           "Representations (ICLR 2025)"), 2025,
+                           ("https://proceedings.iclr.cc/paper_files/paper/2025/hash/"
+                           "4c88827decab6c046b881a2c3a99c76f-Abstract-Conference.html"), "Oral"),
+    "liu2025attribot": ("inproceedings", ("The Thirteenth International Conference on Learning "
+                        "Representations (ICLR 2025)"), 2025,
                         "https://iclr.cc/virtual/2025/poster/30669", ""),
     "wang2025madamrag": ("inproceedings", "Conference on Language Modeling (COLM 2025)", 2025,
                          "https://arxiv.org/abs/2504.13079",
-                         "Venue from the paper's own header (\"Published as a conference paper "
-                         "at COLM 2025\")"),
+                         ("Venue from the paper's own header (\"Published as a conference paper "
+                         "at COLM 2025\")")),
     "geifman2017selective": ("inproceedings", ("Advances in Neural Information Processing "
                              "Systems 30 (NIPS 2017)"), 2017, "https://arxiv.org/abs/1705.08500",
                              ""),
     "geifman2019biasreduced": ("inproceedings", ("International Conference on Learning "
                                "Representations (ICLR 2019)"), 2019,
                                "https://arxiv.org/abs/1805.08206", ""),
+    "kuhn2023semantic": ("inproceedings", ("The Eleventh International Conference on Learning "
+                         "Representations (ICLR 2023)"), 2023, "https://arxiv.org/abs/2302.09664",
+                         ("Venue from the paper's own header (\"Published as a conference paper "
+                         "at ICLR 2023\")")),
+    "zheng2023judging": ("inproceedings", ("Advances in Neural Information Processing Systems 36 "
+                         "(NeurIPS 2023), Datasets and Benchmarks Track"), 2023,
+                         "https://arxiv.org/abs/2306.05685",
+                         ("Venue from the paper's own header (\"37th Conference on Neural "
+                         "Information Processing Systems (NeurIPS 2023) Track on Datasets and "
+                         "Benchmarks\")")),
+    "guo2017calibration": ("inproceedings", ("Proceedings of the 34th International Conference "
+                           "on Machine Learning (ICML 2017), PMLR 70"), 2017,
+                           "https://arxiv.org/abs/1706.04599",
+                           ("Venue from the paper's own header (\"Proceedings of the 34th "
+                           "International Conference on Machine Learning, Sydney, Australia, "
+                           "PMLR 70, 2017\")")),
     "tang2024multihoprag": ("inproceedings", "Conference on Language Modeling (COLM 2024)", 2024,
                             "https://arxiv.org/abs/2401.15391",
-                            "Venue stated by the authors (GitHub README); the COLM version may "
+                            ("Venue stated by the authors (GitHub README); the COLM version may "
                             "carry a different title [CITATION NEEDED: check the COLM 2024 "
-                            "proceedings]"),
+                            "proceedings]")),
 }
 ARXIV_ONLY = ["yan2024corrective", "vres2026gams", "majithia2026citizenquery",
               "kostis2026chronological", "cattan2025conflicts", "goswami2025haltrag",
-              "ramos2026eurollm22b", "bouke2026gasp", "martins2025eurollm9b"]
+              "ramos2026eurollm22b", "bouke2026gasp", "martins2025eurollm9b",
+              "phalod2026selfverification"]
 NOTES = {
     "bouke2026gasp": "v1 titled GASP; v2 (2026) is a major revision and retitle of v1",
     "yu2025evalsurvey": "arXiv 2024; published in the CCIS proceedings in 2025",
@@ -141,7 +166,14 @@ NOTES = {
     "su2024conflictbank": "Title of the NeurIPS version; arXiv v1: \"... Influence of Knowledge "
                           "Conflicts in LLM\"",
     "orynbek2026veritas": "Preprint, not peer reviewed (Preprints.org)",
+    "phalod2026selfverification": "Preprint, not peer reviewed",
 }
+# Crossref gives the series (LNCS) as the first container title; booktitle from its second
+# container title, venue from the arXiv comment ("accepted by ECIR'26 as a full paper")
+BOOKTITLE = {"tian2026predicting": ("Advances in Information Retrieval (ECIR 2026), Lecture "
+                                    "Notes in Computer Science")}
+NOTES["tian2026predicting"] = ("Book title from the Crossref record (second container title); "
+                               "ECIR 2026 from the arXiv comment")
 # Not cited in the thesis (Marija, 21 Dec 2026: "makni literaturu koja se ne koristi"): their
 # metadata and notes stay in docs/literature/, but they are left out of references.bib
 UNCITED = {"airola2011auc", "eklund2026thesis", "jain2026missing", "lin2025dynaquest",
@@ -197,12 +229,12 @@ def fetch(offline: bool) -> None:
     (META / "crossref").mkdir(parents=True, exist_ok=True)
     if offline:
         return
-    for key, aid in ACL.items():
+    for aid in ACL.values():
         p = META / "acl" / f"{aid}.bib"
         if not p.exists():
             p.write_bytes(curl(f"https://aclanthology.org/{aid}.bib"))
             time.sleep(1)
-    for key, doi in DOI.items():
+    for doi in DOI.values():
         p = META / "crossref" / (doi.replace("/", "_") + ".json")
         if not p.exists():
             p.write_bytes(curl(f"https://api.crossref.org/works/{doi}"))
@@ -215,9 +247,18 @@ def fetch(offline: bool) -> None:
     if not p.exists():
         ids = ",".join(sorted(ARXIV_EXTRA2.values()))
         p.write_bytes(curl(f"https://export.arxiv.org/api/query?id_list={ids}&max_results=100"))
+    p = META / "arxiv_extra3.xml"  # added 22 Dec 2026
+    if not p.exists():
+        ids = ",".join(sorted(ARXIV_EXTRA3.values()))
+        p.write_bytes(curl(f"https://export.arxiv.org/api/query?id_list={ids}&max_results=100"))
+    p = META / "arxiv_extra4.xml"  # added 22 Dec 2026
+    if not p.exists():
+        ids = ",".join(sorted(ARXIV_EXTRA4.values()))
+        p.write_bytes(curl(f"https://export.arxiv.org/api/query?id_list={ids}&max_results=100"))
     p = META / "arxiv.xml"
     if not p.exists():
-        ids = ",".join(sorted(set(ARXIV_ID.values())))
+        ids = ",".join(sorted(set(ARXIV_ID.values()) - set(ARXIV_EXTRA3.values())
+                              - set(ARXIV_EXTRA4.values())))
         p.write_bytes(curl(f"https://export.arxiv.org/api/query?id_list={ids}&max_results=100"))
 
 
@@ -228,7 +269,8 @@ def tex(s: str) -> str:
 def arxiv_meta() -> dict[str, dict]:
     ns = {"a": "http://www.w3.org/2005/Atom"}
     out = {}
-    entries = [e for f in ("arxiv.xml", "arxiv_extra.xml", "arxiv_extra2.xml")
+    entries = [e for f in ("arxiv.xml", "arxiv_extra.xml", "arxiv_extra2.xml", "arxiv_extra3.xml",
+                                "arxiv_extra4.xml")
                for e in ET.parse(META / f).getroot().findall("a:entry", ns)]
     for e in entries:
         aid = re.sub(r"v\d+$", "", e.find("a:id", ns).text.split("/abs/")[-1])
@@ -274,7 +316,7 @@ def from_crossref(key: str, doi: str, arx: dict) -> str:
     elif t == "posted-content":
         etype, f = "misc", {"howpublished": "Preprints.org"}
     else:
-        etype, f = "inproceedings", {"booktitle": ct, "pages": m.get("page")}
+        etype, f = "inproceedings", {"booktitle": BOOKTITLE.get(key, ct), "pages": m.get("page")}
     f = {"title": tex(title), "author": authors, **f, "year": year, "doi": m.get("DOI")}
     if key in ARXIV_ID:
         f["eprint"], f["archivePrefix"] = ARXIV_ID[key], "arXiv"

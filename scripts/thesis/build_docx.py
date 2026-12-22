@@ -18,7 +18,8 @@ Markdown subset:
 - "{ref:sec:x}", "{ref:tab:x}", "{ref:fig:x}" -> "Section 2.3", "Table 2.1", "Figure 2.1";
   "{refl:...}" is the Croatian locative ("u tablici 2.1", "u odjeljku 2.3", "na slici 2.1");
   in English it equals "{ref:...}"; "{Ref:...}" / "{Refl:...}" capitalise the first letter (start
-  of a sentence: Croatian reference words are lower case);
+  of a sentence: Croatian reference words are lower case); "{num:sec:x}" -> "2.3" (the number
+  alone, for a table column whose header already says "Section");
 - HTML comments (<!-- ... -->, used for sources and status notes) are left out.
 
 Caption numbers and cross-references are plain text computed by this script (numbered by
@@ -388,6 +389,10 @@ def resolve(text: str, refs: dict[str, str]) -> str:
             r = f"{LOC.get(word, word)} {num}" if word else r
         # {Ref:...} / {Refl:...}: capitalised, for the start of a sentence
         return r[:1].upper() + r[1:] if m.group(1)[0] == "R" else r
+    def num(m):  # "{num:sec:x}": the number alone ("4.5"), for a table column headed "Section"
+        r = refs.get(m.group(1))
+        return f"[?{m.group(1)}]" if r is None else r.rpartition(" ")[2]
+    text = re.sub(r"\{num:([a-z]+:[\w-]+)\}", num, text)
     return CITE.sub(cite_text, re.sub(r"\{([Rr]efl?):([a-z]+:[\w-]+)\}", rep, text))
 
 
@@ -612,8 +617,8 @@ def table(doc, rows: list[list[str]], refs) -> None:
     # its longest word; a numeric cell breaks only before its interval ("−0.04 / [−0.08, 0.00]"),
     # never inside a number; the rest goes to the columns that would wrap. A table whose minimum
     # does not fit is set in half-point steps down to 8 pt (more characters per line).
-    def cells(j):
-        return [re.sub(r"\*\*|`", "", r[j]) if j < len(r) else "" for r in rows]
+    def cells(j):  # widths from the text as printed: "{ref:sec:x}" is "Section 4.5", not one word
+        return [re.sub(r"\*\*|`", "", resolve(r[j], refs)) if j < len(r) else "" for r in rows]
 
     def code(j):  # code cells are set in a monospaced font, wider than average text
         return [j < len(r) and "`" in r[j] for r in rows]

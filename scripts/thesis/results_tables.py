@@ -87,6 +87,9 @@ L = {
         "diff": "A3 − M6 [95 % CI]",
         "diff_us": "A3 − (u_support + s) [95 % CI]",
         "n": "n (questions)",
+        "cal": ["Generator", "Positive rate", "Method", "Mean score", "ECE [95 % CI]",
+                "Brier [95 % CI]"],
+        "platt": "A3, Platt scaling",
     },
     "hr": {
         "gen": "Generator", "pos": "udio točnih", "rand": "slučajno", "orc": "orakul",
@@ -132,6 +135,9 @@ L = {
         "diff": "samoprovjera − XES [95 % CI]",
         "diff_us": "samoprovjera − (s dostatnošću) [95 % CI]",
         "n": "n (pitanja)",
+        "cal": ["Generator", "Udio točnih", "Metoda", "Srednja ocjena", "ECE [95 % CI]",
+                "Brier [95 % CI]"],
+        "platt": "samoprovjera, Plattovo skaliranje",
     },
 }
 
@@ -196,6 +202,25 @@ def aurc(path: Path, lang: str) -> str:
     W = L[lang]
     return table([W["gen"], W["pos"], W["rand"], W["orc"]] + [W["m"][m] for m in (A3, M6, US)],
                  rows)
+
+
+def calibration(lang: str) -> str:
+    d = load(RES / "main-v1" / "calibration_validation.json")
+    W = L[lang]
+    names = {**W["m"], "A3 Platt": W["platt"]}
+    sep = "; " if lang == "hr" else ", "
+
+    def ci0(lo: float, hi: float) -> str:  # unsigned: ECE and Brier are never negative
+        return f"[{f(lo, lang)}{sep}{f(hi, lang)}]"
+    rows = []
+    for g in GENS:
+        r = d["generators"][g]
+        for i, (k, m) in enumerate(r["methods"].items()):
+            rows.append([g if i == 0 else "", f(r["positive_rate"], lang) if i == 0 else "",
+                         names[k], f(m["mean_score"], lang),
+                         f"{f(m['ece'], lang)} {ci0(*m['ece_ci'])}",
+                         f"{f(m['brier'], lang)} {ci0(*m['brier_ci'])}"])
+    return table(W["cal"], rows)
 
 
 def holm_of(d: dict, role: str, method: str, test: str) -> dict:
@@ -434,6 +459,8 @@ def main() -> None:
                                          version_status)
         optional["m6_coefficients.md"] = (RES / "main-v1" / "m6_coefficients.json",
                                           m6_coefficients)
+        optional["calibration.md"] = (RES / "main-v1" / "calibration_validation.json",
+                                      calibration)
         for split, run in (("validation", "main-v1"), ("test", "main-v1-test")):
             src = RES / run / f"sensitivity_strict_{split}.json"
             optional[f"sensitivity_{split}.md"] = (

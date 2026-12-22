@@ -15,7 +15,10 @@
   test contexts, decisions of M6 (results/main/main-v1-test/rq4_eval_test.json, part a);
 - faithfulness.png: mean answer change (1 - chrF) after deleting the shown passage (P1, P2) vs a
   random other passage, test, decisions of M6 and A3, with the regeneration noise floor
-  (rq4_eval_test.json, parts c).
+  (rq4_eval_test.json, parts c);
+- calibration.png: reliability diagram per generator, validation, A3 as given and A3 after Platt
+  scaling (same ranking), bins of the 15-bin ECE with at least 10 contexts
+  (results/main/main-v1/calibration_validation.json; scripts/main/calibration.py).
 
 Generators keep one colour and one marker everywhere; methods keep the colours of
 results_figures.py. Figures are drawn at the printed width (6.1 in) so that font sizes are real.
@@ -62,7 +65,10 @@ T = {
                    "ok": "evidence OK"},
            "chg": "answer change (1 − chrF)", "shown": "shown passage deleted",
            "rand": "random passage deleted", "noise": "regeneration noise",
-           "dec": {M6: "decisions of XES (M6)", A3: "decisions of A3"}},
+           "dec": {M6: "decisions of XES (M6)", A3: "decisions of A3"},
+           "pred_p": "mean predicted probability", "obs": "share correct",
+           "raw": "A3 (u_support as given)", "platt": "A3 after Platt scaling",
+           "diag": "perfect calibration"},
     "hr": {"correct": "udio točnih", "cond": {"S2 synthetic": "S2 umj."},
            "k": "k (broj dohvaćenih odlomaka)", "recall": "odziv@k",
            "retr": {"bm25_raw": "BM25 (oblici riječi)", "bm25_lemma": "BM25 (leme)",
@@ -75,7 +81,10 @@ T = {
                    "ok": "dokazi u redu"},
            "chg": "promjena odgovora (1 − chrF)", "shown": "obrisan prikazani odlomak",
            "rand": "obrisan slučajni odlomak", "noise": "šum regeneracije",
-           "dec": {M6: "odluke XES-a", A3: "odluke samoprovjere"}},
+           "dec": {M6: "odluke XES-a", A3: "odluke samoprovjere"},
+           "pred_p": "srednja predviđena vjerojatnost", "obs": "udio točnih",
+           "raw": "samoprovjera (izvorna vrijednost)", "platt": "samoprovjera nakon Plattova skaliranja",
+           "diag": "savršena kalibracija"},
 }
 
 
@@ -281,9 +290,45 @@ def faithfulness(lang: str) -> Path:
     return save(fig, "explanations", lang, "faithfulness.png")
 
 
+def calibration(lang: str) -> Path:
+    W = T[lang]
+    d = load(RES / "main-v1" / "calibration_validation.json")
+    fig, axes = plt.subplots(1, 3, figsize=(W_IN, 2.45), sharey=True)
+    for ax, g in zip(axes, GENS, strict=True):
+        ax.plot([0, 1], [0, 1], color="#bdbdbd", lw=0.9, ls=":", label=W["diag"])
+        ece = {}
+        for key, c, ls, fill, lab in ((A3, GREY, "--", "white", W["raw"]),
+                                      ("A3 Platt", "#00b894", "-", "#00b894", W["platt"])):
+            m = d["generators"][g]["methods"][key]
+            b = [x for x in m["reliability"] if x["n"] >= 10]
+            ax.plot([x["mean_score"] for x in b], [x["share_correct"] for x in b], color=c,
+                    ls=ls, lw=1.6, marker="o", ms=4.5, mfc=fill, mec=c, mew=1.2, label=lab)
+            ece[key] = m["ece"]
+        txt = f"ECE {ece[A3]:.2f} → {ece['A3 Platt']:.2f}"
+        ax.text(0.03, 0.97, txt.replace(".", ",") if lang == "hr" else txt, ha="left",
+                va="top", fontsize=7.5, color=INK, transform=ax.transAxes)
+        ax.set_title(SHOW[g], fontsize=9, color=INK)
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_aspect("equal")
+        ax.set_xticks([0, 0.5, 1])
+        ax.set_yticks([0, 0.5, 1])
+        ax.set_xlabel(W["pred_p"], fontsize=8)
+        style(ax, grid="both")
+        decimal(ax, lang, "x")
+        decimal(ax, lang, "y")
+    axes[0].set_ylabel(W["obs"], fontsize=8)
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h[1:] + h[:1], lab[1:] + lab[:1], fontsize=7.5, frameon=False, ncol=3,
+               loc="lower center", bbox_to_anchor=(0.5, -0.02))
+    fig.tight_layout(w_pad=0.8, rect=(0, 0.08, 1, 1))
+    return save(fig, "results", lang, "calibration.png")
+
+
 def main() -> None:
     for lang in ("en", "hr"):
-        for fn in (correctness, retrieval, forest, u_support, r3_confusion, faithfulness):
+        for fn in (correctness, retrieval, forest, u_support, r3_confusion, faithfulness,
+                   calibration):
             print(fn(lang).relative_to(ROOT))
 
 
