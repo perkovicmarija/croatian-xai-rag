@@ -568,6 +568,7 @@ def no_number(par) -> None:
 # room for bold headers, digits (wider than average letters) and cell margins (checked on the
 # rendered PDF, 18 Dec 2026).
 CHARS_10PT = 90
+MONO = 1.25  # width of a monospaced (code) character relative to an average text character
 NUMERIC = re.compile(r"^[\s*−+\-–]*[\d.,]+%?(\s*/\s*[\d.,]+%?)*(\s*\[.*\])?[\s*†✓]*$")
 
 
@@ -613,16 +614,22 @@ def table(doc, rows: list[list[str]], refs) -> None:
     # does not fit is set in half-point steps down to 8 pt (more characters per line).
     def cells(j):
         return [re.sub(r"\*\*|`", "", r[j]) if j < len(r) else "" for r in rows]
+
+    def code(j):  # code cells are set in a monospaced font, wider than average text
+        return [j < len(r) and "`" in r[j] for r in rows]
+
+    def n(text: str, mono: bool) -> int:
+        return round(len(text) * (MONO if mono else 1))
     mn, want = [], []
     for j in range(ncol):
-        cs = cells(j)
+        cs, cm = cells(j), code(j)
         words = [round(len(w) * 1.15) + 1 for w in cs[0].split()]  # header is bold (wider)
         if numeric[j]:
             words += [len(x) + 1 for c in cs[1:] for x in re.split(r"\s(?=\[)", c)]  # wide "−"
         else:
-            words += [len(w) for c in cs[1:] for w in c.split()]
+            words += [n(w, m) for c, m in zip(cs[1:], cm[1:], strict=True) for w in c.split()]
         mn.append(max(words + [3]) + 3)  # + cell margins
-        want.append(max([len(c) for c in cs] + [3]) + 3)
+        want.append(max([n(c, m) for c, m in zip(cs, cm, strict=True)] + [3]) + 3)
     size = 10.0
     while size > 8 and sum(mn) > CHARS_10PT * 10 / size:
         size -= 0.5

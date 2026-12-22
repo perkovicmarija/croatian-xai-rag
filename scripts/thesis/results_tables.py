@@ -392,13 +392,24 @@ def m6_coefficients(lang: str) -> str:
     G = d["generators"]
     feats = G[GENS[0]]["features"]
     order = sorted(feats, key=lambda c: -sum(abs(G[g]["coef"][c]) for g in GENS))
-    head = (["Signal", "Group", "Direction"] if lang == "en" else ["Signal", "Skupina", "Smjer"])
+    # the group is the first letter of the signal name, so no group column (room for VIF)
+    head = (["Signal", "Direction"] if lang == "en" else ["Signal", "Smjer"])
+    boot = all(G[g].get("boot") for g in GENS)
+
+    def stable(g: str, i: int) -> bool:  # bootstrap 95 % interval excludes 0
+        b = G[g]["boot"]
+        return b["lo"][i] > 0 or b["hi"][i] < 0
+
     rows = []
     for c in order:
-        rows.append([f"`{c}`", c[0], "+" if d["direction"][c] > 0 else "−"]
-                    + [f(G[g]["coef"][c], lang, sign=True)
-                       + (" †" if c in G[g]["opposite_sign"] else "") for g in GENS])
-    return table(head + list(GENS), rows)
+        i = feats.index(c)
+        cells = [f(G[g]["coef"][c], lang, sign=True) + ("*" if boot and stable(g, i) else "")
+                 + (" †" if c in G[g]["opposite_sign"] else "") for g in GENS]
+        vifs = [G[g]["vif"][i] for g in GENS] if all("vif" in G[g] for g in GENS) else []
+        vif = ([f"{f(min(vifs), lang, nd=1)}–{f(max(vifs), lang, nd=1)}"] if vifs else [])
+        rows.append([f"`{c}`", "+" if d["direction"][c] > 0 else "−"] + cells + vif)
+    tail = (["VIF"] if all("vif" in G[g] for g in GENS) else [])
+    return table(head + list(GENS) + tail, rows)
 
 
 def main() -> None:
