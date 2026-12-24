@@ -17,13 +17,18 @@ Figures (PNG 1920x900 and SVG, no title inside the image), thesis/figures/defens
                      (results/main/main-v1/learning_curve/learning_curve.json)
 4. risk_coverage     test risk-coverage curves of A3 and XES (M6), random and oracle
                      (results/main/main-v1-test/final_eval_test.json, field curves)
+5. xes_ablation       (white background, Croatian only, on request of 24 Dec 2026) validation AURC of
+                     XES without one signal group, of the compact variants and of A3 alone, minus
+                     AURC(XES (M6)), with the stored 95 % cluster-bootstrap intervals
+                     (results/main/main-v1/xes_main_judged_astra_v3.json, diff_vs_XES / ci_vs_XES;
+                     for A3 the sign of XES's diff_vs_A3 is flipped); exploratory analysis
 CSV tables, thesis/tables/defense/:
 5. strict_label.csv  A3 - XES AURC under the label of record and the strict label, with 95 %
                      cluster-bootstrap intervals (results/main/<run>/sensitivity_strict_<split>.json)
 6. e2e.csv           AURC of A3 and XES on the end-to-end test contexts, post hoc
                      (results/main/main-v1-test/e2e_eval_test.json)
 
-    PYTHONPATH=src python scripts/thesis/defense_figures.py
+    PYTHONPATH=src python scripts/thesis/defense_figures.py [--only xes_ablation]
 """
 
 from __future__ import annotations
@@ -274,6 +279,78 @@ def risk_coverage(lang: str) -> list[Path]:
     return save(fig, lang, "risk_coverage")
 
 
+# white slide style for figures requested on a white background (thesis colours of A3, M6, u_support + s)
+LIGHT = {"bg": "white", "ink": "#191919", "grid": "#e3e3e3", "muted": "#666666",
+         "a3": "#00b894", "m6": "#257de0", "us": "#f47230"}
+ABLATION = (  # (key in xes_main's method table, Croatian label as in thesis_hr, colour key)
+    ("XES without r", "XES bez relevantnosti", "ink"),
+    ("XES without s", "XES bez dostatnosti", "ink"),
+    ("XES without c", "XES bez proturječja", "ink"),
+    ("XES without t", "XES bez vremenske valjanosti", "ink"),
+    ("XES without a", "XES bez atribucije", "ink"),
+    ("XES without u", "XES bez nesigurnosti", "ink"),
+    ("u group", "samo skupina nesigurnosti", "ink"),
+    ("u_support + s", "samoprovjera s dostatnošću", "us"),
+    ("u_support + c", "samoprovjera s proturječjem", "ink"),
+    (A3, "samoprovjera", "a3"),
+)
+
+
+def xes_ablation() -> list[Path]:
+    """Croatian, white background: AURC(variant) - AURC(XES) on validation, 95 % intervals."""
+    L = LIGHT
+    d = load(RES / "main-v1" / "xes_main_judged_astra_v3.json")["generators"]
+    rc = {"figure.facecolor": L["bg"], "axes.facecolor": L["bg"], "savefig.facecolor": L["bg"],
+          "text.color": L["ink"], "axes.labelcolor": L["ink"], "xtick.color": L["ink"],
+          "ytick.color": L["ink"], "axes.edgecolor": L["grid"], "grid.color": L["grid"]}
+    with plt.rc_context(rc):
+        fig, axes = plt.subplots(1, 3, figsize=(W_IN, H_IN), sharey=True)
+        n = len(ABLATION)
+        for ax, g in zip(axes, GENS, strict=True):
+            m = d[g]["methods"]
+            for i, (key, _lab, ck) in enumerate(ABLATION):
+                if key == A3:  # A3 - XES = -(XES - A3)
+                    x = -m[M6]["diff_vs_A3"]
+                    lo, hi = (-m[M6]["ci_vs_A3"][1], -m[M6]["ci_vs_A3"][0])
+                else:
+                    x, (lo, hi) = m[key]["diff_vs_XES"], m[key]["ci_vs_XES"]
+                y = n - 1 - i
+                col = L[ck]
+                filled = lo > 0 or hi < 0
+                ax.plot([lo, hi], [y, y], color=col, lw=3, solid_capstyle="round", zorder=2)
+                ax.plot(x, y, "o", ms=13, color=col, mfc=col if filled else L["bg"], mew=2.5,
+                        zorder=3)
+            ax.vlines(0, -0.6, n - 0.45, color=L["m6"], lw=2.5, zorder=1)  # ends below its label
+            ax.text(0, n - 0.35, "XES", color=L["m6"], ha="center", va="bottom",
+                    fontsize=FS - 4, fontweight="bold",
+                    bbox={"facecolor": L["bg"], "edgecolor": "none", "pad": 3})
+            ax.axhline(n - 6 - 0.5, color=L["grid"], lw=2)  # group ablations | compact variants
+            ax.set_xlim(-0.085, 0.085)
+            ax.set_xticks([-0.05, 0, 0.05])
+            ax.set_ylim(-0.6, n + 0.2)
+            ax.set_title(NAME[g], fontsize=FS + 2, fontweight="bold", pad=14)
+            for s_ in ("top", "right", "left"):
+                ax.spines[s_].set_visible(False)
+            ax.spines["bottom"].set_color(L["grid"])
+            ax.grid(axis="x", color=L["grid"], lw=1.2)
+            ax.set_axisbelow(True)
+            ax.tick_params(length=0, pad=8, labelsize=FS - 4)
+            ax.xaxis.set_major_formatter(
+                lambda v, _: "0" if abs(v) < 1e-12 else f"{v:+.2f}".replace(".", ",").replace("-", "−"))
+        axes[0].set_yticks(range(n), [lab for _k, lab, _c in ABLATION][::-1], fontsize=FS - 3)
+        fig.supxlabel("AURC(inačica) − AURC(XES);  manje od 0: inačica rangira bolje od XES-a",
+                      fontsize=FS - 3, y=0.075)
+        mk = {"ls": "none", "marker": "o", "ms": 13, "mew": 2.5, "color": L["ink"]}
+        handles = [plt.Line2D([], [], mfc=L["ink"], **mk), plt.Line2D([], [], mfc=L["bg"], **mk)]
+        fig.legend(handles, ["interval od 95 % isključuje 0", "interval od 95 % uključuje 0"],
+                   loc="lower left", bbox_to_anchor=(0.012, 0.0), ncol=2, frameon=False,
+                   fontsize=FS - 5, handletextpad=0.4, columnspacing=1.6)
+        fig.text(0.988, 0.012, "validacija, istraživačka analiza", ha="right", va="bottom",
+                 fontsize=FS - 5, color=L["muted"], style="italic")
+        fig.subplots_adjust(left=0.215, right=0.985, top=0.9, bottom=0.2, wspace=0.08)
+        return save(fig, "hr", "xes_ablation")
+
+
 def strict_label_csv() -> Path:
     TAB.mkdir(parents=True, exist_ok=True)
     p = TAB / "strict_label.csv"
@@ -320,12 +397,17 @@ def e2e_csv() -> Path:
 
 def main() -> None:
     setup()
+    if "--only" in sys.argv:
+        only = sys.argv[sys.argv.index("--only") + 1]
+        for p in {"xes_ablation": xes_ablation}[only]():
+            print(p.relative_to(ROOT))
+        return
     pts = rq2_points()
     paths = []
     for lang in ("hr", "en"):
         paths += rq1_scenarios(lang) + rq2_attribution(lang, pts)
         paths += learning_curve(lang) + risk_coverage(lang)
-    paths += [strict_label_csv(), e2e_csv()]
+    paths += xes_ablation() + [strict_label_csv(), e2e_csv()]
     for p in paths:
         print(p.relative_to(ROOT))
 
