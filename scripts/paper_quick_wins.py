@@ -52,7 +52,7 @@ do not depend on the split. Test outputs carry the suffix _test.
 
     PYTHONPATH=src python scripts/paper_quick_wins.py [--only risk] [--n-boot 10000]
     qsub scripts/supek/paper_quick_wins.pbs              (full run on a CPU node)
-    qsub -v QW_ARGS="--split test --confirm-test" scripts/supek/paper_quick_wins.pbs
+    qsub -v QW_SPLIT=test scripts/supek/paper_quick_wins.pbs   (post hoc test run)
 Output: reports/quick_wins/*.{csv,json,md}, figures/*.{png,pdf}; both folders are git-ignored
 (unpublished results; the repository is public).
 """
