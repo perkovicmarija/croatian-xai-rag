@@ -76,8 +76,9 @@ CHAPTERS = [
 # front matter of the FER template (thesis/word_format.md): the cover is kept and filled in,
 # the blank page, the section break and the abstract headings are kept; the template's
 # instructions and sample chapters are removed
-TITLE = {"en": ("Assessing the reliability and explainability of retrieval-augmented "
-                "generation systems over Croatian text data"),
+# official titles of thesis task no. 1696 (FERWeb, EN and HR pages; docs/thesis_task.md)
+TITLE = {"en": ("Evaluating the Reliability and Explainability of Retrieval-Augmented "
+                "Generation Systems over Croatian Textual Data"),
          "hr": ("Procjena pouzdanosti i objašnjivosti sustava za generiranje odgovora s "
                 "dohvatom znanja nad hrvatskim tekstualnim podacima")}
 COVER = {
@@ -98,7 +99,10 @@ COVER = {
 # The task pages are downloaded from FERWeb; FERWeb also adds the first three pages itself
 # on submission (the upload starts at the blank page).
 # Each task page is read from the PDF downloaded from FERWeb (thesis/template/task_{en,hr}.pdf)
-# and laid out as text; a placeholder is used while the PDF is missing.
+# and laid out as text; a placeholder is used while the PDF is missing. The PDF text uses
+# typographic ligatures (U+FB00-FB04, e.g. in "conflicting"), written out as plain letters.
+LIGATURES = str.maketrans({"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi",
+                           "\ufb04": "ffl"})
 TASK = {"en": [("task_en.pdf", ("[Thesis task (EN): download from FERWeb and save as "
                                "thesis/template/task_en.pdf]")),
                ("task_hr.pdf", "[Diplomski zadatak (HR): thesis/template/task_hr.pdf]")],
@@ -714,7 +718,7 @@ def _task_pars(doc, pdf: Path) -> list | None:
     for b in fitz.open(str(pdf))[0].get_text("dict")["blocks"]:
         for ln in b.get("lines", []):
             sp = ln["spans"]
-            text = "".join(x["text"] for x in sp).strip()
+            text = "".join(x["text"] for x in sp).translate(LIGATURES).strip()
             if text:
                 lines.append((ln["bbox"][0], ln["bbox"][1], sp[0]["size"],
                               "Bold" in sp[0]["font"], text))
