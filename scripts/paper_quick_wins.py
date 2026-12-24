@@ -31,20 +31,28 @@ stops the script.
   final_test_eval.cluster_boot (seeds [42, generator, method], 10,000 replicates): AURC binary,
   which must equal the stored interval, AURC at --lam, and the expected cost at tau.
   Figures: risk_coverage_comparison.{png,pdf} and, for validation, reliability_before_after.{png,
-  pdf} from results/main/main-v1/calibration_validation.json (scripts/main/calibration.py).
+  pdf} from results/main/main-v1/calibration_validation.json (scripts/main/calibration.py; on
+  test the reliability diagram comes from --only aggregate).
 --only collinearity   Pearson (median-imputed) and Spearman correlations and VIF of the XES (M6)
   signals on its fit pool (labelled train contexts, E2E included), with the functions of
   scripts/main/m6_coefficients.py; must equal m6_coefficients.json. Heatmap and VIF panel.
 --only aggregate      per scenario group and per tertile of context length (characters of the
   passages) and answer length (characters of the answer): n, positive rate, refusal shares, AURC
-  (binary and at --lam), coverage and risk at tau. No tests. On validation also the calibration
-  differences (ECE and Brier of A3 and XES (M6) minus those of Platt-scaled A3; paired cluster
-  bootstrap, seed [42, generator, 9000]).
+  (binary and at --lam), coverage and risk at tau. No tests. Also the calibration differences
+  (ECE and Brier of A3 and XES (M6) minus those of Platt-scaled A3; paired cluster bootstrap,
+  seed [42, generator, 9000]), with the functions of scripts/main/calibration.py and the Platt
+  parameters of its training fit (refitted and checked against calibration_validation.json). On
+  validation the point values must equal calibration_validation.json. On test (post hoc) there
+  is nothing stored to check against: each method's own ECE and Brier get intervals too, and the
+  reliability diagram is reliability_before_after_test.{png,pdf}.
 --only card           dataset card draft from thesis/tables/data/data_stats.json
   (scripts/thesis/data_tables.py) and docs/data_sources.md. No licence term is assumed.
+With --split test, "all" runs risk and aggregate only: collinearity (training pool) and the card
+do not depend on the split. Test outputs carry the suffix _test.
 
     PYTHONPATH=src python scripts/paper_quick_wins.py [--only risk] [--n-boot 10000]
     qsub scripts/supek/paper_quick_wins.pbs              (full run on a CPU node)
+    qsub -v QW_ARGS="--split test --confirm-test" scripts/supek/paper_quick_wins.pbs
 Output: reports/quick_wins/*.{csv,json,md}, figures/*.{png,pdf}; both folders are git-ignored
 (unpublished results; the repository is public).
 """
@@ -67,7 +75,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "main"))
 sys.path.insert(0, str(ROOT / "scripts" / "pilot"))
 from analyze import EMB_DEFAULT, relevance_fn
-from calibration import brier, ece, logit, platt_fit, prob
+from calibration import brier, ece, logit, platt_fit, prob, reliability
 from final_test_eval import (
     A3,
     GENERATORS,
@@ -217,6 +225,10 @@ def cost_diff(s: np.ndarray, tau: float, ref: np.ndarray, tau_ref: float, show: 
 def cal_diff(fa: Callable, pa: np.ndarray, pb: np.ndarray,
              y: np.ndarray) -> Callable[[np.ndarray], float]:
     return lambda r: fa(pa[r], y[r]) - fa(pb[r], y[r])
+
+
+def cal_one(fa: Callable, p: np.ndarray, y: np.ndarray) -> Callable[[np.ndarray], float]:
+    return lambda r: fa(p[r], y[r])
 
 
 # ------------------------------------------------------------------ data
@@ -401,7 +413,9 @@ def risk(pools: dict, a, meta: dict, out: Path, fig: Path) -> list[Path]:
                                     for g, cg in curves.items()}})]
     files += plot_risk(curves, aurc_rows, a, fig / f"risk_coverage_comparison{x}")
     if a.split == "validation":
-        files += plot_reliability(fig / "reliability_before_after")
+        d = read_json(RUN_VAL / "calibration_validation.json")["generators"]
+        files += plot_reliability(fig / "reliability_before_after",
+                                  {g: d[g]["methods"] for g in GENERATORS}, a.split)
     return files
 
 
@@ -497,11 +511,11 @@ def plot_risk(curves: dict, aurc_rows: list[dict], a, stem: Path) -> list[Path]:
     return paths
 
 
-def plot_reliability(stem: Path) -> list[Path]:
-    """Reliability diagram of A3 before and after Platt scaling (validation; data of
-    scripts/main/calibration.py, same bins and n >= 10 rule as the thesis figure)."""
+def plot_reliability(stem: Path, cal: dict, split: str) -> list[Path]:
+    """Reliability diagram of A3 before and after Platt scaling. cal[generator][method] holds
+    'reliability' (bins of scripts/main/calibration.py) and 'ece'; same bins and n >= 10 rule as
+    the thesis figure."""
     plt = plt_setup()
-    d = read_json(RUN_VAL / "calibration_validation.json")
     fig, axes = plt.subplots(1, 3, figsize=(7.2, 3.05), sharey=True)
     for ax, g in zip(axes, GENERATORS, strict=True):
         ax.plot([0, 1], [0, 1], color="#bdbdbd", lw=0.9, ls=":", label="perfect calibration")
@@ -509,7 +523,7 @@ def plot_reliability(stem: Path) -> list[Path]:
         for key, c, ls, fill, lab in ((A3, GREY, "--", "white", "A3 (u_support as given)"),
                                       ("A3 Platt", COL[A3], "-", COL[A3],
                                        "A3 after Platt scaling")):
-            m = d["generators"][g]["methods"][key]
+            m = cal[g][key]
             b = [x for x in m["reliability"] if x["n"] >= 10]
             ax.plot([x["mean_score"] for x in b], [x["share_correct"] for x in b], color=c,
                     ls=ls, lw=1.5, marker="o", ms=4.2, mfc=fill, mec=c, mew=1.1, label=lab)
@@ -528,7 +542,8 @@ def plot_reliability(stem: Path) -> list[Path]:
     h, lab = axes[0].get_legend_handles_labels()
     fig.legend(h[1:] + h[:1], lab[1:] + lab[:1], fontsize=7.5, frameon=False, ncol=3,
                loc="lower center", bbox_to_anchor=(0.5, 0.055))
-    fig.text(0.01, 0.01, "Validation split; bins with n ≥ 10 (15 equal-width bins); Platt "
+    where = "Validation split" if split == "validation" else "Test split, post hoc"
+    fig.text(0.01, 0.01, f"{where}; bins with n ≥ 10 (15 equal-width bins); Platt "
              "scaling fitted on the training contexts.", fontsize=6.5, color=GREY,
              style="italic", va="bottom")
     fig.tight_layout(w_pad=0.8, rect=(0, 0.2, 1, 0.97))
@@ -680,7 +695,7 @@ def group_metrics(P: dict, sel: np.ndarray, lam: float) -> dict:
     return r
 
 
-def aggregate(inp: Inputs, pools: dict, a, meta: dict, out: Path) -> list[Path]:
+def aggregate(inp: Inputs, pools: dict, a, meta: dict, out: Path, fig: Path) -> list[Path]:
     by_scen, by_len, cal_rows = [], [], []
     for g in GENERATORS:
         P = pools[g]
@@ -709,9 +724,9 @@ def aggregate(inp: Inputs, pools: dict, a, meta: dict, out: Path) -> list[Path]:
                                **group_metrics(P, sel, a.lam)})
     files = [write_csv(out / f"aggregates_by_scenario{sfx(a)}.csv", by_scen),
              write_csv(out / f"aggregates_by_length{sfx(a)}.csv", by_len)]
-    if a.split != "validation":
-        return files
     cal = read_json(RUN_VAL / "calibration_validation.json")["generators"]
+    val = a.split == "validation"
+    rel: dict[str, dict] = {}
     for gi, g in enumerate(GENERATORS):
         P = pools[g]
         tr = [x for x in inp.train_pool(g) if x["z"].get("u_support") is not None]
@@ -725,17 +740,24 @@ def aggregate(inp: Inputs, pools: dict, a, meta: dict, out: Path) -> list[Path]:
         ok = ~np.isnan(p_a3)
         p_pl = np.where(ok, 1 / (1 + np.exp(-(pa * logit(np.nan_to_num(p_a3, nan=0.5)) + pb))),
                         np.nan)
-        cm = cal[g]["methods"]
-        for got, want in ((ece(p_a3[ok], y[ok]), cm[A3]["ece"]),
-                          (ece(p_pl[ok], y[ok]), cm["A3 Platt"]["ece"]),
-                          (ece(p_xes, y), cm[XES_FULL]["ece"])):
-            if abs(got - want) > 1e-12:
-                raise SystemExit(f"{g}: ECE differs from calibration_validation.json")
+        if val:
+            cm = cal[g]["methods"]
+            for got, want in ((ece(p_a3[ok], y[ok]), cm[A3]["ece"]),
+                              (ece(p_pl[ok], y[ok]), cm["A3 Platt"]["ece"]),
+                              (ece(p_xes, y), cm[XES_FULL]["ece"])):
+                if abs(got - want) > 1e-12:
+                    raise SystemExit(f"{g}: ECE differs from calibration_validation.json")
         yo, qa, ra, rp, rx = y[ok], P["q"][ok], p_a3[ok], p_pl[ok], p_xes[ok]
         st = {f"{f.__name__}|{lab}": cal_diff(f, pa_, rp, yo)
               for f in (ece, brier)
               for lab, pa_ in ((f"{NAME[A3]} - A3 after Platt", ra),
                                (f"{NAME[XES_FULL]} - A3 after Platt", rx))}
+        if not val:  # nothing stored for test: each method's own values get intervals too
+            st |= {f"{f.__name__}|{lab}": cal_one(f, p_, yo)
+                   for f in (ece, brier)
+                   for lab, p_ in ((NAME[A3], ra), ("A3 after Platt", rp), (NAME[XES_FULL], rx))}
+            rel[g] = {A3: {"reliability": reliability(ra, yo), "ece": ece(ra, yo)},
+                      "A3 Platt": {"reliability": reliability(rp, yo), "ece": ece(rp, yo)}}
         d = boot(st, qa, np.random.default_rng([a.seed, gi, CAL_SEED]), a.n_boot)
         every = np.arange(len(yo))
         for k, f in st.items():
@@ -746,9 +768,13 @@ def aggregate(inp: Inputs, pools: dict, a, meta: dict, out: Path) -> list[Path]:
                              "estimate": f(every), "ci_lo": lo, "ci_hi": hi,
                              "n": int(ok.sum()), "n_boot": a.n_boot,
                              "seed": f"[{a.seed}, {gi}, {CAL_SEED}]",
-                             "check": "point values equal calibration_validation.json"})
+                             "check": ("point values equal calibration_validation.json" if val
+                                       else "new (post hoc); Platt parameters equal "
+                                            "calibration_validation.json")})
         print(g, "calibration bootstrap done", flush=True)
-    files.append(write_csv(out / "bootstrap_ci_calibration.csv", cal_rows))
+    files.append(write_csv(out / f"bootstrap_ci_calibration{sfx(a)}.csv", cal_rows))
+    if not val:
+        files += plot_reliability(fig / f"reliability_before_after{sfx(a)}", rel, a.split)
     return files
 
 
@@ -931,6 +957,9 @@ def main(argv: list[str] | None = None) -> None:
     if a.split == "test":
         if not a.confirm_test:
             raise SystemExit("refusing the test split without --confirm-test")
+        if a.only in ("collinearity", "card"):
+            raise SystemExit(f"--only {a.only} does not depend on the split; run it without "
+                             "--split test")
         check_lock(prereg_section())
     out, fig = ROOT / a.out_dir, ROOT / a.fig_dir
     out.mkdir(parents=True, exist_ok=True)
@@ -953,11 +982,11 @@ def main(argv: list[str] | None = None) -> None:
         print("checks passed: pools and AURC equal final_eval_" + a.split + ".json", flush=True)
     if a.only in ("all", "risk"):
         files += risk(pools, a, meta, out, fig)
-    if a.only in ("all", "collinearity"):
+    if a.only in ("all", "collinearity") and a.split == "validation":
         files += collinearity(inp, a, meta, out, fig)
     if a.only in ("all", "aggregate"):
-        files += aggregate(inp, pools, a, meta, out)
-    if a.only in ("all", "card"):
+        files += aggregate(inp, pools, a, meta, out, fig)
+    if a.only in ("all", "card") and a.split == "validation":
         files += card(a, meta, out)
     run = {"meta": meta, "inputs": {shown(p): sha256(p) for p in sorted(INPUTS)},
            "outputs": [shown(p) for p in files]}
