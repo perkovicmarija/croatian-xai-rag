@@ -1,0 +1,13 @@
+#!/bin/bash
+# Quick additions for the journal paper (scripts/paper_quick_wins.py) on a CPU node: stored
+# results only, no model or judge call; VALIDATION split (the test split needs --confirm-test and
+# Marija's decision). The cluster bootstrap with 10,000 replicates takes about 10 minutes.
+#   qsub scripts/supek/paper_quick_wins.pbs
+#PBS -N quick_wins
+#PBS -q cpu-test
+#PBS -l select=1:ncpus=2:mem=16GB
+#PBS -l walltime=01:00:00
+#PBS -j oe
+set -e
+cd "$PBS_O_WORKDIR"
+PYTHONPATH=src /lustre/scratch/mperkovi2/venvs/dev/bin/python scripts/paper_quick_wins.py
