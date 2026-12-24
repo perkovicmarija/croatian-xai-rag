@@ -42,7 +42,10 @@ W = {
                   "misleading": "misleading", "partial": "partial"},
         "syn": "**SYNTHETIC** copy of {src} with “{a}” → “{b}”: …{ctx}…",
         "syn_only": "**SYNTHETIC** edit of {src} (“{a}” → “{b}”) replaces it: …{ctx}…",
-        "old": "{src} replaced by its version {ver} (valid until {to}); outdated → valid: {diff}",
+                "old": "{src} replaced by another version of itself ({ver}, valid until {to}); outdated → valid: {diff}",
+        "ver": {"original": "original", "amend1": "first amendment", "amend2": "second amendment",
+                "amend3": "third amendment", "amend1_corr": "corrected first amendment",
+                "amend1_reconstructed": "first amendment, reconstructed"},
         "same": "–", "none": "gold passages removed, fillers only",
         "dist": "fillers replaced by distractors",
         "e2e": "retrieval output (RRF top 5)",
@@ -60,7 +63,10 @@ W = {
                   "misleading": "obmanjujuće", "partial": "djelomično"},
         "syn": "**UMJETNA** kopija odlomka {src} s „{a}” → „{b}”: …{ctx}…",
         "syn_only": "**UMJETNA** izmjena odlomka {src} („{a}” → „{b}”) zamjenjuje ga: …{ctx}…",
-        "old": "{src} zamijenjen svojom verzijom {ver} (važeća do {to}); zastarjelo → važeće: {diff}",
+                "old": "{src} zamijenjen drugom svojom verzijom ({ver}, važeća do {to}); zastarjelo → važeće: {diff}",
+        "ver": {"original": "izvornik", "amend1": "prva izmjena", "amend2": "druga izmjena",
+                "amend3": "treća izmjena", "amend1_corr": "ispravak prve izmjene",
+                "amend1_reconstructed": "prva izmjena, rekonstruirana"},
         "same": "–", "none": "referentni odlomci uklonjeni, samo odlomci popune",
         "dist": "odlomci popune zamijenjeni ometačima",
         "e2e": "rezultat dohvata (RRF, prvih 5)",
@@ -118,7 +124,8 @@ def build(q: str, lang: str, scen: dict, gold_text: dict) -> tuple[str, str]:
                 cand = [pid for pid in gold_text if pid not in here
                         and doc_name(pid) == doc_name(p["passage_id"])]
                 new = gold_text[cand[0]] if len(cand) == 1 else None
-                change = T["old"].format(src=short(p["passage_id"]), ver=p.get("version_id"),
+                vid = p.get("version_id")  # printed by its readable name, not its id
+                change = T["old"].format(src=short(p["passage_id"]), ver=T["ver"].get(vid, vid),
                                          to=p.get("valid_to"),
                                          diff=word_diff(p["text"], new) if new else "?")
         if name == "S1":

@@ -74,14 +74,13 @@ L = {
         "vs_head": ["Subgroup (questions)", "A3 AURC", "random"],
         "rq4": {"dec": "Decisions", "test": "Test", "all": "all three", "met": "met",
                 "not": "not met",
-                "names": {"a_wo": "(a) reason R3 vs R0, without S3 (claim)",
-                          "a_w": "(a) reason R3 vs R0, with S3",
-                          "b1": "(b) hit@1, P1 vs P4", "c1": "(c) 1 − chrF, P1 vs random",
-                          "b2": "(b) hit@1, P2 vs P4", "c2": "(c) 1 − chrF, P2 vs random",
-                          "c2n": "(c) numeric facts, P2 vs random",
-                          "c2a": "(c) abstention phrase, P2 vs random"}},
-        "label": "Label", "lab": {"record (correct >= 0.5)": "score ≥ 0.5 (record)",
-                                  "strict (correct = 1)": "score = 1 (strict)"},
+                # short labels: the compared rules (R3 vs R0, P1/P2 vs P4 or random) are in the caption
+                "names": {"a_wo": "(a) without S3 (claim)", "a_w": "(a) with S3",
+                          "b1": "(b) hit@1", "c1": "(c) 1 − chrF",
+                          "b2": "(b) hit@1", "c2": "(c) 1 − chrF",
+                          "c2n": "(c) numeric facts", "c2a": "(c) abstention phrase"}},
+        "label": "Label (score)", "lab": {"record (correct >= 0.5)": "≥ 0.5 (of record)",
+                                          "strict (correct = 1)": "= 1 (strict)"},
         "corr": "correct (n)",
         "ms_head": ["Generator", "Questions", "contexts", "positive rate", "random"],
         "diff": "A3 − M6 [95 % CI]",
@@ -120,16 +119,13 @@ L = {
         "vs_head": ["Podskupina (pitanja)", "AURC samoprovjere", "slučajno"],
         "rq4": {"dec": "Odluke", "test": "Test", "all": "sva tri", "met": "ispunjeno",
                 "not": "nije ispunjeno",
-                "names": {"a_wo": "(a) razlog: klasifikator prema najčešćem, bez S3 (tvrdnja)",
-                          "a_w": "(a) razlog: klasifikator prema najčešćem, sa S3",
-                          "b1": "(b) hit@1: Shapleyjevo pravilo prema najrelevantnijem",
-                          "c1": "(c) 1 − chrF: Shapleyjevo pravilo prema slučajnom",
-                          "b2": "(b) hit@1: pravilo izostavljanja prema najrelevantnijem",
-                          "c2": "(c) 1 − chrF: pravilo izostavljanja prema slučajnom",
-                          "c2n": "(c) brojčane činjenice: pravilo izostavljanja prema slučajnom",
-                          "c2a": "(c) izraz suzdržavanja: pravilo izostavljanja prema slučajnom"}},
-        "label": "Oznaka", "lab": {"record (correct >= 0.5)": "ocjena ≥ 0,5 (službena)",
-                                   "strict (correct = 1)": "ocjena = 1 (stroga)"},
+                # kratke oznake: uspoređena pravila navodi opis tablice (kao EN)
+                "names": {"a_wo": "(a) bez S3 (tvrdnja)", "a_w": "(a) sa S3",
+                          "b1": "(b) hit@1", "c1": "(c) 1 − chrF",
+                          "b2": "(b) hit@1", "c2": "(c) 1 − chrF",
+                          "c2n": "(c) brojčane činjenice", "c2a": "(c) izraz suzdržavanja"}},
+        "label": "Oznaka (ocjena)", "lab": {"record (correct >= 0.5)": "≥ 0,5 (mjerodavna)",
+                                            "strict (correct = 1)": "= 1 (stroga)"},
         "corr": "točni (n)",
         "ms_head": ["Generator", "Pitanja", "konteksti", "udio točnih", "slučajno"],
         "diff": "samoprovjera − XES [95 % CI]",
@@ -392,7 +388,8 @@ RQ4_TESTS = {  # name -> (part, path into the part)
 
 
 def rq4(lang: str, names: tuple[str, ...]) -> str:
-    """Difference [95 % CI], ✓ = interval above 0 and Holm rejection (as rq4_eval.py)."""
+    """Difference [95 % CI], * = interval above 0 and Holm rejection (as rq4_eval.py); an asterisk,
+    not a check mark, because the check mark has no glyph in the text font of the thesis."""
     d = load(RES / "main-v1-test" / "rq4_eval_test.json")
     W, Q = L[lang], L[lang]["rq4"]
     rows = []
@@ -406,7 +403,7 @@ def rq4(lang: str, names: tuple[str, ...]) -> str:
                     x = x[k]
                 ok.append(bool(x["decision"]))
                 cells.append(f"{f(x['diff'], lang, sign=True)} {ci(*x['ci'], lang)}"
-                             + (" ✓" if x["decision"] else ""))
+                             + (" *" if x["decision"] else ""))
             rows.append([W["m"][dec] if i == 0 else "", Q["names"][nm]] + cells
                         + [Q["met"] if all(ok) else Q["not"]])
     return table([Q["dec"], Q["test"]] + list(GENS) + [Q["all"]], rows)

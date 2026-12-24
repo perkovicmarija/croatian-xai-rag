@@ -36,7 +36,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from more_figures import GENS, GREY, INK, OUT, RES, W_IN, decimal, load, plt, style
+from more_figures import GENS, GREY, INK, OUT, RES, SHOW, W_IN, decimal, load, plt, style
 from results_figures import COLORS
 
 A3, M6, US = "A3 u_support", "XES (M6)", "u_support + s"
@@ -140,7 +140,7 @@ def signals_vs_a3(lang: str) -> None:
                 rows.append((name, m[key]["diff_vs_A3"], m[key]["ci_vs_A3"], INK))
         rnd = m["A1 always answer"]["diff_vs_A3"]
         interval_rows(ax, rows, lang, "", rnd, W["random"])
-        ax.set_title(g, fontsize=9, color=INK)
+        ax.set_title(SHOW[g], fontsize=9, color=INK)
         # group separators
         n = len(rows)
         start = 0
@@ -178,7 +178,7 @@ def xes_ablation(lang: str) -> None:
         labels = [r[0] for r in rows]
         interval_rows(ax, rows, lang, "")
         ax.axhline(len(rows) - 6 - 0.5, color="#d0d0d0", lw=0.5)
-        ax.set_title(g, fontsize=9, color=INK)
+        ax.set_title(SHOW[g], fontsize=9, color=INK)
     axes[0].set_yticks(range(len(labels)))
     axes[0].set_yticklabels(labels[::-1], fontsize=7)
     fig.supxlabel(W["d_xes"], fontsize=7.5, color=INK, y=0.01)
@@ -207,7 +207,7 @@ def outcomes_by_condition(lang: str) -> None:
         ax.set_xticks(x)
         ax.set_xticklabels([W["cond"].get(k, k) for k in CONDS], fontsize=6.5, rotation=90)
         ax.set_ylim(0, 1)
-        ax.set_title(g, fontsize=9, color=INK)
+        ax.set_title(SHOW[g], fontsize=9, color=INK)
         style(ax, grid=None)
         decimal(ax, lang)
     axes[0].set_ylabel(W["share"], fontsize=7.5, color=INK)
@@ -242,7 +242,7 @@ def abstention_by_scenario(lang: str) -> None:
         ax.set_xticks(x)
         ax.set_xticklabels(SCEN, fontsize=6.5, rotation=90)
         ax.set_ylim(0, 1)
-        ax.set_title(g, fontsize=9, color=INK)
+        ax.set_title(SHOW[g], fontsize=9, color=INK)
         style(ax)
         decimal(ax, lang)
     axes[0].set_ylabel(W["abst"], fontsize=7.5, color=INK)
@@ -265,7 +265,7 @@ def m6_coefficients(lang: str) -> None:
         ax.barh(y, vals, color=[COLORS[A3] if n == "u_support" else "#7a7a7a" for n in names],
                 height=0.65)
         ax.axvline(0, color=INK, lw=0.8)
-        ax.set_title(g, fontsize=9, color=INK)
+        ax.set_title(SHOW[g], fontsize=9, color=INK)
         style(ax, grid="x")
         decimal(ax, lang, "x", 1)
     axes[0].set_yticks(np.arange(len(names))[::-1])

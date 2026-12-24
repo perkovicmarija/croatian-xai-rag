@@ -137,6 +137,11 @@ def strip_comments(text: str) -> str:
     return COMMENT.sub("", text)
 
 
+def one_space(text: str) -> str:
+    """A comment removed from inside a line leaves two spaces; Word would print both."""
+    return re.sub(r" {2,}", " ", text)
+
+
 def blocks(text: str, base: Path) -> list[tuple]:
     """Markdown -> list of (kind, payload). Kinds: h, p, li, ol, table, caption, fig, math."""
     text = strip_comments(re.sub(r"\{\{table:([^}]+)\}\}",
@@ -147,7 +152,7 @@ def blocks(text: str, base: Path) -> list[tuple]:
 
     def flush():
         if para:
-            out.append(("p", " ".join(s.strip() for s in para)))
+            out.append(("p", one_space(" ".join(s.strip() for s in para))))
             para.clear()
 
     lines = text.splitlines()
@@ -198,7 +203,7 @@ def blocks(text: str, base: Path) -> list[tuple]:
                         or lines[i + 1].strip().startswith("{#"))):
                 i += 1
                 cap.append(lines[i].strip())
-            out.append(("caption", " ".join(cap)))
+            out.append(("caption", one_space(" ".join(cap))))
         elif s.startswith("!["):  # figure: ![caption](path){#fig:x}, one or more lines
             flush()
             while not re.search(r"\]\([^)]*\)(\{#[^}]+\})?$", s) and i + 1 < len(lines):
@@ -215,7 +220,7 @@ def blocks(text: str, base: Path) -> list[tuple]:
                    and not re.match(r" *[-*]\s|\s*\d+\.\s", lines[i + 1])):
                 i += 1
                 item.append(lines[i].strip())
-            out.append(("li", level, " ".join(item)))
+            out.append(("li", level, one_space(" ".join(item))))
         elif m := re.match(r"(\d+)\.\s+(.*)$", s):
             flush()
             start = int(m.group(1))
@@ -225,7 +230,7 @@ def blocks(text: str, base: Path) -> list[tuple]:
                    and not re.match(r" *[-*]\s|\s*\d+\.\s", lines[i + 1])):
                 i += 1
                 item.append(lines[i].strip())
-            out.append(("ol", " ".join(item), start))
+            out.append(("ol", one_space(" ".join(item)), start))
         else:
             para.append(ln)
         i += 1
