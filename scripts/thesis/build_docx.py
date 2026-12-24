@@ -331,9 +331,15 @@ def load_bib() -> dict[str, dict]:
     return {e["key"]: e for e in entries(BIB.read_text(encoding="utf-8"))} if BIB.exists() else {}
 
 
-DETEX = [(r"\{\\v\{(\w)\}\}", {"s": "š", "c": "č", "z": "ž", "S": "Š", "C": "Č", "Z": "Ž"}),
-         (r"\{\\'(\w)\}", {"c": "ć", "C": "Ć", "e": "é", "a": "á", "o": "ó", "i": "í"}),
-         (r"\{\\\"(\w)\}", {"o": "ö", "O": "Ö", "u": "ü", "U": "Ü", "a": "ä", "A": "Ä"})]
+DETEX = [(r"\{\\v\{(\w)\}\}", {"s": "š", "c": "č", "z": "ž", "S": "Š", "C": "Č", "Z": "Ž",
+                                    "r": "ř", "R": "Ř", "n": "ň", "N": "Ň", "e": "ě", "E": "Ě"}),
+         (r"\{\\'(\w)\}", {"c": "ć", "C": "Ć", "e": "é", "a": "á", "o": "ó", "i": "í",
+                             "u": "ú", "n": "ń", "s": "ś", "z": "ź", "y": "ý", "E": "É"}),
+         (r"\{\\\"(\w)\}", {"o": "ö", "O": "Ö", "u": "ü", "U": "Ü", "a": "ä", "A": "Ä"}),
+         # letters written as a macro ("Ra{\dj}enovi{\'c}", "Micha{\l}"): without this they lost
+         # their stroke ("Radjenović")
+         (r"\{\\(dj|DJ|l|L|o|O|ss)\}", {"dj": "đ", "DJ": "Đ", "l": "ł", "L": "Ł", "o": "ø",
+                                         "O": "Ø", "ss": "ß"})]
 
 
 def detex(s: str) -> str:
@@ -364,9 +370,11 @@ def reference(e: dict, lang: str) -> str:
     bits = [f"{auth}, „{detex(e.get('title', '[title missing]'))},”" if lang == "hr"
             else f"{auth}, “{detex(e.get('title', '[title missing]'))},”"]
     if venue:
+        def span(v: str) -> str:  # a range takes an en dash whether the record has "-" or "--"
+            return re.sub(r"(?<=\d)-(?=\d)", "–", detex(v))
         vol = f", vol. {e['volume']}" if e.get("volume") else ""
-        num = f", no. {e['number']}" if e.get("number") else ""
-        pages = f", pp. {detex(e['pages'])}" if e.get("pages") else ""
+        num = f", no. {span(e['number'])}" if e.get("number") else ""
+        pages = f", pp. {span(e['pages'])}" if e.get("pages") else ""
         bits.append(f"{detex(venue)}{vol}{num}{pages},")
     bits.append(f"{e.get('year', 'n.d.')}.")
     if e.get("doi"):

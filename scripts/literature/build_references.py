@@ -76,6 +76,9 @@ TO_VERIFY = {"airola2011auc"}
 # Crossref records without authors: authors from the first page of the PDF (21 Dec 2026)
 AUTHORS_FROM_PDF = {"kuzman2024pandachat": "Kuzman, Taja and Pavleska, Tanja and Rupnik, Urban "
                                            "and Cigoj, Primož"}
+# Author names that the ACL Anthology record spells without the diacritic printed on the first page
+# of the paper (PDF in docs/literature/pdfs/, checked 24 Dec 2026)
+ACL_NAME_FIX = {"radenovic2026serbianqa": [("Stankovic, Ranka", "Stankovi{\\'c}, Ranka")]}
 # arXiv ids fetched into a separate cache file, so the main arxiv.xml is not refetched
 ARXIV_EXTRA = {"geifman2017selective": "1705.08500", "geifman2019biasreduced": "1805.08206"}
 ARXIV_EXTRA2 = {"martins2025eurollm9b": "2506.04079"}  # a third cache file (21 Dec 2026)
@@ -301,10 +304,12 @@ def from_crossref(key: str, doi: str, arx: dict) -> str:
     if not authors and key in ARXIV_ID:  # Crossref record without authors: arXiv list
         authors = " and ".join(name(a) for a in arx[ARXIV_ID[key]]["authors"])
     ct = html.unescape((m.get("container-title") or [""])[0])
-    if key in TO_VERIFY:  # Crossref chapter titles carry the chapter number ("17. A Value ...")
-        title = re.sub(r"^\d+\.\s+", "", title)
     year = (m.get("issued", {}).get("date-parts") or [[None]])[0][0]
     t = m.get("type")
+    # Crossref chapter titles carry the chapter number ("17. A Value ..."), which is not part of
+    # the title; this held only for entries still to verify, so shapley1953value printed it
+    if key in TO_VERIFY or t == "book-chapter":
+        title = re.sub(r"^\d+\.\s+", "", title)
     if t == "journal-article":
         etype, f = "article", {"journal": ct, "volume": m.get("volume"), "number": m.get("issue"),
                                "pages": m.get("page") or m.get("article-number")}
@@ -341,6 +346,8 @@ def main() -> None:
     entries = []
     for key, aid in ACL.items():
         bib = (META / "acl" / f"{aid}.bib").read_text(encoding="utf-8")
+        for old, new in ACL_NAME_FIX.get(key, []):
+            bib = bib.replace(old, new)
         bib = re.sub(r"^@(\w+)\{[^,]+,", lambda m: f"@{m.group(1)}{{{key},", bib.strip(), count=1)
         entries.append((key, bib))
     for key, doi in DOI.items():

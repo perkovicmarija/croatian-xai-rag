@@ -80,7 +80,7 @@ T = {
            "cls": {"s": "nedostatno", "c": "proturječje", "t": "zastarjelo",
                    "ok": "dokazi u redu"},
            "chg": "promjena odgovora (1 − chrF)", "shown": "obrisan prikazani odlomak",
-           "rand": "obrisan slučajni odlomak", "noise": "šum regeneracije",
+           "rand": "obrisan slučajni odlomak", "noise": "samo ponovno generiranje",
            "dec": {M6: "odluke XES-a", A3: "odluke samoprovjere"},
            "pred_p": "srednja predviđena vjerojatnost", "obs": "udio točnih",
            "raw": "samoprovjera (izvorna vrijednost)", "platt": "samoprovjera nakon Plattova skaliranja",
